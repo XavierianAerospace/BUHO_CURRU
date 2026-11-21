@@ -1,0 +1,71 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "BUHO_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "windows-mingw-base",
+      "hidden": true,
+      "inherits": "base",
+      "description": "Qt 6.7.3 MinGW 64 bits con el toolchain MinGW 11.2 de Qt. Rutas por defecto del instalador de Qt; para otras rutas cree un CMakeUserPresets.json (ignorado por Git) que herede de este preset y redefina BUHO_QT_DIR y BUHO_QT_TOOLS.",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "environment": {
+        "BUHO_QT_DIR": "C:/Qt/6.7.3/mingw_64",
+        "BUHO_QT_TOOLS": "C:/Qt/Tools",
+        "PATH": "$env{BUHO_QT_TOOLS}/mingw1120_64/bin;$env{BUHO_QT_TOOLS}/Ninja;$env{BUHO_QT_DIR}/bin;$penv{PATH}"
+      },
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "$env{BUHO_QT_DIR}",
+        "CMAKE_CXX_COMPILER": "$env{BUHO_QT_TOOLS}/mingw1120_64/bin/g++.exe",
+        "CMAKE_MAKE_PROGRAM": "$env{BUHO_QT_TOOLS}/Ninja/ninja.exe"
+      }
+    },
+    {
+      "name": "win-debug",
+      "displayName": "Windows · Qt 6.7.3 MinGW · Debug",
+      "inherits": "windows-mingw-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "win-release",
+      "displayName": "Windows · Qt 6.7.3 MinGW · Release",
+      "inherits": "windows-mingw-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "ci-windows",
+      "displayName": "CI · Windows · Release",
+      "description": "Usado por .github/workflows/ci-windows.yml. Las rutas las exporta el workflow tras instalar Qt.",
+      "inherits": "win-release",
+      "environment": {
+        "BUHO_QT_DIR": "$penv{BUHO_CI_QT_DIR}",
+        "BUHO_QT_TOOLS": "$penv{BUHO_CI_QT_TOOLS}"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "win-debug", "configurePreset": "win-debug" },
+    { "name": "win-release", "configurePreset": "win-release" },
+    { "name": "ci-windows", "configurePreset": "ci-windows" }
+  ],
+  "testPresets": [
+    {
+      "name": "test-base",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error", "timeout": 120 }
+    },
+    { "name": "win-debug", "inherits": "test-base", "configurePreset": "win-debug" },
+    { "name": "win-release", "inherits": "test-base", "configurePreset": "win-release" },
+    { "name": "ci-windows", "inherits": "test-base", "configurePreset": "ci-windows" }
+  ]
+}
