@@ -26,14 +26,22 @@ TELEMETRY_LINE = (
 )
 
 
+def load_functions(source_path: Path, names, namespace: dict):
+    """Compila solo las funciones `names` de `source_path` dentro de `namespace`."""
+    tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+    body = []
+    for name in names:
+        matches = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name]
+        assert len(matches) == 1, f"se esperaba una única función {name} en {source_path}"
+        body.append(matches[0])
+    module = ast.Module(body=body, type_ignores=[])
+    exec(compile(module, str(source_path), "exec"), namespace)  # noqa: S102 - código del propio repo
+    return [namespace[n] for n in names]
+
+
 def load_function(source_path: Path, name: str, namespace: dict):
     """Compila solo la función `name` de `source_path` dentro de `namespace`."""
-    tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
-    matches = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name]
-    assert len(matches) == 1, f"se esperaba una única función {name} en {source_path}"
-    module = ast.Module(body=[matches[0]], type_ignores=[])
-    exec(compile(module, str(source_path), "exec"), namespace)  # noqa: S102 - código del propio repo
-    return namespace[name]
+    return load_functions(source_path, [name], namespace)[0]
 
 
 def import_from_path(module_name: str, path: Path):

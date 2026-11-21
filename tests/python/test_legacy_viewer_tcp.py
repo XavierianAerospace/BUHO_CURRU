@@ -1,15 +1,18 @@
-"""Caracterización del cliente TCP del visor heredado.
+"""Cliente TCP del visor heredado — Etapa 1.
 
-Código bajo prueba: Source_Py/client_viewer.py :: _client_worker (el visor que
-lanza la aplicación C++ como FRECCIA_XAE.exe). Se ejecuta la función real contra
-un servidor TCP en 127.0.0.1.
+Código bajo prueba: Source_Py/client_viewer.py (_client_worker y sus funciones
+auxiliares), ejecutado tal cual contra un servidor TCP en 127.0.0.1.
 
-  E8 / COM-01  cada recv() se parte en líneas sin búfer de arrastre: una trama que
-               llega en dos lecturas produce un registro corrupto que se emite
-  COM-02       cuando el emisor cierra la conexión, el visor no se reconecta
-  DAT-12       los CSV se escriben junto al propio .py (en el .exe, dentro de _MEI)
+En la Etapa 0 estas pruebas fijaban los defectos medidos:
+  E8 / COM-01  una trama partida entre dos lecturas TCP emitía un registro
+               corrupto (lat=34567.0 o campos desplazados)
+  COM-02       el visor no se reconectaba si el emisor cerraba
+  DAT-12       los CSV se escribían junto al propio .py (en el .exe, en _MEI*)
+Ahora exigen lo contrario.
 """
+import os
 import socket
+import sys
 import threading
 import time
 from pathlib import Path
@@ -17,10 +20,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from conftest import REPO, TELEMETRY_LINE, Recorder, load_function
+from conftest import REPO, TELEMETRY_LINE, Recorder, load_functions
 
 SOURCE = REPO / "Source_Py" / "client_viewer.py"
 LINE = TELEMETRY_LINE.encode()
+EXPECTED_GPS = (4.62834567, -74.06412345)
+EXPECTED_ATTITUDE = (1.5, -2.25, 10.0)
+
+
+class _StopWorker(BaseException):
+    """Detiene el bucle de reconexión (solo captura OSError)."""
 
 
 def wait_for(predicate, timeout=5.0):
@@ -28,69 +37,142 @@ def wait_for(predicate, timeout=5.0):
     while time.monotonic() < deadline:
         if predicate():
             return True
-        time.sleep(0.01)
+        time.sleep(0.005)
     return False
 
 
-def run_session(tmp_path, server, chunks):
-    """Ejecuta el worker real y le entrega `chunks` en lecturas TCP separadas."""
-    # __file__ apunta a tmp_path: el worker escribe sus CSV ahí y no en Source_Py/.
-    worker = load_function(SOURCE, "_client_worker",
-                           {"socket": socket, "Path": Path, "__file__": str(tmp_path / "client_viewer.py")})
-    viewer = SimpleNamespace(signals=SimpleNamespace(
-        status=Recorder(), gps_update=Recorder(), attitude_update=Recorder()))
-    host, port = server.getsockname()
-    thread = threading.Thread(target=worker, args=(viewer, host, port), daemon=True)
-    thread.start()
-    conn, _ = server.accept()
-    raw_csv = tmp_path / "raw_telemetry_py.csv"
-    try:
-        for i, chunk in enumerate(chunks):
-            conn.sendall(chunk)
-            if i < len(chunks) - 1:
-                # El worker guarda cada línea recibida en el CSV raw: se espera a que
-                # procese esta lectura antes de enviar la siguiente (dos recv() distintos).
-                lines_expected = 2 + i  # encabezado + fragmentos recibidos
-                assert wait_for(lambda: raw_csv.exists()
-                                and len(raw_csv.read_text(encoding="utf-8").splitlines()) >= lines_expected)
-    finally:
-        conn.close()
-    thread.join(10)
-    assert not thread.is_alive(), "el worker debía terminar al cerrarse la conexión"
-    return viewer, (host, port)
+class ViewerHarness:
+    """Ejecuta el _client_worker real en un hilo, con BUHO_DATA_DIR = tmp_path."""
+
+    def __init__(self, tmp_path, server):
+        self.stop = threading.Event()
+        self.server = server
+        self.data_dir = tmp_path / "visor"
+
+        def fake_sleep(seconds):
+            if self.stop.is_set():
+                raise _StopWorker
+            self.stop.wait(min(seconds, 0.05))
+            if self.stop.is_set():
+                raise _StopWorker
+
+        namespace = {"socket": socket, "Path": Path, "os": os, "sys": sys,
+                     "time": SimpleNamespace(sleep=fake_sleep)}
+        worker, self.data_dir_fn, self.parse = load_functions(
+            SOURCE, ["_client_worker", "_viewer_data_dir", "_parse_viewer_line"], namespace)
+        self.viewer = SimpleNamespace(signals=SimpleNamespace(
+            status=Recorder(), gps_update=Recorder(), attitude_update=Recorder()))
+        host, port = server.getsockname()
+
+        def target():
+            try:
+                worker(self.viewer, host, port)
+            except _StopWorker:
+                pass
+
+        self.thread = threading.Thread(target=target, daemon=True)
+        self.thread.start()
+
+    @property
+    def lines_csv(self):
+        return self.data_dir / "visor_lineas_tcp.csv"
+
+    def received_lines(self):
+        if not self.lines_csv.exists():
+            return 0
+        return len(self.lines_csv.read_text(encoding="utf-8").splitlines()) - 1
+
+    def close(self):
+        self.stop.set()
+        self.server.close()
+        self.thread.join(15)
+        assert not self.thread.is_alive()
 
 
-def test_complete_line_in_one_read_is_parsed_correctly(tmp_path, loopback_server):
-    viewer, _ = run_session(tmp_path, loopback_server, [LINE])
-    assert viewer.signals.gps_update.calls == [(4.62834567, -74.06412345)]
-    assert viewer.signals.attitude_update.calls == [(1.5, -2.25, 10.0)]
+@pytest.fixture
+def harness(tmp_path, loopback_server, monkeypatch):
+    monkeypatch.setenv("BUHO_DATA_DIR", str(tmp_path))
+    h = ViewerHarness(tmp_path, loopback_server)
+    yield h
+    h.close()
 
 
-def test_line_split_at_byte_5_emits_corrupt_latitude(tmp_path, loopback_server):
-    viewer, _ = run_session(tmp_path, loopback_server, [LINE[:5], LINE[5:]])
-    # "4.628" se descarta (pocos campos) y "34567,-74.06…" se emite como latitud 34567.
-    assert viewer.signals.gps_update.calls == [(34567.0, -74.06412345)]
-    assert viewer.signals.attitude_update.calls == [(1.5, -2.25, 10.0)]
+def send_and_wait(harness, conn, chunks):
+    """Envía una trama en varios fragmentos y espera a que el visor la registre."""
+    before = harness.received_lines()
+    for i, chunk in enumerate(chunks):
+        conn.sendall(chunk)
+        if i < len(chunks) - 1:
+            time.sleep(0.005)   # el visor está esperando en recv(): cada fragmento llega por separado
+    assert wait_for(lambda: harness.received_lines() == before + 1)
 
 
-def test_line_split_at_byte_60_emits_shifted_fields(tmp_path, loopback_server):
-    viewer, _ = run_session(tmp_path, loopback_server, [LINE[:60], LINE[60:]])
-    # El segundo fragmento empieza en el roll: todos los campos quedan desplazados.
-    assert viewer.signals.gps_update.calls == [(1.5, -2.25)]
-    assert viewer.signals.attitude_update.calls == [(123.45, 752.0, 18.0)]
+def test_complete_line_is_parsed_correctly(harness):
+    conn, _ = harness.server.accept()
+    with conn:
+        send_and_wait(harness, conn, [LINE])
+    assert harness.viewer.signals.gps_update.calls == [EXPECTED_GPS]
+    assert harness.viewer.signals.attitude_update.calls == [EXPECTED_ATTITUDE]
 
 
-def test_worker_does_not_reconnect_after_sender_closes(tmp_path, loopback_server):
-    viewer, (host, port) = run_session(tmp_path, loopback_server, [LINE])
-    assert viewer.signals.status.calls == [("conectando...",), (f"Conectado a {host}:{port}",)]
-    loopback_server.settimeout(0.5)
-    with pytest.raises(socket.timeout):
-        loopback_server.accept()
+# E8 invertida — COM-01: cortes en TODOS los bytes de una trama, 0 registros corruptos.
+def test_split_at_every_byte_yields_the_exact_record(harness):
+    conn, _ = harness.server.accept()
+    offsets = range(1, len(LINE))
+    with conn:
+        for k in offsets:
+            send_and_wait(harness, conn, [LINE[:k], LINE[k:]])
+    assert harness.viewer.signals.gps_update.calls == [EXPECTED_GPS] * len(offsets)
+    assert harness.viewer.signals.attitude_update.calls == [EXPECTED_ATTITUDE] * len(offsets)
 
 
-def test_csv_files_are_written_next_to_the_source_file(tmp_path, loopback_server):
-    run_session(tmp_path, loopback_server, [LINE])
-    assert (tmp_path / "raw_telemetry_py.csv").read_text(encoding="utf-8").splitlines() == [
-        "raw_line", TELEMETRY_LINE.strip()]
-    assert (tmp_path / "processed_telemetry_py.csv").read_text(encoding="utf-8").splitlines() == [
-        "lat,lon,roll,pitch,yaw", "4.62834567,-74.06412345,1.5,-2.25,10.0"]
+# COM-02 invertida: si el emisor se reinicia, el visor vuelve a conectarse.
+def test_worker_reconnects_after_sender_restarts(harness):
+    first, _ = harness.server.accept()
+    with first:
+        send_and_wait(harness, first, [LINE])
+    start = time.monotonic()
+    second, _ = harness.server.accept()   # el servidor espera hasta 10 s
+    assert time.monotonic() - start < 5.0
+    with second:
+        send_and_wait(harness, second, [LINE])
+    assert harness.viewer.signals.gps_update.calls == [EXPECTED_GPS, EXPECTED_GPS]
+    statuses = [c[0] for c in harness.viewer.signals.status.calls]
+    assert statuses[0] == "conectando..."
+    assert statuses.count(f"Conectado a {harness.server.getsockname()[0]}:{harness.server.getsockname()[1]}") == 2
+
+
+# DAT-12 invertida: los CSV van a la carpeta de datos del usuario, con nombres correctos.
+def test_csv_files_go_to_the_user_data_dir(harness, tmp_path):
+    conn, _ = harness.server.accept()
+    with conn:
+        send_and_wait(harness, conn, [LINE])
+    assert harness.data_dir_fn() == tmp_path / "visor"
+    assert harness.lines_csv.read_text(encoding="utf-8").splitlines() == ["linea_tcp", TELEMETRY_LINE.strip()]
+    parsed = (tmp_path / "visor" / "visor_posicion_actitud.csv").read_text(encoding="utf-8").splitlines()
+    assert parsed == ["lat,lon,roll,pitch,yaw", "4.62834567,-74.06412345,1.5,-2.25,10.0"]
+    # El worker ya no usa __file__: el espacio de nombres de la prueba no lo define,
+    # así que cualquier ruta junto al .py habría fallado con NameError.
+
+
+# Un campo vacío ("sin dato válido") no se convierte en 0.
+def test_blank_fields_are_not_turned_into_zero(harness):
+    fields = TELEMETRY_LINE.strip().split(",")
+    no_position = ",".join([""] + fields[1:]) + "\n"
+    no_roll = ",".join(fields[:7] + [""] + fields[8:]) + "\n"
+    conn, _ = harness.server.accept()
+    with conn:
+        send_and_wait(harness, conn, [no_position.encode()])
+        send_and_wait(harness, conn, [no_roll.encode()])
+    assert harness.viewer.signals.gps_update.calls == [EXPECTED_GPS]          # solo la segunda
+    assert harness.viewer.signals.attitude_update.calls == [EXPECTED_ATTITUDE]  # solo la primera
+
+
+def test_data_dir_defaults_to_local_app_data(monkeypatch):
+    (data_dir,) = load_functions(SOURCE, ["_viewer_data_dir"], {"os": os, "sys": sys, "Path": Path})
+    monkeypatch.delenv("BUHO_DATA_DIR", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", r"C:\Users\x\AppData\Local")
+    monkeypatch.setenv("XDG_DATA_HOME", "/home/x/.local/share")
+    expected = (Path(r"C:\Users\x\AppData\Local") if sys.platform == "win32"
+                else Path("/home/x/.local/share")) / "BUHO_CURRU" / "visor"
+    assert data_dir() == expected

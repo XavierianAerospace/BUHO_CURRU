@@ -3,6 +3,7 @@ import os
 import socket
 import threading
 import tempfile
+import time
 from pathlib import Path
 
 # Qt6
@@ -64,6 +65,45 @@ def get_logo_paths():
         ])
     
     return paths
+
+
+def _viewer_data_dir():
+    """Carpeta donde el visor guarda lo que recibe (Etapa 1, DAT-12).
+
+    Antes los CSV se escribían junto a este archivo; en el .exe de PyInstaller
+    eso es la carpeta temporal _MEI*, que se borra al cerrar. Ahora se usa la
+    misma raíz de datos que la aplicación C++: BUHO_DATA_DIR o
+    %LOCALAPPDATA%\\BUHO_CURRU (Linux: ~/.local/share/BUHO_CURRU).
+    """
+    base = os.environ.get("BUHO_DATA_DIR")
+    if base:
+        return Path(base) / "visor"
+    if sys.platform == "win32":
+        root = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    else:
+        root = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(root) / "BUHO_CURRU" / "visor"
+
+
+def _parse_viewer_line(line):
+    """Posición y actitud de una línea del tópico TCP.
+
+    Devuelve ((lat, lon) o None, (roll, pitch, yaw) o None). Un campo vacío
+    significa "sin dato válido" (Etapa 1): no se sustituye por 0.
+    """
+    parts = line.split(',')
+    if len(parts) < 10:
+        return None, None
+    try:
+        gps = (float(parts[0]), float(parts[1]))
+    except ValueError:
+        gps = None
+    try:
+        attitude = (float(parts[7]), float(parts[8]), float(parts[9]))
+    except ValueError:
+        attitude = None
+    return gps, attitude
+
 
 class DataSignals(QObject):
     gps_update = pyqtSignal(float, float)
@@ -1149,73 +1189,83 @@ class SensorClientWindow(QWidget):
             # Resetear transformación
             self.mesh_item.resetTransform()
             
-            # Aplicar rotaciones en el orden correcto para sistemas aeroespaciales:
-            # 1. Yaw (rotación Z)
-            # 2. Pitch (rotación Y) 
-            # 3. Roll (rotación X)
-            self.mesh_item.rotate(yaw, 0, 0, 1, local=False)   # Yaw alrededor del eje Z global
-            self.mesh_item.rotate(pitch, 0, 1, 0, local=False) # Pitch alrededor del eje Y global
-            self.mesh_item.rotate(roll, 1, 0, 0, local=False)  # Roll alrededor del eje X global
+            # Convención aeroespacial ZYX: R = Rz(yaw) · Ry(pitch) · Rx(roll).
+            # Con local=True cada giro se compone a la derecha (T = T · R), así que
+            # yaw -> pitch -> roll en ejes del cuerpo da exactamente Rz·Ry·Rx.
+            # Antes se usaba local=False (T = R · T), que invertía el orden: con
+            # yaw = 90° el pitch se veía como roll (COD-02). Convención pendiente de
+            # validar con el equipo del computador de vuelo.
+            self.mesh_item.rotate(yaw, 0, 0, 1, local=True)
+            self.mesh_item.rotate(pitch, 0, 1, 0, local=True)
+            self.mesh_item.rotate(roll, 1, 0, 0, local=True)
             
         except Exception as e:
             print("Error aplicando rotación:", e)
 
     def _client_worker(self, host, port):
+        """Cliente del tópico TCP de telemetría (Etapa 1: COM-01, COM-02, DAT-12).
+
+        - Reensambla las líneas aunque una trama llegue partida entre lecturas
+          TCP (antes cada recv() se partía por separado y se emitían registros
+          corruptos, p. ej. lat=34567.0).
+        - Se reconecta cada segundo si el emisor no está o se reinicia.
+        - Guarda lo recibido en la carpeta de datos del usuario.
+        """
         self.signals.status.emit("conectando...")
 
-        # Rutas para los CSVs
-        raw_csv_path = Path(__file__).parent / "raw_telemetry_py.csv"
-        proc_csv_path = Path(__file__).parent / "processed_telemetry_py.csv"
-
-        # Escribir encabezados si son nuevos
-        if not raw_csv_path.exists():
-            with open(raw_csv_path, "w") as f:
-                f.write("raw_line\n")
-
-        if not proc_csv_path.exists():
-            with open(proc_csv_path, "w") as f:
-                f.write("lat,lon,roll,pitch,yaw\n")
-
+        lines_file = parsed_file = None
+        data_dir = _viewer_data_dir()
         try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.settimeout(5.0)
-                s.connect((host, port))
-                s.settimeout(None)
-                self.signals.status.emit(f"Conectado a {host}:{port}")
-                while True:
-                    data = s.recv(4096)
-                    if not data:
-                        break
-                    lines = data.decode("utf-8", errors="ignore").splitlines()
-                    for line in lines:
-                        line = line.strip()
-                        if not line:
-                            continue
+            data_dir.mkdir(parents=True, exist_ok=True)
+            lines_path = data_dir / "visor_lineas_tcp.csv"
+            parsed_path = data_dir / "visor_posicion_actitud.csv"
+            new_lines, new_parsed = not lines_path.exists(), not parsed_path.exists()
+            lines_file = open(lines_path, "a", encoding="utf-8", buffering=1)
+            parsed_file = open(parsed_path, "a", encoding="utf-8", buffering=1)
+            if new_lines:
+                lines_file.write("linea_tcp\n")
+            if new_parsed:
+                parsed_file.write("lat,lon,roll,pitch,yaw\n")
+        except OSError as e:
+            print(f"Aviso: no se pueden guardar los CSV del visor en {data_dir}: {e}")
 
-                        # Guardar RAW
-                        with open(raw_csv_path, "a") as f:
-                            f.write(line + "\n")
+        def handle(line):
+            if lines_file:
+                lines_file.write(line + "\n")
+            gps, attitude = _parse_viewer_line(line)
+            if gps is None and attitude is None:
+                return
+            if parsed_file:
+                lat, lon = gps if gps else ("", "")
+                roll, pitch, yaw = attitude if attitude else ("", "", "")
+                parsed_file.write(f"{lat},{lon},{roll},{pitch},{yaw}\n")
+            if gps:
+                self.signals.gps_update.emit(*gps)
+            if attitude:
+                self.signals.attitude_update.emit(*attitude)
 
-                        parts = line.split(',')
-                        if len(parts) < 10:
-                            continue
-                        try:
-                            lat = float(parts[0])
-                            lon = float(parts[1])
-                            roll = float(parts[7]) if parts[7] != '' else 0.0
-                            pitch = float(parts[8]) if parts[8] != '' else 0.0
-                            yaw = float(parts[9]) if parts[9] != '' else 0.0
-
-                            # Guardar PROCESSED
-                            with open(proc_csv_path, "a") as f:
-                                f.write(f"{lat},{lon},{roll},{pitch},{yaw}\n")
-
-                            self.signals.gps_update.emit(lat, lon)
-                            self.signals.attitude_update.emit(roll, pitch, yaw)
-                        except Exception as e:
-                            print("Parse error:", e, "line:", line)
-        except Exception as e:
-            self.signals.status.emit(f"Error conexión: {e}")
+        while True:
+            try:
+                with socket.create_connection((host, port), timeout=5.0) as s:
+                    s.settimeout(None)
+                    self.signals.status.emit(f"Conectado a {host}:{port}")
+                    buffer = b""
+                    while True:
+                        data = s.recv(4096)
+                        if not data:
+                            break
+                        buffer += data
+                        while b"\n" in buffer:
+                            raw, buffer = buffer.split(b"\n", 1)
+                            line = raw.decode("utf-8", errors="replace").strip()
+                            if line:
+                                handle(line)
+                        if len(buffer) > 65536:   # datos sin fin de línea: se descartan
+                            buffer = b""
+                self.signals.status.emit("Conexión cerrada; reintentando...")
+            except OSError as e:
+                self.signals.status.emit(f"Sin conexión ({e}); reintentando...")
+            time.sleep(1.0)
 
     def closeEvent(self, ev: QCloseEvent):
         try:
@@ -1250,8 +1300,10 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"DEBUG: Error cargando logo de aplicación: {e}")
     
+    # Mismo puerto que la aplicación C++ (BUHO_TOPIC_PORT, por defecto 5000);
+    # los argumentos de línea de comandos tienen prioridad.
     host = "127.0.0.1"
-    port = 5000
+    port = int(os.environ.get("BUHO_TOPIC_PORT", "5000") or 5000)
     if len(sys.argv) >= 2:
         host = sys.argv[1]
     if len(sys.argv) >= 3:

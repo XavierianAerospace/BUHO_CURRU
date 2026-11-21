@@ -359,10 +359,13 @@ class SensorClientWindow(QWidget):
         self.lbl_att.setText(
             f"Roll: {roll:.2f}°   Pitch: {pitch:.2f}°   Yaw: {yaw:.2f}°")
         try:
+            # Convención aeroespacial ZYX: R = Rz(yaw)·Ry(pitch)·Rx(roll). Con
+            # local=True cada giro se compone a la derecha; local=False invertía
+            # el orden (COD-02). Pendiente de validar con el computador de vuelo.
             self.mesh_item.resetTransform()
-            self.mesh_item.rotate(yaw,   0, 0, 1, local=False)
-            self.mesh_item.rotate(pitch, 0, 1, 0, local=False)
-            self.mesh_item.rotate(roll,  1, 0, 0, local=False)
+            self.mesh_item.rotate(yaw,   0, 0, 1, local=True)
+            self.mesh_item.rotate(pitch, 0, 1, 0, local=True)
+            self.mesh_item.rotate(roll,  1, 0, 0, local=True)
         except Exception:
             pass
 
