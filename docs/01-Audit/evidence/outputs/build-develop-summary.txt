@@ -1,0 +1,4 @@
+-- FFmpeg not found via PkgConfig, attempting manual search...
+configure exit=0
+build exit=0
+elapsed_seconds=26

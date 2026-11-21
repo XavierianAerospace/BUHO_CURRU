@@ -1,0 +1,37 @@
+=== E8: legacy viewer (Source_Py/client_viewer.py) with a line split across two TCP reads ===
+  split at byte 5: recv sizes = [5, 116]
+    ('skipped', '4.628')
+    ('emitted', (34567.0, -74.06412345, 1.5, -2.25, 10.0))
+  split at byte 60: recv sizes = [60, 61]
+    ('skipped', '4.62834567,-74.06412345,2026-11-20,15:00')
+    ('emitted', (1.5, -2.25, 123.45, 752.0, 18.0))
+  expected single record: ('emitted', (4.62834567, -74.06412345, 1.5, -2.25, 10.0))
+
+=== E9: PyWindow/main.py buffered parser on the same split ===
+   parsed: {'latitude': 4.62834567, 'longitude': -74.06412345, 'altitude': 123.45, 'roll': 1.5}
+
+=== E10: Flask routes (backend/server.py) ===
+  GET /                                                  -> 200  (811 bytes)
+  GET /tile/3/2/1                                        -> 302 -> http://127.0.0.1:8080/styles/basic-preview/3/2/1.png (291 bytes)
+  GET /static/Cesium/Cesium.js                           -> 200  (5859938 bytes)
+  GET /static/Cesium/../script.js                        -> 404  (207 bytes)
+  GET /static/Cesium/..%2F..%2Ftemplates%2Findex.html    -> 404  (207 bytes)
+  GET /static/script.js                                  -> 200  (5697 bytes)
+  URL rules: ['/', '/static/<path:filename>', '/static/Cesium/<path:path>', '/tile/<int:z>/<int:x>/<int:y>']
+
+=== E11: AST scan of Python sources (unused imports) ===
+  Others\simulador_serial.py                    lines=   85 unused_imports=[]
+  Others\tempCodeRunnerFile.py                  lines=   54 unused_imports=[]
+  Source_Files\PyWindow\backend\mbtiles_server.py lines=   61 unused_imports=[]
+  Source_Files\PyWindow\backend\server.py       lines=   27 unused_imports=[]
+  Source_Files\PyWindow\client_viewer.py        lines=  439 unused_imports=['QSplitter(L32)', 'QTimer(L36)', 'QUrl(L36)', 'QWebEngineProfile(L39)', 'QWebEngineSettings(L39)', 'QWebEngineView(L38)']
+  Source_Files\PyWindow\main.py                 lines=  469 unused_imports=[]
+  Source_Files\PyWindow\mock_telemetry.py       lines=   38 unused_imports=['random(L3)']
+  Source_Files\ventana_extra.py                 lines=   18 unused_imports=[]
+  Source_Py\client_viewer.py                    lines= 1266 unused_imports=['QPainter(L143)', 'QSize(L144)', 'QWebEnginePermission(L17)', 'pg(L21)']
+  Source_Py\client_viewer2.py                   lines=  249 unused_imports=['np(L26)', 'npstl_mesh(L32)', 'trimesh(L31)']
+  Source_Py\stl_rotator_pyglet.py               lines=   44 unused_imports=[]
+  verify_topic.py                               lines=   30 unused_imports=['time(L2)']
+roll=  0 pitch= 30 yaw=  0 | viewer nose=(+0.866,+0.000,-0.500)  ZYX nose=(+0.866,+0.000,-0.500)
+roll=  0 pitch= 30 yaw= 90 | viewer nose=(+0.000,+1.000,+0.000)  ZYX nose=(+0.000,+0.866,-0.500)
+roll= 20 pitch= 30 yaw= 90 | viewer nose=(+0.000,+0.940,+0.342)  ZYX nose=(+0.000,+0.866,-0.500)

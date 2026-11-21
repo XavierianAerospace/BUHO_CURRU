@@ -1,0 +1,49 @@
+# Resultados de pruebas — Auditoría AS-IS (2026-11-20)
+
+Commit probado: `develop @ 5b9843f` (y `origin/main @ 2cceb50` para la compilación). Fuentes exportadas con `git archive` a un directorio temporal (sin `build/` versionado) para garantizar una compilación desde cero **sin modificar el repositorio**.
+
+Entorno: Windows 11 Pro 10.0.26200 · Qt 6.7.3 `mingw_64` · MinGW 11.2 · CMake 3.30.5 · Ninja · Python 3.13 (PyQt6 6.11, pyqtgraph 0.14.0, Flask 3.1.3, pywebview 6.2.1) · Node 24.15 · FFmpeg 8.1.1 · Docker 29.4.3.
+
+Reproducción: [`../01-Audit/evidence/README.md`](../01-Audit/evidence/README.md).
+
+## 1. Ejecutadas
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-01 | Compilación de `develop` desde cero (Release, Ninja, `-j 8`) | Éxito en **26 s**, 0 warnings con flags por defecto; FFmpeg no encontrado → backend CLI | ✅ |
+| R-02 | Compilación de `origin/main` desde cero | Éxito en **16 s** | ✅ |
+| R-03 | Compilación de `develop` con `-Wall -Wextra` | 6 warnings: `TopToolbar.cpp:219` (3 parámetros sin uso), `VideoDecoder.cpp:41,63` (parámetros sin uso sin FFmpeg), `FileHelper.cpp:18` (`nowTimestamp` sin uso) | ⚠️ (COD-10) |
+| R-04 | E1 — ascenso tras plataforma con ruido | 1/120 muestras sin alterar; salida ≈ −0,01 m hasta la muestra 110 | ❌ defecto (DAT-01) |
+| R-05 | E1b — ascenso tras plataforma constante | 1/120; salida 0,14–0,17 m | ❌ defecto (DAT-01) |
+| R-06 | E2 — cruce de yaw 360→0 | 2,00 → 309,98; 22,00 → 318,59 | ❌ defecto (DAT-06) |
+| R-07 | E3 — servo 0° | 0 → 90 | ❌ defecto (DAT-05) |
+| R-08 | E4 — valores fuera de rango | lat→0, lon→0, sats→4, HDOP→1,5, presión→1013,25, sin bandera | ❌ defecto (DAT-04) |
+| R-09 | E5 — archivo de sesión | `0.000,4.628,-74.064,…` (3 decimales; hora del PC; `Hora` duplicada) | ❌ defecto (DAT-02/09/14) |
+| R-10 | E6 — raw/processed | `4.62835,-74.0641,…`; processed sin encabezado | ❌ defecto (DAT-07/14) |
+| R-11 | E7 — campo corrupto / línea truncada | 0 silencioso / registro en ceros | ❌ defecto (DAT-08) |
+| R-12 | `exit-test` — salida sin destruir objetos | Archivo de sesión de **0 bytes** | ❌ defecto (DAT-03) |
+| R-13 | P1 — coste por muestra (3.000 muestras, 2 ejecuciones) | 8.363 µs y 7.396 µs | ❌ (REN-01) |
+| R-14 | P1b — desglose | `appendRawData` 7.649 µs · `appendCleanData` 238 µs · `clean` 38 µs | Medición |
+| R-15 | P2 — copia del scatter 3D | 1.000: 0,007 ms · 10.000: 0,072 ms · 36.000: 0,407 ms | Medición |
+| R-16 | E8 — framing TCP del visor heredado (sockets reales) | Corte en byte 5 → `lat=34567.0`; en byte 60 → campos desplazados | ❌ defecto (COM-01) |
+| R-17 | E9 — framing de `PyWindow/main.py` | Registro correcto | ✅ |
+| R-18 | E10 — rutas Flask | `/` 200, `/tile` 302, *path traversal* 404 (2 variantes) | ✅ |
+| R-19 | E11 — imports sin uso (AST) | Listado en [Doc 5 §5](../01-Audit/Python_Qt_Audit.md#5-auditoría-específica-de-python) | ⚠️ |
+| R-20 | Orden de Euler (pyqtgraph 0.14.0) | (0,30,90): visor (0,1,0) vs ZYX (0,0,866,−0,5) | ❌ defecto (COD-02) |
+| R-21 | Página Cesium en navegador (Flask local, sin TileServer) | Cesium 1.141.0; 1 capa (TileServer); **0 peticiones externas**; créditos ocultos; `requestRenderMode=false`; errores solo en consola | ⚠️ (SEG-02, REN-07, COM-11) — hipótesis de ion descartada |
+| R-22 | `windeployqt` | 35 archivos, 69 MB; 0 DLL Qt3D | Medición |
+| R-23 | Arranque del paquete con `PATH` limpio, `QT_QPA_PLATFORM=offscreen`, 5 s | Proceso vivo, 25 MB *working set*; sin escucha en 5000 (esperado en la ventana de inicio) | ✅ |
+| R-24 | Contrastes WCAG | Ver [Doc 8 §2.1](../07-UX-UI/UX_UI_Audit_and_Redesign.md#21-contraste-medido-fórmula-de-luminancia-relativa-wcag-2x) | ⚠️ |
+
+## 2. No ejecutadas (y procedimiento para completarlas)
+
+| Prueba | Motivo | Procedimiento |
+|---|---|---|
+| GUI interactiva completa (2D/3D/cámaras) | Requiere sesión de escritorio y operador; no se abrieron ventanas en el equipo del usuario | TC-UI-* con offscreen + sesión manual guiada en Etapa 0 |
+| Hardware real (computador de vuelo, radio, cámaras) | No disponible | Sesión de banco con el equipo de aviónica; capturar `raw.log` de referencia |
+| TileServer-GL + MBTiles | MBTiles (~70 GB) fuera del repo; `npx tileserver-gl` habría descargado paquetes | Perfil Docker `tiles` (Doc 14) |
+| Orfandad de `ffmpeg.exe`/`node.exe` al cerrar (COM-07/12) | Requiere GUI con video/mapa | TC-DIST-04 |
+| "Solo mapa" cierra la app (UI-03) | Requiere interacción | TC-UI-02 |
+| Escritura del CSV del visor en `_MEI*` (DAT-12) | Requiere compilar el .exe con PyInstaller | Construir con `FRECCIA_XAE.spec` y ejecutar TC del visor |
+| Docker | No existe configuración (DKR-01) | TC-DIST-09 tras la Etapa 2/6 |
+| Instalación en equipo limpio | No hay instalador (BLD-01) | TC-DIST-02 |

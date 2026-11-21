@@ -1,0 +1,148 @@
+# ICD — Documento de control de interfaces
+
+| Versión | Estado | Alcance |
+|---|---|---|
+| 0.1 (AS-IS) | Reconstruido desde el código de `develop @ 5b9843f` | §1–§4 describen lo que **existe hoy**. §5 es una **propuesta** (TO-BE) sujeta a aprobación. |
+
+> Donde el código no permite conocer la especificación del emisor (firmware, transmisores de video), el campo se marca **[PENDIENTE: validar con el equipo de aviónica]**.
+
+## 1. Resumen de interfaces
+
+| ID | Interfaz | Productor | Consumidor | Transporte | Dirección |
+|---|---|---|---|---|---|
+| IF-SER | Trama de telemetría | Computador de vuelo | `SerialReader`/`SensorManager` | UART | Entrada |
+| IF-TCP | Difusión de telemetría | `DataTopic` | Visores Python, `verify_topic.py` | TCP | Salida |
+| IF-VID-n | Video cámara n (n=1..4) | Transmisor | `VideoManager` n | UDP | Entrada |
+| IF-PIPE | Frames decodificados (modo CLI) | `ffmpeg.exe` | `VideoManager` | Pipe stdout | Interna |
+| IF-PROC-V | Lanzamiento del visor | `InicioWindow` | `FRECCIA_XAE.exe` | Proceso | Control |
+| IF-HTTP-MAP | Página del mapa | Flask | pywebview/Cesium | HTTP | Interna |
+| IF-HTTP-TILE | Teselas raster | TileServer-GL | Cesium | HTTP | Interna |
+| IF-JS | Puente Python→JS | `PyWindow/main.py` | `script.js` | pywebview `evaluate_js` | Interna |
+| IF-FILE-* | Archivos CSV | `FileHelper`, visores | App ("Ver antiguos"), herramientas externas | Sistema de archivos | Salida/Entrada |
+| IF-SIG | Señales internas Qt | Varios | Varios | Señal/slot | Interna |
+
+## 2. IF-SER — Trama serie
+
+| Parámetro | Valor | Fuente |
+|---|---|---|
+| Puerto por defecto | `COM3` (Windows) / `/dev/pts/3` (otros); se abre automáticamente a los 200 ms | `SensorManager.cpp:20-29` |
+| Velocidad | 115200 (seleccionable: 9600…460800) | `widget.cpp:669` |
+| Formato | 8 bits, sin paridad, 1 stop, sin control de flujo, solo lectura | `SerialReader.cpp:16-22` |
+| Delimitador | `\n` (el simulador envía `\r\n`; se aplica `trimmed()`) | `SerialReader.cpp:39`; `simulador_serial.py:78` |
+| Codificación | ASCII/UTF-8 | `SensorManager.cpp:51` |
+| Frecuencia | No especificada; simulador 5 Hz | `simulador_serial.py:85` — **[PENDIENTE]** |
+| Longitud máxima | Sin límite (COM-13) | — |
+| Prefijo opcional `#ID:` | **No soportado** por el parser C++ (rompe el campo 0); sí por `widget.cpp:453-457` y `main.py:276-284` | ARQ-06 |
+
+### Campos (orden posicional)
+
+| # | Nombre | Tipo C++ | Unidad | Obligatorio | Observaciones |
+|---|---|---|---|---|---|
+| 0 | latitude | double | grados decimales | Sí | Datum asumido WGS84 **[PENDIENTE]** |
+| 1 | longitude | double | grados decimales | Sí | |
+| 2 | date | string | — | Sí | Simulador: `AAAA-MM-DD` **[PENDIENTE formato real]** |
+| 3 | utc_time | string | — | Sí | `hh:mm:ss[.zzz]` |
+| 4 | secs | float | s | Sí | Semántica no documentada (simulador: `(i·0,1) mod 60`) **[PENDIENTE]** |
+| 5 | satellites | int | — | Sí | |
+| 6 | hdop | float | adimensional | Sí | La UI lo rotula en "°" (UI-05) |
+| 7 | Roll | float | ° | Sí | Convención de ejes **[PENDIENTE]** |
+| 8 | Pitch | float | ° | Sí | |
+| 9 | Yaw | float | ° | Sí | Simulador en [0, 360) |
+| 10–13 | Servo1…Servo4 | float | ° | Sí | Rango 0–180 |
+| 14 | AltDiff | float | m | Sí | Altitud relativa — referencia **[PENDIENTE]** |
+| 15 | pressure | float | hPa | No (trama de 15 campos) | Si falta → 0 y luego 1013,25 (DAT-04) |
+| 16 | temperature | float | °C | No | Si falta → 0 |
+
+Reglas de aceptación actuales: se descarta la línea si tiene < 15 campos; los campos no numéricos se convierten en 0 sin error (DAT-08).
+
+## 3. IF-TCP — Difusión de telemetría (puerto 5000)
+
+| Parámetro | Valor |
+|---|---|
+| Rol | Servidor `QTcpServer` en `QHostAddress::Any:5000` (IPv4 e IPv6) |
+| Autenticación / cifrado | Ninguno |
+| Sentido | Solo servidor → cliente; los datos recibidos del cliente se ignoran |
+| Framing | Una muestra por línea, terminada en `\n`, UTF-8 |
+| Contenido | `SensorData::serialize()` — 17 campos; lat/lon con 8 decimales, resto con 2 |
+| Primer mensaje | Ninguno (sin `hello`, sin instantánea) |
+| Frecuencia | La de llegada de tramas válidas; también en reproducción CSV (ráfaga) y un registro en ceros al "Reiniciar" (DAT-10) |
+| Control de flujo | Ninguno: `write` + `flush` por cliente (COM-04) |
+| Errores | Cliente desconectado → eliminado |
+| Clientes conocidos | `Source_Py/client_viewer.py` (requiere ≥10 campos), `PyWindow/main.py` (≥15), `PyWindow/client_viewer.py` (≥10), `verify_topic.py` |
+
+Ejemplo real de mensaje (generado por `serialize()` con datos del simulador):
+
+```
+4.73726000,-69.10080000,2025-06-24,12:34:56,0.10,9,0.82,1.31,0.22,91.14,167.42,83.66,24.30,66.38,3.00,954.33,23.84
+```
+
+## 4. Otras interfaces AS-IS
+
+### IF-VID-n — Video
+| Parámetro | Valor |
+|---|---|
+| Puertos | cam1 5600, cam2 5601, cam3 5602, cam4 5603 (`Graph3DWindow.cpp:82-85`) — la documentación indica 5616 para la cuarta (COM-06) |
+| Contenedor/códec esperados | MPEG-TS con H.264 (comando de referencia: `ffmpeg -f dshow … -vcodec libx264 -preset ultrafast -tune zerolatency -b:v 2M -f mpegts udp://127.0.0.1:5600`) |
+| Bind | Modo lib: `udp://0.0.0.0:p`; modo CLI: `udp://127.0.0.1:0?localport=p` (escucha en todas las interfaces) |
+| Salida a la UI | Modo CLI: RGB24 640×360 a 30 fps con *letterbox*; modo lib: resolución nativa |
+| Timeout | CLI 3 s; lib: ninguno efectivo (COM-08, hipótesis) |
+| Watchdog de vista | 3 s sin frames → "DESCONECTADO" |
+
+### IF-PROC-V — Lanzamiento del visor
+`QProcess::start("./Source_Py/dist/FRECCIA_XAE.exe")` relativo al CWD, sin argumentos (el visor admite `[host] [port]`), sin variables de entorno, sin supervisión ni parada.
+
+### IF-HTTP-MAP — Flask (127.0.0.1:5001)
+| Método y ruta | Respuesta (verificado con `test_client`) |
+|---|---|
+| `GET /` | 200, `index.html` con `FRECCIA_TILESERVER_BASE_URL` inyectado con `tojson` |
+| `GET /tile/<z>/<x>/<y>` | 302 → `http://127.0.0.1:8080/styles/basic-preview/z/x/y.png` |
+| `GET /static/Cesium/<path>` | 200 (ruta duplicada con la estática por defecto de Flask) |
+| `GET /static/Cesium/../script.js` y variantes codificadas | 404 (protección de *path traversal* correcta) |
+
+### IF-HTTP-TILE — TileServer-GL (127.0.0.1:8080)
+`GET /styles/basic-preview/{z}/{x}/{y}.png`, zoom 0–14 solicitado por Cesium. Entrada: MBTiles vectorial (OpenMapTiles). Versión observada en el log versionado de `main`: v5.6.0, con aviso de seguridad "Host header poisoning mitigation is NOT enabled" (mitigado por el bind a 127.0.0.1).
+
+### IF-JS — Puente pywebview
+`window.updateTelemetryFromPython(payload)` con `payload` = JSON `{latitude, longitude, date, utc_time, seconds, satellites, hdop, roll, pitch, yaw, servo1..servo4, altitude, [pressure, temperature]}`; alternativa `window.updatePosition(lat, lon, alt)`. Errores ignorados mientras la página carga.
+
+### IF-FILE — Archivos
+Ver [Data_Dictionary §3](../04-Data/Data_Dictionary.md#3-formatos-de-archivo-as-is).
+
+### IF-SIG — Señales internas relevantes
+| Señal | Emisor | Receptores | Tipo de conexión |
+|---|---|---|---|
+| `dataReceived(QByteArray)` | `SerialReader` | `SensorManager::processRawData` | Directa |
+| `dataPublished(QString)` | `DataTopic` | `Widget` (encolada), `Graph3DWindow` (directa) | Mixta |
+| `frameReady(int, QImage)` | `VideoSubsystem` | `Graph3DWindow` | Encolada |
+| `serialReconfigured(QString,int,bool)` | `SensorManager` | `Widget`, `WindowManager` (reemite `serialConfigChanged`, **sin receptores**) | Directa |
+| `recordingStatusChanged`, `recordingTimerUpdated`, `sessionTimerUpdated`, `receptionStatusChanged`, `modoArchivoChanged`, `dataResetRequested` | `WindowManager` | `TopToolbar`, `Widget`, `Graph3DWindow` | Directa |
+| `connectionStatusChanged(bool)` | `VideoManager` | **ninguno** | — |
+| `rawPacketReceived(QByteArray)` | **nunca emitida** | `VideoDecoder::decodeRawPacket` (genera frames simulados) | — |
+
+## 5. Propuesta de contrato v1 (TO-BE)
+
+> **PROPUESTA** — no implementada. Se formaliza en la Etapa 3 con JSON Schema y pruebas de contrato.
+
+| Elemento | Especificación |
+|---|---|
+| Transporte | WebSocket (`ws://127.0.0.1:<puerto>/telemetry`) o JSON Lines sobre TCP; bind 127.0.0.1 por defecto; modo LAN opcional con token |
+| Codificación | UTF-8 JSON, un mensaje por *frame*/línea |
+| Versionado | Campo `v` (entero). Cambios compatibles añaden campos; incompatibles incrementan `v` |
+| Correlación | `session` (UUID) + `seq` (entero monótono por sesión) |
+| Tiempo | `t_rx_utc` (ISO-8601 ms), `t_rx_mono_ns` (reloj monótono), `t_gps` (si válido) |
+| Calidad | Por campo: `ok`, `missing`, `parse_error`, `out_of_range`, `rate_exceeded`, `suspect` |
+| Modo | `live` · `replay` · `simulated` |
+| Control | `hello` (versión, capacidades), `heartbeat` (1 Hz: tasa, edad de última trama, clientes), `session_started`, `session_stopped`, `reset` |
+| Contrapresión | Cola por cliente acotada (p. ej. 256 mensajes); al desbordar se descartan los más antiguos y se envía `dropped:{count}` |
+| Errores | `{"type":"error","code":"…","detail":"…"}` |
+
+Ejemplo:
+
+```json
+{"v":1,"type":"telemetry","session":"6f1c…","seq":1834,"mode":"live",
+ "t_rx_utc":"2026-11-20T15:00:00.123Z","t_rx_mono_ns":81234567890,"t_gps":"2026-11-20T15:00:00.000Z",
+ "fields":{"lat":4.62834567,"lon":-74.06412345,"sats":9,"hdop":0.9,"roll":1.5,"pitch":-2.25,"yaw":10.0,
+           "servo":[45,45,45,45],"alt_rel_m":123.45,"press_hpa":752.0,"temp_c":18.0},
+ "quality":{"yaw":"ok","press_hpa":"ok"},
+ "raw":"4.62834567,-74.06412345,2026-11-20,15:00:00.000,…"}
+```

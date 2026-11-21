@@ -1,0 +1,6 @@
+Source_Files/TopToolbar.cpp:219:52: warning: unused parameter 'port' [-Wunused-parameter]
+Source_Files/TopToolbar.cpp:219:62: warning: unused parameter 'baud' [-Wunused-parameter]
+Source_Files/TopToolbar.cpp:219:73: warning: unused parameter 'ok' [-Wunused-parameter]
+Source_Files/VideoDecoder.cpp:41:51: warning: unused parameter 'params' [-Wunused-parameter]
+Source_Files/VideoDecoder.cpp:63:43: warning: unused parameter 'packet' [-Wunused-parameter]
+Source_Files/data/FileHelper.cpp:18:20: warning: 'std::string nowTimestamp()' defined but not used [-Wunused-function]

@@ -1,0 +1,123 @@
+# Architecture Decision Records (ADR)
+
+Formato: Identificador · Título · Estado · Contexto · Problema · Alternativas · Decisión · Justificación · Consecuencias.
+Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · Rechazado. Todas las ADR de este documento están en estado **Propuesto**.
+
+---
+
+## ADR-0001
+
+**Título:** Monolito modular con núcleo hexagonal en lugar de microservicios
+**Estado:** Propuesto
+**Contexto:** Un ejecutable Qt concentra adquisición, limpieza, persistencia, red, video y UI en el hilo GUI (ARQ-01/02). Hay procesos Python/Node satélite acoplados por puertos fijos.
+**Problema:** Cómo modularizar para testear, desacoplar y no bloquear la GUI sin complicar el despliegue de un puesto único.
+**Alternativas:** (a) mantener; (b) microservicios (adquisición, persistencia, mapa, video como servicios); (c) Clean Architecture completa; (d) monolito modular + hexagonal.
+**Decisión:** (d) Bibliotecas CMake `buho_core` (QtCore), `buho_infra` (adaptadores), `buho_app` (GUI); puertos para fuente, repositorio, publicador, video, procesos y reloj; DI por constructor en `main.cpp`.
+**Justificación:** Variaciones reales por puerto (serie/replay/simulador, libav/CLI, CSV/SQLite); un proceso minimiza latencia y simplifica la distribución (RAS-03/04). Microservicios añadirían red, orquestación y fallos parciales sin beneficio para un operador.
+**Consecuencias:** + testabilidad y sustitución de tecnología; + elimina singletons. − Refactor incremental de 4–6 semanas (Etapa 2); − disciplina de dependencias (verificada en CI con un test de *include graph*).
+
+## ADR-0002
+
+**Título:** Un solo código para `main` (instalador Windows) y `develop` (Docker); diferencias solo en `packaging/`, `deployment/` y perfiles
+**Estado:** Propuesto
+**Contexto:** El encargo exige que ambas ramas conserven la misma lógica; hoy difieren en funcionalidad y no hay Docker (GIT-02, DKR-01).
+**Problema:** Evitar divergencia y que Docker se vuelva requisito del ejecutable.
+**Alternativas:** ramas con contenido distinto; cherry-pick; un árbol con directorios por modalidad.
+**Decisión:** Un árbol. `develop` = integración; `main` = releases por PR. Ambas modalidades se construyen en CI desde el mismo commit; el job de Windows corre sin Docker.
+**Justificación:** Git no puede excluir de forma fiable directorios en merges; los perfiles de configuración cubren las diferencias de entorno.
+**Consecuencias:** + merges triviales; − los archivos Docker existen también en `main` (inertes para su build).
+
+## ADR-0003
+
+**Título:** Bus interno tipado y contrato externo de telemetría v1 versionado
+**Estado:** Propuesto
+**Contexto:** Se publica un `QString` CSV que cada consumidor re-parsea; 4 parsers distintos; sin versión, secuencia ni heartbeat (COM-03, COD-04, REN-04).
+**Problema:** Desacoplar productores/consumidores con un formato estable y verificable.
+**Alternativas:** mantener CSV posicional; Protocol Buffers/gRPC; JSON Lines o WebSocket con JSON; MQTT.
+**Decisión:** Internamente, `TelemetrySample` registrado como metatipo y distribuido por `TelemetryBus` (señales encoladas, colas acotadas). Externamente, JSON v1 (WebSocket o JSONL/TCP) en 127.0.0.1 con `v`, `session`, `seq`, `t_rx_*`, `mode`, `quality`, mensajes `hello`/`heartbeat`.
+**Justificación:** JSON es legible y trivial en Python/JS; el volumen (~decenas de Hz) no justifica binario; MQTT añadiría un broker.
+**Consecuencias:** + pruebas de contrato en ambos lenguajes; − los clientes actuales deben migrar (se mantiene un adaptador CSV legacy durante una versión).
+
+## ADR-0004
+
+**Título:** Pipeline de datos no destructivo: bitácora cruda inmutable + banderas de calidad
+**Estado:** Propuesto
+**Contexto:** La limpieza actual imputa, fabrica valores y congela tendencias (DAT-01…06, medido); no hay copia cruda (DAT-07).
+**Problema:** Conservar la limpieza como capacidad sin destruir información.
+**Alternativas:** ajustar umbrales del 3σ; filtro de Kalman en tiempo real sobre datos persistidos; capas raw/parsed/validated/derived con banderas.
+**Decisión:** Capas 0–3; persistir capa 0 (bytes + tiempos + seq) y capa 2 (valor original + banderas + motivo); filtros (Hampel, límites de tasa, ángulos circulares) solo marcan o alimentan la visualización.
+**Justificación:** Requisito explícito de conservar originales y reproducibilidad; permite reprocesar con nuevas reglas.
+**Consecuencias:** + trazabilidad y reproceso; − ~2× espacio en disco por sesión (orden de MB/h, despreciable).
+
+## ADR-0005
+
+**Título:** Estrategia del mapa offline
+**Estado:** Propuesto (requiere PoC en Etapa 2)
+**Contexto:** El mapa Cesium funciona manualmente con Flask + pywebview + TileServer-GL (Node) + MBTiles vectorial planetario (~70 GB). La app lanza otro visor (Leaflet online) (ARQ-03, DEP-01).
+**Problema:** Integrar el mapa offline en el ejecutable sin exigir Python/Node/70 GB al usuario.
+**Alternativas:** (a) empaquetar Python + Node + TileServer-GL + MBTiles vectorial; (b) sidecar Python supervisado con teselas raster pre-renderizadas; (c) Cesium embebido en `QWebEngineView` con teselas raster servidas por la propia app; (d) QtLocation nativo.
+**Decisión:** Transición (b) → (c). Pre-renderizar con TileServer-GL **en Docker/CI** un MBTiles **raster** del área de operación (p. ej. Colombia z0–14) y servirlo: primero con el sidecar (reutilizando `backend/mbtiles_server.py`), luego desde C++. (a) se descarta.
+**Justificación:** Node con módulos nativos de renderizado es frágil de distribuir; un MBTiles raster regional es órdenes de magnitud menor que el planetario vectorial (tamaño exacto a medir en la PoC).
+**Consecuencias:** + elimina Node del runtime; − proceso de generación de teselas en el pipeline; − si se requiere cobertura global se necesitará más espacio.
+
+## ADR-0006
+
+**Título:** Distribución de `main`: instalador por usuario + ZIP portable (no ejecutable de archivo único)
+**Estado:** Propuesto
+**Contexto:** No existe empaquetado (BLD-01). El despliegue `windeployqt` funciona con `PATH` limpio (69 MB, medido).
+**Alternativas:** archivo único (autoextraíble o *bundler*); carpeta portable; instalador; instalador + servicios.
+**Decisión:** CMake `install` + `qt_generate_deploy_app_script` + CPack con generadores **INNOSETUP** (disponible en CMake 3.30.5 instalado) y **ZIP**; instalación por usuario sin elevación; sidecars incluidos como carpetas *onedir*.
+**Justificación:** El archivo único extrae a temporales (falsos positivos de antivirus, arranque lento, pérdida de datos como en DAT-12) y complica el cumplimiento LGPL (DLL reemplazables).
+**Consecuencias:** + actualizaciones y desinstalación limpias; − el usuario ve una carpeta con DLL (irrelevante para la operación).
+
+## ADR-0007
+
+**Título:** `ProcessSupervisor` con Job Objects y puertos dinámicos para procesos externos
+**Estado:** Propuesto
+**Contexto:** `QProcess` sin padre ni parada (COM-10); `ffmpeg`/`node` posiblemente huérfanos (COM-07/12, hipótesis).
+**Decisión:** Supervisor en `buho_infra`: arranque bajo demanda, *health check* (puerto/heartbeat), reinicio con *backoff*, logs a archivo, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` en Windows (procesos hijos mueren con la app incluso si esta falla), puertos asignados por el SO y pasados por argumento.
+**Consecuencias:** + 0 procesos residuales (criterio verificable); − código específico de Windows aislado tras una interfaz.
+
+## ADR-0008
+
+**Título:** Configuración centralizada con esquema y perfiles
+**Estado:** Propuesto
+**Contexto:** Puertos, rutas, umbrales y timeouts dispersos y compilados (COD-07, COM-09, DAT-17).
+**Decisión:** `config/defaults.json` (+ JSON Schema) → perfil (`desktop`/`docker`) → archivo de usuario (`%APPDATA%\BUHO_CURRU\config.json`) → variables `BUHO_*` → argumentos CLI. Rutas de datos con `QStandardPaths`. El mismo archivo lo leen C++ y Python.
+**Consecuencias:** + documentación generada desde la configuración (evita DOC-02); − migración de constantes.
+
+## ADR-0009
+
+**Título:** Alcance de Docker en `develop`
+**Estado:** Propuesto
+**Contexto:** No hay Docker (DKR-01). La GUI es una app Qt de escritorio para Windows; el paso de puertos serie USB a contenedores no es nativo en Docker Desktop para Windows.
+**Decisión:** Docker para: servicios de mapa (tileserver, map-web), generación de teselas, simulador de telemetría, *bridge* headless (Linux con `--device`), imagen de build/pruebas para CI. **La GUI del operador no se dockeriza.**
+**Justificación:** Valor real (reproducibilidad de servicios y CI) sin forzar X11/WSLg ni passthrough USB al operador.
+**Consecuencias:** + entorno reproducible para desarrollo y CI; − dos guías de ejecución (nativa y compose), compartiendo configuración.
+
+## ADR-0010
+
+**Título:** Licencia del proyecto
+**Estado:** Propuesto — **requiere decisión institucional y validación jurídica**
+**Contexto:** Sin `LICENSE`; dependencias GPLv3 (Qt Charts, Qt Data Visualization, PyQt6) (SEG-02).
+**Alternativas:** GPLv3; licencias comerciales de Qt/PyQt; sustituir módulos (QCustomPlot es GPL/comercial; PySide6 LGPL sustituye a PyQt6; Qt Graphs también requiere verificar licencia).
+**Decisión propuesta:** GPLv3 para el proyecto + PySide6 si se mantiene Python + `THIRD_PARTY_NOTICES.md` y SBOM en cada release.
+**Consecuencias:** + distribución legal sin costo; − el código fuente debe ofrecerse con los binarios.
+
+## ADR-0011
+
+**Título:** Backend de video
+**Estado:** Propuesto (PoC en Etapa 5)
+**Contexto:** Dos backends (libav en proceso / `ffmpeg.exe` CLI); el build actual usa CLI; frames sin contrapresión (REN-05); OpenGL inmediato.
+**Alternativas:** libav en proceso con `AVIOInterruptCB`; CLI supervisado; Qt Multimedia (backend FFmpeg de Qt 6) con `QVideoSink`.
+**Decisión propuesta:** Interfaz `IVideoSource` con libav como principal (FFmpeg LGPL compilado sin GPL) y CLI como respaldo; buzón de último frame; render con `QOpenGLWidget` moderno o `QVideoWidget`. Evaluar Qt Multimedia en la PoC (latencia con `udp://`).
+**Consecuencias:** + memoria acotada, cierre limpio; − compilar/obtener FFmpeg LGPL para la distribución.
+
+## ADR-0012
+
+**Título:** Vista de actitud y modelo 3D nativos
+**Estado:** Propuesto (PoC en Etapa 4)
+**Contexto:** La actitud se muestra en el visor Python con el orden de Euler invertido (COD-02); Qt 3D está enlazado sin uso (ARQ-09).
+**Alternativas:** mantener pyqtgraph en sidecar; Qt 3D; Qt Quick 3D en `QQuickWidget`; render 2D (horizonte artificial) + 3D simple.
+**Decisión propuesta:** Módulo Actitud en C++: horizonte artificial (QPainter) + modelo con Qt Quick 3D (convertir STL a un formato soportado en build), matrices ZYX probadas contra referencia.
+**Consecuencias:** + elimina PyQt6/pyqtgraph del runtime; − la PoC debe validar el rendimiento junto a 4 videos.

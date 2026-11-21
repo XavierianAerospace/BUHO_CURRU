@@ -1,0 +1,138 @@
+# Documento 12 — Plan de modernización (Fase XVIII)
+
+> Esfuerzos en **persona-semana (ps)**: estimaciones para 1–2 desarrolladores con conocimiento del código, **no mediciones**. Cada etapa termina con pruebas verdes en CI y documentación actualizada; no se avanza acumulando cambios sin validar.
+
+## Vista general
+
+```mermaid
+flowchart LR
+    E0["E0 Línea base<br/>1–1,5 ps"] --> E1["E1 Críticos<br/>2–3 ps"] --> E2["E2 Arquitectura<br/>4–6 ps"] --> E3["E3 Datos<br/>2–3 ps"] --> E4["E4 Interfaz<br/>3–4 ps"] --> E5["E5 Optimización<br/>1–2 ps"] --> E6["E6 Distribución<br/>2–3 ps"] --> E7["E7 Documentación<br/>1 ps + continua"]
+    E2 -. "PoC Docker y mapa en paralelo" .-> E6
+```
+
+Total orientativo: **16–23,5 ps**. Las etapas 3–5 pueden solaparse parcialmente una vez estable la Etapa 2.
+
+---
+
+## Etapa 0 — Conservación y línea base
+
+| Campo | Contenido |
+|---|---|
+| Objetivos | Congelar el estado auditado; crear la red de seguridad antes de tocar lógica |
+| Archivos afectados | `.gitignore`, `.gitattributes`, `CMakePresets.json`, `.github/workflows/ci-windows.yml`, `tests/` (nuevo), `tools/` (copias de simulador/verify), `docs/` |
+| Cambios | Tags `baseline-2026-11-*`; PR de sincronización de `main` (Doc 10 §4); `git rm --cached` de `build/`, IDE, `__pycache__`; CI que compila `develop` (Release, MinGW 11.2, Qt 6.7.3) y ejecuta pruebas; **pruebas de caracterización** que fijan el comportamiento actual (incluido el defectuoso) del parser, `DataCleaner` y formatos CSV, usando el arnés de evidencias como base; inventario de dependencias (`requirements.txt` con versiones observadas) |
+| Dependencias | Aprobación de los 5 puntos del [Informe ejecutivo §5](../00-Overview/Executive_Summary.md#5-decisiones-que-requieren-aprobación-antes-del-momento-b) |
+| Riesgos | Bajo; el `git rm --cached` puede sorprender a quien abra Qt Creator con rutas antiguas (documentar) |
+| Esfuerzo | 1–1,5 ps |
+| Pruebas | CI verde; las pruebas de caracterización reproducen E1–E8 |
+| Resultado esperado | Repositorio limpio, reproducible, con red de pruebas |
+| Criterios de finalización | `git ls-files build` vacío; CI compila y ejecuta ≥ 20 pruebas; tags creados; README mínimo de compilación |
+
+## Etapa 1 — Corrección de problemas críticos
+
+| Campo | Contenido |
+|---|---|
+| Objetivos | Eliminar pérdida/alteración de datos, fallos de comunicación, exposición de red e indicadores falsos — **sin cambiar la arquitectura** |
+| Hallazgos | DAT-01…12, DAT-17, COM-01/02, SEG-01, UI-01/03/04/10, REN-01, COD-02, ARQ-04, ARQ-08 |
+| Archivos afectados | `DataCleaner.*`, `FileHelper.*`, `SensorManager.*`, `SensorData.h`, `DataTopic.cpp`, `widget.cpp`, `Graph3DWindow.cpp`, `InicioWindow.cpp`, `TopToolbar.cpp`, `WindowManager.cpp`, `main.cpp`, `RangeChecker.h`, `CMakeLists.txt` (qrc), `Source_Py/client_viewer.py`, `PyWindow/client_viewer.py` |
+| Cambios | (1) Limpieza: eliminar imputación/fabricación; marcar en vez de sustituir; ángulos circulares; servo 0° válido. (2) Persistencia: precisión completa, columnas GPS por muestra, encabezados correctos, archivo abierto por sesión con `flush` periódico y cierre en `aboutToQuit`, sin `create_directories` por muestra; rutas en `QStandardPaths`. (3) Parser estricto con estado y bitácora de líneas descartadas. (4) "Reiniciar" sin registro en ceros; estado Rx coherente tras replay. (5) `DataTopic` en 127.0.0.1 y límite de clientes. (6) Visor heredado: buffer de línea, reconexión, CSV en carpeta de usuario, orden de Euler correcto. (7) Quitar indicadores falsos (mostrar "—"). (8) Opción "solo mapa" no cierra la app. (9) Recursos en `.qrc`. (10) Umbral de presión configurable (perfil Bogotá) |
+| Dependencias | Etapa 0 |
+| Riesgos | Medio: cambios en formatos CSV → mantener lector legacy de `clean_session_*` para "Ver antiguos" |
+| Esfuerzo | 2–3 ps |
+| Pruebas | Unitarias de E1–E8 invertidas (ahora deben pasar); prueba de cierre (`exit-test` → archivo completo); framing TCP con cortes en todos los bytes; integración serie con simulador; prueba de bind (`Get-NetTCPConnection`) |
+| Resultado esperado | Datos íntegros y trazables con la UI actual |
+| Criterios de finalización | Todos los criterios de aceptación de los hallazgos CRÍTICO/ALTO de datos y comunicación en verde; ≤ 0,2 ms/muestra de E/S en el hilo GUI |
+
+## Etapa 2 — Reorganización arquitectónica
+
+| Campo | Contenido |
+|---|---|
+| Objetivos | Monolito modular hexagonal (ADR-0001), bus tipado (ADR-0003), configuración (ADR-0008), supervisor (ADR-0007), shell |
+| Hallazgos | ARQ-01/02/03/05/06/07/09, COD-01/03/04/05/06/07, COM-04/05/09/10, REN-04 |
+| Archivos afectados | Nuevo `src/core`, `src/infrastructure`, `src/app`; migración de todas las clases actuales (tabla de mapeo en [Doc 11 §5](../02-Architecture/Target_Architecture.md#5-estructura-del-repositorio-propuesta-fase-xi)); `services/map` |
+| Cambios | Extraer `TelemetrySample`, parser, reglas y sesión a `buho_core`; `SerialSource` en hilo con máquina de estados; `CsvSessionRepository` en hilo; `TelemetryBus`; `AcquisitionService` y `SessionService` (grabación/cronómetro/diálogo serie independientes de vistas); `ProcessSupervisor` (Job Object); `AppConfig` con perfiles; shell `QMainWindow` que aloja las vistas actuales sin rediseño visual aún; eliminar singletons; retirar código muerto verificado; PoC del mapa (ADR-0005) y PoC Docker (ADR-0009) |
+| Dependencias | Etapa 1 |
+| Riesgos | Alto (refactor amplio) → mitigado con pruebas de caracterización, PRs pequeños por módulo, *feature flags* para el shell |
+| Esfuerzo | 4–6 ps |
+| Pruebas | Unitarias del núcleo (≥ 80 % de líneas en `core`), contrato v1, integración serie/replay/simulador, apagado sin procesos residuales |
+| Resultado esperado | Núcleo testeable sin GUI; GUI libre de E/S |
+| Criterios de finalización | Test de dependencias: `core` no incluye QtWidgets/QtNetwork/FFmpeg; 0 singletons; ninguna función nueva > 80 líneas; GUI p95 < 16 ms con simulador a 50 Hz |
+
+## Etapa 3 — Modernización de datos
+
+| Campo | Contenido |
+|---|---|
+| Objetivos | ADR-0004 completo: capas 0–3, esquema v1, manifiesto, reproducción con reloj, exportación |
+| Hallazgos | DAT-13/14/15/16/18/19, REN-06 |
+| Archivos afectados | `src/core/telemetry`, `src/core/quality`, `src/core/session`, `src/infrastructure/storage`, `docs/04-Data`, `docs/05-Communication/schemas` |
+| Cambios | `raw.log` + `samples.csv` v1 + `manifest.json` + `events.jsonl`; reglas configurables (Hampel, tasa, rangos por perfil); `ReplaySource` con velocidad y `mode=replay`; conversor de sesiones legacy; exportación CSV/Parquet; eje temporal real en gráficas |
+| Dependencias | Etapa 2 |
+| Riesgos | Medio: validar reglas con datos reales de vuelo/banco **[PENDIENTE: obtener sesiones reales]** |
+| Esfuerzo | 2–3 ps |
+| Pruebas | Propiedades (rampa/escalón/ruido/cruce 360°), ida y vuelta de precisión, reproceso determinista (mismo `raw.log` + mismas reglas = mismo `samples.csv`), compatibilidad legacy |
+| Resultado esperado | Sesiones reproducibles y auditables |
+| Criterios de finalización | Diccionario y esquemas publicados; reproceso determinista verificado en CI |
+
+## Etapa 4 — Modernización de interfaces
+
+| Campo | Contenido |
+|---|---|
+| Objetivos | Design system, módulos, navegación, accesibilidad ([Doc 8](../07-UX-UI/UX_UI_Audit_and_Redesign.md)) |
+| Hallazgos | UI-05…12, DAT-13 (vista), COD-02 (módulo Actitud nativo, ADR-0012) |
+| Archivos afectados | `src/app/**`, `resources/`, `src/app/theme` |
+| Cambios | Tokens → QSS; componentes (`ChartPanel`, `MetricCard`, `StatusPill`, `CameraTile`, `AlertBanner`…); módulos Operación, Cámaras, Trayectoria ENU, Actitud, Mapa, Sesiones, Configuración, Diagnóstico; atajos; tema claro/oscuro; i18n |
+| Dependencias | Etapa 2 (shell), Etapa 3 (estado/calidad) |
+| Riesgos | Medio: aceptación de operadores → sesiones de prueba con el equipo |
+| Esfuerzo | 3–4 ps |
+| Pruebas | Smoke UI offscreen (QTest), contraste automatizado de tokens, escalado 100/150/200 %, prueba de tareas con operadores |
+| Resultado esperado | UI coherente que muestra solo información real |
+| Criterios de finalización | Tabla de equivalencias de controles 100 % cubierta; ninguna función a > 2 clics |
+
+## Etapa 5 — Optimización
+
+| Campo | Contenido |
+|---|---|
+| Objetivos | Cumplir RAS-02 con datos medidos |
+| Hallazgos | REN-02/03/05/07/08/09, COM-07/08 |
+| Cambios | Ring buffers y decimación en gráficas, refresco agrupado 10–20 Hz, sin animaciones; trayectoria incremental; video con buzón y render moderno (ADR-0011); Cesium `requestRenderMode`; perfilado según [Doc 9 §7](../01-Audit/Performance_Audit.md#7-plan-de-perfilado-etapa-5) |
+| Dependencias | Etapas 2–4 |
+| Riesgos | Bajo-medio |
+| Esfuerzo | 1–2 ps |
+| Pruebas | Soak 2 h (memoria estable), 4×30 fps + 50 Hz (frame time), latencia extremo a extremo |
+| Criterios de finalización | Métricas objetivo cumplidas y documentadas en `Test_Results.md` |
+
+## Etapa 6 — Distribución
+
+| Campo | Contenido |
+|---|---|
+| Objetivos | Instalador de Windows ([Doc 13](../08-Deployment/Main_Build_Plan.md)) y Docker ([Doc 14](../08-Deployment/Develop_Docker_Plan.md)) automatizados |
+| Hallazgos | BLD-01…04, DKR-01, DEP-01…04, SEG-02/06/08 |
+| Cambios | CPack Inno Setup + ZIP; notices y SBOM; sidecar del mapa congelado (*onedir*) o retirado; teselas raster; compose con perfiles; CI de release |
+| Dependencias | Etapas 1–2 (mínimo); ADR-0010 resuelto |
+| Riesgos | Medio: diferencias en equipos limpios → Windows Sandbox/VM en el pipeline de validación |
+| Esfuerzo | 2–3 ps |
+| Pruebas | Instalación/desinstalación en equipo limpio, 0 procesos residuales, `docker compose up` desde clon limpio con servicios *healthy* |
+| Criterios de finalización | Artefactos de release reproducibles con hash; checklist de equipo limpio aprobada |
+
+## Etapa 7 — Documentación
+
+| Campo | Contenido |
+|---|---|
+| Objetivos | Paquete documental definitivo ([Doc 16](Documentation_Plan.md)) |
+| Cambios | SAD (42010), SDD, ICD v1, manuales de usuario/despliegue/desarrollo, plan y resultados de pruebas, CHANGELOG, guía de contribución |
+| Dependencias | Se actualiza en cada etapa; consolidación final aquí |
+| Esfuerzo | 1 ps de consolidación + mantenimiento continuo |
+| Criterios de finalización | Revisión cruzada código↔documentos sin discrepancias; diagramas TO-BE pasan a AS-IS |
+
+## Matriz hallazgo → etapa
+
+| Etapa | Hallazgos |
+|---|---|
+| E0 | GIT-01/02/03, SEG-07, PRU-01/02, BLD-03, DOC-01 (mínimo), DEP-02 (inventario) |
+| E1 | DAT-01…12, DAT-17, COM-01/02, SEG-01, UI-01/03/04/10, REN-01, COD-02, ARQ-04/08 |
+| E2 | ARQ-01/02/03/05/06/07/09, COD-01/03/04/05/06/07/08/09/10, COM-03/04/05/06/09/10/13, REN-04, SEG-04/05 |
+| E3 | DAT-13/14/15/16/18/19, REN-06 |
+| E4 | UI-02/05/06/07/08/09/11/12, COD-11 |
+| E5 | REN-02/03/05/07/08/09, COM-07/08/11/12 |
+| E6 | BLD-01/02/04, DKR-01, DEP-01/03/04, SEG-02/03/06/08/09/10 |
+| E7 | DOC-02, ARQ-10, GIT-04 |

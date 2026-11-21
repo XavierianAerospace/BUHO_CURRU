@@ -1,0 +1,41 @@
+# Documentación de BUHO_CURRU
+
+Paquete documental del **Momento A — Auditoría y diseño** (línea base 2026-11-20: `develop @ 5b9843f`, `origin/main @ 2cceb50`).
+Lectura recomendada: primero el diagnóstico **AS-IS** (documentos 1–10), después la **propuesta TO-BE** (11–16), que requiere aprobación antes de modificar código.
+
+## Diagnóstico AS-IS
+
+| # | Documento | Contenido |
+|---|---|---|
+| 1 | [Informe ejecutivo](00-Overview/Executive_Summary.md) | Estado, problemas principales, recomendación y decisiones pendientes |
+| 2 | [Inventario técnico y repositorio](01-Audit/Repository_Audit.md) | Git, tecnologías, puntos de entrada, clasificación de archivos, funcionalidades |
+| 3 | [Arquitectura actual](01-Audit/Current_Architecture.md) | Clasificación, monolito, 12 diagramas AS-IS, acoplamientos |
+| 4 | [Comunicaciones](05-Communication/Communications_Audit.md) · [ICD 0.1](05-Communication/ICD.md) | Inventario, matriz de puertos, integridad, contrato propuesto |
+| 5 | [Python y Qt](01-Audit/Python_Qt_Audit.md) | Ventanas, auditoría por ventana, Qt, Python, código obsoleto |
+| 6 | [Datos](04-Data/Data_Audit.md) · [Diccionario](04-Data/Data_Dictionary.md) | Pipeline, calidad, evidencia medida, arquitectura de datos |
+| 7 | [Seguridad](06-Security/Security_Audit.md) | Amenazas, permisos, comunicaciones, licencias |
+| 8 | [UX/UI](07-UX-UI/UX_UI_Audit_and_Redesign.md) | Auditoría, contraste medido, design system, propuesta por ventana |
+| 9 | [Rendimiento](01-Audit/Performance_Audit.md) | Mediciones y plan de perfilado |
+| 10 | [main vs develop y estrategia de ramas](01-Audit/Branch_Comparison_and_Strategy.md) | Divergencias y sincronización |
+| 17 | [Registro de hallazgos](01-Audit/Findings_Register.md) | 105 hallazgos con evidencia, severidad, prioridad y criterio de aceptación |
+| — | [Evidencias reproducibles](01-Audit/evidence/README.md) | Arnés C++/Python y salidas |
+
+## Propuesta TO-BE (pendiente de aprobación)
+
+| # | Documento |
+|---|---|
+| 11 | [Arquitectura objetivo](02-Architecture/Target_Architecture.md) · [ADR](02-Architecture/ADRs.md) |
+| 12 | [Plan de modernización](11-Roadmap/Modernization_Plan.md) |
+| 13 | [Plan de compilación de `main`](08-Deployment/Main_Build_Plan.md) |
+| 14 | [Plan Docker de `develop`](08-Deployment/Develop_Docker_Plan.md) |
+| 15 | [Estrategia de pruebas](09-Testing/Test_Strategy.md) · [Resultados](09-Testing/Test_Results.md) |
+| 16 | [Plan documental](11-Roadmap/Documentation_Plan.md) |
+
+[Glosario](00-Overview/Glossary.md)
+
+## Convenciones
+
+- Referencias de código como `archivo:línea` sobre `develop @ 5b9843f`.
+- Los diagramas Mermaid están rotulados **AS-IS** o **PROPUESTA**.
+- "Medido" = prueba ejecutada; "Código" = confirmado leyendo el código; "Hipótesis" = pendiente de validación (nunca se presenta como error confirmado).
+- Las estimaciones de esfuerzo son estimaciones, no mediciones.
