@@ -49,6 +49,30 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | BLD-03 | E0 | **Parcial**: `CMakePresets.json` verificado en un clon limpio. Falta verlo en la CI de GitHub | R-25, R-26, R-31 |
 | DOC-01 | E0 | **Parcial**: README mínimo. El criterio de aceptación exige que lo valide un integrante nuevo instalando desde cero | `README.md` |
 | DEP-02 | E0 | **Parcial**: `requirements.txt` por componente con versiones observadas. Los bloqueos con hashes son de la Etapa 6 | `Source_Py/`, `Source_Files/PyWindow/`, `tools/`, `tests/python/` |
+| DAT-01 | E1 | **Resuelto en la rama**: la limpieza marca y no sustituye; historial con valores crudos, sin realimentación. Ascenso conservado 120/120 | R-38 · `eecf83f` |
+| DAT-02 | E1 | **Resuelto en la rama**: `samples.csv` con precisión completa; ida y vuelta exacta | R-41 |
+| DAT-03 | E1 | **Resuelto en la rama**: cierre en `aboutToQuit` y vaciado cada segundo; prueba en proceso aparte (normal y forzado). Sin archivo `.partial` recuperable, que queda para la Etapa 6 (TC-DIST-08) | R-43 |
+| DAT-04 | E1 | **Resuelto en la rama**: valor original más bandera `invalid`, sin publicar; sin constantes fabricadas | R-40 |
+| DAT-05 | E1 | **Resuelto en la rama**: servo 0° válido | R-40 |
+| DAT-06 | E1 | **Resuelto en la rama**: estadística circular para roll, pitch y yaw | R-39 |
+| DAT-07 | E1 | **Resuelto en la rama**: `raw.log` con cada línea recibida (bytes exactos, `seq`, hora UTC y monótona, estado). El reproceso determinista desde `raw.log` es de la Etapa 3 | R-41, R-42 |
+| DAT-08 | E1 | **Resuelto en la rama**: parser estricto; nunca 0 implícito | R-42 |
+| DAT-09 | E1 | **Resuelto en la rama**: `gps_date`, `gps_time`, `t_rx_utc` y `t_rx_mono_ns` por muestra | R-41 |
+| DAT-10 | E1 | **Resuelto en la rama**: «Reiniciar» no publica datos | `tst_sensormanager` |
+| DAT-11 | E1 | **Resuelto en la rama**: REC en formato `samples.csv`, independiente de la ventana 2D y reproducible. Sin prueba automatizada del cableado `WindowManager` | `tst_persistence` |
+| DAT-12 | E1 | **Resuelto en el código**: CSV del visor en la carpeta de datos del usuario. Falta comprobarlo con el `.exe` | `test_legacy_viewer_tcp.py` |
+| DAT-17 | E1 | **Resuelto en la rama**: umbrales con `BUHO_PRESSURE_WARN` y `BUHO_PRESSURE_CRIT`; los valores por defecto no cambian | `tst_rangechecker` |
+| COM-01 | E1 | **Resuelto en la rama**: reensamblado de líneas; 121/121 cortes correctos | R-46 |
+| COM-02 | E1 | **Resuelto en la rama**: reconexión cada segundo | R-46 |
+| SEG-01 | E1 | **Resuelto en la rama**: 127.0.0.1 por defecto y límite de 8 clientes. El modo LAN con token es de la Etapa 2 | R-45 |
+| UI-01 | E1 | **Resuelto en el código**: indicadores medidos o «—». Falta la sesión guiada de GUI | — |
+| UI-03 | E1 | **Resuelto en el código**: «solo mapa» mantiene la app viva hasta cerrar el visor. Falta la sesión guiada de GUI | — |
+| UI-04 | E1 | **Resuelto en la rama**: estado de recepción único y restaurado tras «Ver antiguos»; una carga fallida no lo cambia | `tst_sensormanager` |
+| UI-10 | E1 | **Resuelto en el código**: confirmación al reiniciar | — |
+| REN-01 | E1 | **Resuelto en la rama**: 13–14 µs/muestra (objetivo ≤ 200 µs), en el hilo de la interfaz con escritura bufferizada; el hilo dedicado es de la Etapa 2 | R-44 |
+| COD-02 | E1 | **Resuelto en la rama**: ZYX en ambos visores (tolerancia 1e-3). Falta validar la convención con el computador de vuelo | R-47 |
+| ARQ-04 | E1 | **Parcial**: datos en `%LOCALAPPDATA%\BUHO_CURRU` o `BUHO_DATA_DIR`, recursos compilados, visor buscado sin depender del directorio de trabajo. El STL del visor heredado sigue buscándose relativo al directorio de trabajo | R-48 |
+| ARQ-08 | E1 | **Resuelto en la rama**: `resources.qrc` compilado | R-48 |
 
 ---
 

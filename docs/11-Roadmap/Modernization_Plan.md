@@ -53,6 +53,19 @@ Total orientativo: **16–23,5 ps**. Las etapas 3–5 pueden solaparse parcialme
 | Resultado esperado | Datos íntegros y trazables con la UI actual |
 | Criterios de finalización | Todos los criterios de aceptación de los hallazgos CRÍTICO/ALTO de datos y comunicación en verde; ≤ 0,2 ms/muestra de E/S en el hilo GUI |
 
+**Estado (2026-11-21):** ejecutada en la rama `feature/modernizacion`, que no está fusionada. Commits `eecf83f` (datos), `669cb50` (SEG-01), `e0ce08c` (visores) y `3e4b93a` (interfaz). Resultados en [Test_Results §4](../09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21) y estado por hallazgo en el [registro](../01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
+
+| Criterio | Estado |
+|---|---|
+| Criterios de aceptación CRÍTICO/ALTO de datos y comunicación | ✅ con pruebas automáticas: DAT-01…11, DAT-08, COM-01/02, SEG-01 (clase real). ⚠️ DAT-12 falta comprobarlo con el `.exe` |
+| ≤ 0,2 ms/muestra de E/S en el hilo de la interfaz | ✅ 13–14 µs medidos |
+| Pruebas E1–E8 invertidas | ✅ |
+| Prueba de cierre (`exit-test` → archivo completo) | ✅ normal y forzado |
+| Framing TCP con cortes en todos los bytes | ✅ 121/121 |
+| Integración serie con simulador | ⏸️ requiere un par de puertos virtuales (com0com); queda con TC-INT-01 |
+| Prueba de *bind* con `Get-NetTCPConnection` sobre la app completa | ⏸️ la clase real está probada en loopback; falta con la app en marcha (sesión guiada de GUI) |
+| Interfaz (UI-01/03/04/10) | ⚠️ por código y pruebas de componentes; falta la sesión guiada de GUI |
+
 ## Etapa 2 — Reorganización arquitectónica
 
 | Campo | Contenido |

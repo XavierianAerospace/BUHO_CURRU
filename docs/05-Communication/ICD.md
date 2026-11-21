@@ -3,6 +3,7 @@
 | Versión | Estado | Alcance |
 |---|---|---|
 | 0.1 (AS-IS) | Reconstruido desde el código de `develop @ 5b9843f` | §1–§4 describen lo que **existe hoy**. §5 es una **propuesta** (TO-BE) sujeta a aprobación. |
+| 0.2 (Etapa 1) | Implementado en la rama `feature/modernizacion` (sin fusionar) | Cambios en IF-SER, IF-TCP e IF-FILE: [§2.1](#21-cambios-de-la-etapa-1-if-ser) y [§3.1](#31-cambios-de-la-etapa-1-if-tcp). El resto de §1–§4 sigue vigente. |
 
 > Donde el código no permite conocer la especificación del emisor (firmware, transmisores de video), el campo se marca **[PENDIENTE: validar con el equipo de aviónica]**.
 
@@ -55,6 +56,18 @@
 
 Reglas de aceptación actuales: se descarta la línea si tiene < 15 campos; los campos no numéricos se convierten en 0 sin error (DAT-08).
 
+### 2.1 Cambios de la Etapa 1 (IF-SER)
+
+| Aspecto | Antes (0.1) | Etapa 1 (0.2) | Código |
+|---|---|---|---|
+| Conversión de campos | Sin comprobación: ilegible → 0 | Estricta: un campo ilegible (incluidos `nan`, `inf`, fuera de rango numérico) rechaza la línea con estado `parse_error` | `TelemetryParser.cpp` |
+| Satélites | `toInt` (`"9.0"` → 0) | Entero; se acepta `"9.0"`, se rechaza `"9.5"` | ídem |
+| Presión/temperatura ausentes (15 o 16 campos) o vacías | 0 y después 1013,25 / 0 | "Sin dato" (NaN) | ídem |
+| Líneas descartadas | Sin registro | Todas quedan en `raw.log` con su estado (`empty`, `incomplete`, `parse_error`, `ignored` si la recepción está desactivada) | `SensorManager.cpp` |
+| Campos adicionales (> 17) | Ignorados | Ignorados (sin cambio) | — |
+
+El puerto por defecto (`COM3`), la velocidad y el formato 8N1 no cambian (Etapa 2).
+
 ## 3. IF-TCP — Difusión de telemetría (puerto 5000)
 
 | Parámetro | Valor |
@@ -74,6 +87,23 @@ Ejemplo real de mensaje (generado por `serialize()` con datos del simulador):
 
 ```
 4.73726000,-69.10080000,2025-06-24,12:34:56,0.10,9,0.82,1.31,0.22,91.14,167.42,83.66,24.30,66.38,3.00,954.33,23.84
+```
+
+### 3.1 Cambios de la Etapa 1 (IF-TCP)
+
+| Aspecto | Antes (0.1) | Etapa 1 (0.2) |
+|---|---|---|
+| Dirección de escucha | `QHostAddress::Any:5000` | `127.0.0.1:5000`. Otra dirección solo con `BUHO_TOPIC_BIND` explícito (se avisa en el registro; sigue sin autenticación) |
+| Puerto | Fijo 5000 | `BUHO_TOPIC_PORT` (por defecto 5000). El visor heredado usa la misma variable |
+| Clientes simultáneos | Sin límite | 8; los demás se desconectan al aceptarlos |
+| Muestra válida | 17 campos, lat/lon 8 decimales, resto 2 | **Sin cambio** (compatibilidad con los visores) |
+| Dato ausente o inválido | Valor fabricado (0, 1013,25, 90…) | **Campo vacío** = "sin dato válido". `PyWindow/main.py` rechaza el registro si falta un campo 0–14; el visor heredado actualiza posición y actitud por separado |
+| "Reiniciar" | Publicaba un registro en ceros | No publica nada |
+
+Ejemplo con presión ausente (trama de 15 campos) y latitud fuera de rango:
+
+```
+,-74.06412345,2001-02-03,04:05:06.000,1.00,9,0.90,1.50,-2.25,10.00,45.00,45.00,45.00,45.00,123.45,,
 ```
 
 ## 4. Otras interfaces AS-IS
@@ -106,7 +136,7 @@ Ejemplo real de mensaje (generado por `serialize()` con datos del simulador):
 `window.updateTelemetryFromPython(payload)` con `payload` = JSON `{latitude, longitude, date, utc_time, seconds, satellites, hdop, roll, pitch, yaw, servo1..servo4, altitude, [pressure, temperature]}`; alternativa `window.updatePosition(lat, lon, alt)`. Errores ignorados mientras la página carga.
 
 ### IF-FILE — Archivos
-Ver [Data_Dictionary §3](../04-Data/Data_Dictionary.md#3-formatos-de-archivo-as-is).
+Ver [Data_Dictionary §3](../04-Data/Data_Dictionary.md#3-formatos-de-archivo-as-is) y, desde la Etapa 1, [Data_Dictionary §3.1](../04-Data/Data_Dictionary.md#31-formatos-de-archivo-desde-la-etapa-1).
 
 ### IF-SIG — Señales internas relevantes
 | Señal | Emisor | Receptores | Tipo de conexión |

@@ -44,6 +44,21 @@
 | F. Local / H. Local | Fecha/hora del PC | `QDate/QTime::currentDate/Time` |
 | Calidad Imagen / Señal (cámaras) | `95 + rand()%50/10` | Aleatorio (UI-01) |
 
+Desde la Etapa 1 (rama `feature/modernizacion`): "Conexión" = tramas por segundo medidas; "T. Inicio" = hora local de la primera muestra de la sesión; "Paracaídas", servos 5–6 y calidad de cámaras = "—"/"--%" (sin fuente de datos).
+
+### 1.1 Reglas de calidad desde la Etapa 1 (`DataCleaner.cpp`)
+
+**Ningún valor se sustituye.** Cada muestra lleva dos máscaras:
+
+| Máscara | Cuándo | Efecto |
+|---|---|---|
+| `invalid` | Valor físicamente imposible: lat ∉ [−90, 90]; lon ∉ [−180, 180]; sats > 100; HDOP ≤ 0; \|roll\|, \|pitch\|, \|yaw\| > 360; \|AltDiff\| > 50.000; servo ∉ [0, 180]; presión ≤ 0 o > 2.000; temperatura ∉ [−50, 85] | Se guarda el valor original con su bandera; no se publica (campo vacío) ni se grafica |
+| `suspect` | \|x − media\| > 3σ sobre los últimos 50 valores **crudos** válidos del campo (mínimo 10; σ > 10⁻⁴); estadística circular para roll, pitch y yaw. Campos: lat, lon, AltDiff, presión, temperatura, roll, pitch, yaw | Se guarda, se publica y se grafica; queda marcado en `samples.csv` |
+
+Cambios respecto a las reglas anteriores: 0 satélites es una medición (sin fix), no un error; un servo en 0° es válido (DAT-05); HDOP > 20 es válido. Un valor ausente (NaN; satélites negativos) no se evalúa ni se inventa. El registro `errores_sensores.csv` conserva sus reglas: latitud, longitud, satélites ≤ 0, HDOP ≤ 0 o > 20.
+
+Efecto medido sobre el ascenso de +3 m/muestra de E1 (pruebas `tst_datacleaner`): las 120 muestras conservan su valor (antes 1/120); quedan marcadas como atípicas 10 (plataforma con ruido) o 9 (plataforma constante), todas en las primeras 10 muestras del ascenso. La Etapa 3 sustituye el 3σ por Hampel con límites de tasa por perfil.
+
 ## 2. Reglas de alerta actuales (`RangeChecker.h:24-31`)
 
 | Campo (clave = texto de UI) | Aviso | Crítico | Lógica especial |
@@ -74,6 +89,20 @@ Observación: con el simulador (yaw 0–360) la gráfica de Yaw está casi siemp
 Compatibilidad de lectura de "Ver antiguos" (`SensorManager::loadFromCsv`): solo archivos con ≥ 18 columnas cuyo primer renglón empiece por `Hora,` → **únicamente `clean_session_*`**. Los REC, raw y processed se aceptan en el diálogo pero producen 0 filas sin aviso.
 
 Datos versionados en el repo: `build/Source_Py/raw_telemetry.csv` y `processed_telemetry.csv` (1.888 filas del simulador, fecha fija 2025-06-24, latitudes −0,35…9,65) — no son datos de vuelo.
+
+### 3.1 Formatos de archivo desde la Etapa 1
+
+Raíz de datos `<datos>` = variable `BUHO_DATA_DIR` o `%LOCALAPPDATA%\BUHO_CURRU` (Linux: `~/.local/share/BUHO_CURRU`). Ya nada se escribe relativo al directorio de trabajo.
+
+| Archivo | Escritor | Contenido | Ciclo de vida |
+|---|---|---|---|
+| `<datos>/sessions/<inicio UTC>/raw.log` | `SessionWriter` | TSV `seq, t_rx_utc, t_rx_mono_ns, status, line`: **cada** línea recibida, válida o no, con sus bytes exactos (escape reversible `\\ \t \r \n \xHH`) | Una carpeta por sesión: se abre con la primera línea y se cierra con "Reiniciar" o al salir. Se vacía cada segundo |
+| `<datos>/sessions/<inicio UTC>/samples.csv` | `SessionWriter` | Esquema v1: `seq,t_rx_utc,t_rx_mono_ns,gps_date,gps_time,t_rel_s,lat,lon,sats,hdop,roll,pitch,yaw,servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,suspect`. Números con la representación más corta que conserva el valor exacto; vacío = sin dato; `invalid`/`suspect` = nombres de campo separados por `\|` | Ídem |
+| `<datos>/recordings/rec_<inicio UTC>.csv` | `SessionWriter` (botón Grabar) | Mismo esquema que `samples.csv`, sin línea previa | Desde Grabar hasta Detener o la salida de la app; no depende de la ventana 2D |
+| `<datos>/errores_sensores.csv` | `SessionWriter` | Mismo encabezado de 7 columnas, valores con precisión completa | Acumulativo |
+| `<datos>/visor/visor_lineas_tcp.csv` y `visor_posicion_actitud.csv` | Visor heredado | Líneas recibidas por TCP / lat, lon, roll, pitch, yaw (vacío = sin dato) | Acumulativos (antes `raw_telemetry_py.csv` y `processed_telemetry_py.csv` junto al `.py`, o en `_MEI*` dentro del `.exe`) |
+
+Sustituyen a `raw_telemetry.csv`, `processed_telemetry.csv` y `clean_session_*.csv`, que dejan de escribirse; en el repositorio no había ningún lector de esos archivos. "Ver antiguos" (`TelemetryCsv::readFile`) reproduce `samples.csv` y las grabaciones v1, y también los formatos anteriores: `clean_session_*.csv` (lat/lon con 3 decimales), `rec_*.csv` (con o sin la línea "Tiempo de grabación"), `raw_telemetry.csv` y `processed_telemetry.csv` (sin encabezado).
 
 ## 4. Correspondencia con el contrato v1 (propuesta)
 

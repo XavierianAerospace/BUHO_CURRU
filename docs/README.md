@@ -3,7 +3,12 @@
 Paquete documental del **Momento A — Auditoría y diseño** (línea base 2026-11-20: `develop @ 5b9843f`, `origin/main @ 2cceb50`).
 Lectura recomendada: primero el diagnóstico **AS-IS** (documentos 1–10), después la **propuesta TO-BE** (11–16).
 
-**Momento B en curso** (rama `feature/modernizacion`, sin fusionar). La Etapa 0 añadió [pruebas de caracterización](../tests/README.md), [herramientas de prueba](../tools/README.md), presets de CMake y CI. Resultados en [Test_Results §3](09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21) y estado de los hallazgos en el [registro](01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
+**Momento B en curso** (rama `feature/modernizacion`, sin fusionar).
+
+- **Etapa 0:** añadió [pruebas de caracterización](../tests/README.md), [herramientas de prueba](../tools/README.md), presets de CMake y CI. Resultados en [Test_Results §3](09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21).
+- **Etapa 1:** corrigió los problemas críticos de datos, comunicación, seguridad de red e indicadores. Resultados en [Test_Results §4](09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21); formatos nuevos en [Data_Dictionary §3.1](04-Data/Data_Dictionary.md#31-formatos-de-archivo-desde-la-etapa-1) y en el [ICD 0.2](05-Communication/ICD.md).
+
+Estado de cada hallazgo en el [registro](01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
 
 ## Diagnóstico AS-IS
 

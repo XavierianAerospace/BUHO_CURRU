@@ -53,16 +53,24 @@ El ejecutable queda en `out\build\win-release\GUI_FRECCIA.exe`. Para depuración
 
 ## Ejecutar
 
-Comportamiento actual (la [Etapa 1](docs/11-Roadmap/Modernization_Plan.md) corrige estas dependencias del directorio de trabajo):
+- **Datos:** cada sesión se guarda en `%LOCALAPPDATA%\BUHO_CURRU\sessions\<inicio UTC>\`, con `raw.log` (todo lo recibido, byte a byte) y `samples.csv` (muestras con precisión completa y banderas de calidad). Las grabaciones del botón Grabar van a `recordings\`. «Ver antiguos» abre esa carpeta y también reproduce los CSV anteriores. Formatos en [Data_Dictionary §3.1](docs/04-Data/Data_Dictionary.md#31-formatos-de-archivo-desde-la-etapa-1).
+- **Visor del mapa** (`FRECCIA_XAE.exe`): se busca en `BUHO_VIEWER_PATH`, junto al ejecutable, en `Source_Py/dist` y en el árbol de fuentes. Si no aparece, la aplicación lo avisa.
+- **Video:** hace falta `ffmpeg.exe`. Se busca en la variable `FRECCIA_FFMPEG_PATH`, en el `PATH`, junto al ejecutable y en `C:/ffmpeg/bin`.
+- **Puerto serie:** al pulsar «Iniciar» se intenta abrir `COM3` (fijo en el código). El puerto se cambia con la acción de configuración COM de la barra superior, que solo funciona si está abierta la ventana principal de gráficas.
 
-- El visor se lanza desde `./Source_Py/dist/FRECCIA_XAE.exe`, relativo al directorio de trabajo.
-- Los CSV se escriben en `../data` y `../Source_Py`, también relativos al directorio de trabajo.
-- Para el video hace falta `ffmpeg.exe`. Se busca en la variable `FRECCIA_FFMPEG_PATH`, en el `PATH`, junto al ejecutable y en `C:/ffmpeg/bin`.
-- Al pulsar «Iniciar» se intenta abrir `COM3` (fijo en el código). El puerto se cambia con la acción de configuración COM de la barra superior, que solo funciona si está abierta la ventana principal de gráficas.
+Variables de entorno opcionales:
+
+| Variable | Efecto | Por defecto |
+|---|---|---|
+| `BUHO_DATA_DIR` | Carpeta raíz de los datos | `%LOCALAPPDATA%\BUHO_CURRU` |
+| `BUHO_TOPIC_BIND` | Dirección de escucha de la telemetría TCP. Otra que no sea 127.0.0.1 la expone en la red **sin autenticación** | `127.0.0.1` |
+| `BUHO_TOPIC_PORT` | Puerto de la telemetría TCP (también lo usa el visor) | `5000` |
+| `BUHO_VIEWER_PATH` | Ruta de `FRECCIA_XAE.exe` | — |
+| `BUHO_PRESSURE_WARN`, `BUHO_PRESSURE_CRIT` | Umbrales de presión `mín,máx` en hPa. Ejemplo para Bogotá, a validar con el equipo: `700,800` y `650,850` | `800,1200` y `700,1300` |
 
 ## Pruebas
 
-Las pruebas de caracterización fijan el comportamiento **actual** del código, incluidos los defectos medidos en la auditoría. Ver [`tests/README.md`](tests/README.md).
+Las pruebas fijan el comportamiento del código. Las de los defectos corregidos en la Etapa 1 exigen el comportamiento correcto; las demás caracterizan el comportamiento actual. Ver [`tests/README.md`](tests/README.md).
 
 C++ (Qt Test + CTest):
 

@@ -2,7 +2,7 @@
 
 **Proyecto:** BUHO_CURRU (binario `GUI_FRECCIA`, visor `FRECCIA_XAE`) — estación de tierra de telemetría para cohete/vehículo de XavierianAerospace.
 **Alcance:** ramas `develop` y `main` (remota y local), todo el árbol versionado, historial Git.
-**Fecha de la línea base:** 2026-11-20. **Estado:** Momento A (auditoría y diseño) completado. Momento B: dirección aprobada el 2026-11-21; **Etapa 0 ejecutada en la rama `feature/modernizacion`**, sin fusionar en `develop` ni en `main` (ver §5).
+**Fecha de la línea base:** 2026-11-20. **Estado:** Momento A (auditoría y diseño) completado. Momento B: dirección aprobada el 2026-11-21; **Etapas 0 y 1 ejecutadas en la rama `feature/modernizacion`**, sin fusionar en `develop` ni en `main` (ver §5 y [Test_Results §3–§4](../09-Testing/Test_Results.md)).
 
 | Rama | Commit auditado | Nota |
 |---|---|---|

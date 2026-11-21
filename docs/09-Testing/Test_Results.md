@@ -1,6 +1,6 @@
 # Resultados de pruebas
 
-Secciones: [Auditoría AS-IS (2026-11-20)](#1-ejecutadas) · [Etapa 0: red de pruebas de caracterización (2026-11-21)](#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21)
+Secciones: [Auditoría AS-IS (2026-11-20)](#1-ejecutadas) · [Etapa 0: red de pruebas de caracterización (2026-11-21)](#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21) · [Etapa 1: corrección de problemas críticos (2026-11-21)](#4-etapa-1--corrección-de-problemas-críticos-2026-11-21)
 
 ## Auditoría AS-IS (2026-11-20)
 
@@ -70,3 +70,35 @@ Rama `feature/modernizacion` (desde `develop @ 5b9843f`), commit `81f155d`. Mism
 | R-34 | Workflow de GitHub Actions `ci-windows` | **No ejecutado**: requiere publicar la rama (sin `push` por decisión del usuario). Nombres de paquetes de Qt verificados en el repositorio público (`qt.qt6.673.win64_mingw`, módulos `qtcharts`/`qtdatavis3d`/`qtserialport`/`qt3d`; MinGW 11.2 = `tools_mingw90`) | Pendiente |
 
 No cubierto aún (ver [tests/README](../../tests/README.md#lo-que-todavía-no-cubren)): lectura serie real (`SerialReader`), servidor TCP real de `DataTopic` (abrirlo dispararía el aviso del Firewall en equipos de desarrollo), ventanas Qt y video. La sesión guiada de GUI con el equipo sigue pendiente.
+
+## 4. Etapa 1 — corrección de problemas críticos (2026-11-21)
+
+Rama `feature/modernizacion`, commit `3e4b93a`, mismo equipo y kit. Las pruebas de caracterización de la Etapa 0 que fijaban defectos se **invirtieron** en el mismo commit que los corrige. Ahora exigen el comportamiento correcto.
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-35 | Compilación desde un clon limpio (`win-release`) | 0 avisos; app + 8 ejecutables de prueba | ✅ |
+| R-36 | Pruebas C++ (8 suites) | **115/115** casos | ✅ |
+| R-37 | Pruebas Python | **37/37** | ✅ |
+| R-38 | E1 invertida: ascenso de +3 m/muestra | 120/120 muestras con su valor (antes 1/120). Marcadas como atípicas 10 (plataforma con ruido) y 9 (constante), todas en las primeras 10 muestras | ✅ DAT-01 |
+| R-39 | E2 invertida: yaw 250°→360°→80° | 0 sustituciones y 0 marcas en 80 muestras (antes 2° → 309,98°) | ✅ DAT-06 |
+| R-40 | E3/E4 invertidas | Servo 0° y 180° válidos. En 15 casos de valor imposible se conserva el valor original, con su bandera | ✅ DAT-04/05 |
+| R-41 | E5/E6 invertidas: persistencia | lat/lon con todos sus decimales (`4.62834567`), fecha/hora GPS por muestra más `t_rx_utc` y `t_rx_mono_ns`; ida y vuelta exacta de valores, banderas y tiempos | ✅ DAT-02/09 |
+| R-42 | E7 invertida: parser | 10 tipos de campo ilegible → `parse_error` sin ceros. Trama corta → `incomplete`, registrada en `raw.log` con sus bytes exactos | ✅ DAT-07/08 |
+| R-43 | `exit-test` invertida (proceso aparte) | Cierre normal: `samples.csv` y `raw.log` completos (antes 0 bytes). Cierre forzado a 1,5 s: lo vaciado por el temporizador está en disco | ✅ DAT-03 |
+| R-44 | Coste por muestra en el hilo de la interfaz | **13,4–13,8 µs** (3.000 muestras, `processRawData` completo con escritura real; antes 7.396–8.363 µs). Medido con el `DataTopic` de prueba, sin clientes TCP | ✅ REN-01 (objetivo ≤ 200 µs) |
+| R-45 | `DataTopic` real en 127.0.0.1 | Escucha solo en loopback; una línea por publicación; el 9.º cliente se desconecta | ✅ SEG-01 |
+| R-46 | E8 invertida: visor heredado con sockets reales | Trama cortada en cada uno de sus 121 bytes: 121/121 registros exactos. Reconexión tras reiniciar el emisor en < 5 s | ✅ COM-01/02 |
+| R-47 | Orden de Euler de ambos visores | = Rz·Ry·Rx (tolerancia 1e-3) en 5 combinaciones de ángulos | ✅ COD-02 |
+| R-48 | Recursos con el directorio de trabajo vacío (offscreen, `QT_FORCE_STDERR_LOGGING=1`) | Binario de la Etapa 0: "No se cargó el logo" y "GIF no válido". Binario de la Etapa 1: sin errores | ✅ ARQ-08 |
+| R-49 | Sensibilidad: 5 mutaciones que reintroducen defectos corregidos (servo 0° inválido, estadística lineal para ángulos, sin cierre en `aboutToQuit`, parser que acepta campos ilegibles, Euler con `local=False`) | **5/5 detectadas**: fallan 13 casos C++ y 5 Python | ✅ |
+
+**Pendiente de validación** (no se pudo comprobar en esta sesión):
+
+- **Interfaz real:**
+  - UI-03 («solo mapa»), UI-01 (indicadores), UI-04 (botones de recepción tras «Ver antiguos») y UI-10 (confirmación de reinicio) están verificados leyendo el código y con las pruebas de `SensorManager`. Falta la sesión guiada de GUI con el equipo.
+  - La conexión `WindowManager` ↔ `SensorManager` de la grabación REC no tiene prueba automatizada (`WindowManager` depende de las ventanas). Sí la tiene el escritor de grabaciones.
+- **SEG-01 con la aplicación completa** (`Get-NetTCPConnection` con la app en marcha): la clase real está probada. La app crea el servidor al abrir una ventana de gráficas.
+- **DAT-12 con el `.exe` de PyInstaller:** el código ya no usa `__file__`, pero falta compilar `FRECCIA_XAE.exe` y comprobarlo.
+- **Rendimiento con clientes TCP reales y con hardware.**
+- **CI de GitHub:** sin publicar la rama.

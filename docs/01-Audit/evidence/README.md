@@ -18,11 +18,19 @@ Arnés usado para **medir** los hallazgos (no para corregirlos). Compila y ejecu
 
 ## Reproducción (PowerShell, Windows)
 
+El arnés mide el código **auditado** (línea base AS-IS). Desde la Etapa 1 la rama `feature/modernizacion` ya no contiene `FileHelper.cpp` ni el comportamiento medido, así que se compila contra una exportación del tag de línea base. El parámetro `BUHO_SOURCE_ROOT` indica esa exportación.
+
+Exportar la línea base:
+
+```powershell
+New-Item -ItemType Directory -Force $env:TEMP\buho-baseline | Out-Null; git archive baseline-2026-11-develop | tar -x -C $env:TEMP\buho-baseline
+```
+
 Compilar el arnés C++ (Qt 6.7.3 MinGW):
 
 ```powershell
 $env:PATH = "C:\Qt\Tools\mingw1120_64\bin;C:\Qt\6.7.3\mingw_64\bin;C:\Qt\Tools\CMake_64\bin;C:\Qt\Tools\Ninja;$env:PATH"
-cmake -S docs\01-Audit\evidence\cpp -B $env:TEMP\buho-evidence-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/Qt/6.7.3/mingw_64 -DCMAKE_CXX_COMPILER=C:/Qt/Tools/mingw1120_64/bin/g++.exe
+cmake -S docs\01-Audit\evidence\cpp -B $env:TEMP\buho-evidence-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/Qt/6.7.3/mingw_64 -DCMAKE_CXX_COMPILER=C:/Qt/Tools/mingw1120_64/bin/g++.exe -DBUHO_SOURCE_ROOT=$env:TEMP/buho-baseline
 cmake --build $env:TEMP\buho-evidence-build
 ```
 
