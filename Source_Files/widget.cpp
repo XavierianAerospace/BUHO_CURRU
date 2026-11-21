@@ -65,7 +65,7 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
     for (int row = 0; row < 3; ++row) layout->setRowStretch(row, 1);
     layout->setRowStretch(3, 0); // Fila compacta para el panel de estado inferior
 
-    setWindowIcon(QIcon("./assets/logo_xae.png"));
+    setWindowIcon(QIcon(":/assets/logo_xae.png"));
 
     // === Menu and Toolbar ===
     m_topToolbar = new TopToolbar(this);
@@ -105,7 +105,7 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
         // 2) unidad como propiedad
         series->setProperty("tipoDato", unidad);
         // 3) texto inicial
-        series->setName(QString("%1: %2 %3").arg(nombre).arg(0).arg(unidad));
+        series->setName(QString("%1: — %2").arg(nombre, unidad));   // sin dato hasta la primera muestra
         // 4) color
         series->setColor(colores[colores.isEmpty() ? 0 : (colorIndex++ % colores.size())]);
 
@@ -146,7 +146,7 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
         layout->addWidget(hview, fila, columna);
 
         // *** CREA EL LABEL ANTES DE LAS LAMBDAS ***
-        label = new QLabel(nombre + ": 0");
+        label = new QLabel(nombre + ": —");
         label->setStyleSheet("color: white; font-weight: bold;");
 
         // --- Overlay (línea, punto, tooltip) por cada gráfica ---
@@ -301,7 +301,7 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
 
         // Valor
         if (i >= 6) continue;
-        labelServos[i] = new QLabel("0" + unidadesServo[i]);
+        labelServos[i] = new QLabel(QStringLiteral("—"));   // servos 5 y 6 no viajan en la trama
         QFont valorFont;
         valorFont.setPointSize(valuePt);
         valorFont.setBold(true);
@@ -380,9 +380,10 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
         titulo->setStyleSheet("color: #aaa; font-size: 9px;");
         titulo->setAlignment(Qt::AlignCenter);
 
-        labelStatus[i] = new QLabel("...");
+        labelStatus[i] = new QLabel(QStringLiteral("—"));
         labelStatus[i]->setStyleSheet("color: white; font-weight: bold; font-size: 10px;");
         labelStatus[i]->setAlignment(Qt::AlignCenter);
+        if (i == 2) labelStatus[i]->setToolTip("La trama de telemetría no incluye el estado del paracaídas");
 
         if (i == 6) labelCom = labelStatus[i];
         if (i == 7) labelBaud = labelStatus[i];
@@ -528,10 +529,12 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
         labelServos[2]->setText(textoServo(d.numeric(SensorField::Servo3)));
         labelServos[3]->setText(textoServo(d.numeric(SensorField::Servo4)));
 
-        labelStatus[0]->setText("Estable: 3");
-        labelStatus[1]->setText("Inicializado");
-        labelStatus[2]->setText("N/A");
-        labelStatus[3]->setText(QString::fromStdString(d.date));
+        // UI-01: solo información medida (antes "Estable: 3", "Inicializado" y
+        // "N/A" fijos). "Conexión" = tramas por segundo (m_rateTimer); "T. Inicio"
+        // = hora local de la primera muestra de la sesión; "Paracaídas" no viaja
+        // en la trama: "—".
+        ++m_tramasEnSegundo;
+        labelStatus[3]->setText(d.date.empty() ? QStringLiteral("—") : QString::fromStdString(d.date));
         labelStatus[4]->setText(QDate::currentDate().toString("dd-MM-yy"));
         labelStatus[5]->setText(QTime::currentTime().toString("hh:mm:ss"));
 
@@ -543,6 +546,7 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
             if (!tiempoIniciado) {
                 m_accumulatedSecs = 0;
                 tiempoIniciado = true;
+                labelStatus[1]->setText(QTime::currentTime().toString("hh:mm:ss"));
                 if (timer) timer->start(1000);
             } else if (timer && !timer->isActive()) {
                 timer->start(1000);
@@ -559,6 +563,18 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
     timeoutTimer = new QTimer(this);
     timeoutTimer->setInterval(30000);
     timeoutTimer->setSingleShot(true);
+
+    // Indicador "Conexión" (UI-01): tramas recibidas en el último segundo.
+    m_rateTimer = new QTimer(this);
+    connect(m_rateTimer, &QTimer::timeout, this, [this]() {
+        if (!labelStatus[0]) return;
+        if (modoArchivo_)
+            labelStatus[0]->setText("Archivo");
+        else
+            labelStatus[0]->setText(m_tramasEnSegundo > 0 ? QString("%1 Hz").arg(m_tramasEnSegundo) : "Sin datos");
+        m_tramasEnSegundo = 0;
+    });
+    m_rateTimer->start(1000);
 
     connect(timer, &QTimer::timeout, this, [this]() {
         if (modoArchivo_) return;
@@ -615,7 +631,7 @@ void Widget::resetCharts() {
         }
 
         auto restLabel = [](QLabel* lbl, const QString& nombre, const QString& unidad){
-            if (lbl) lbl->setText(QString("%1: 0 %2").arg(nombre, unidad));
+            if (lbl) lbl->setText(QString("%1: — %2").arg(nombre, unidad));
         };
         restLabel(labelRoll,  "Roll",        "°");
         restLabel(labelPitch, "Pitch",       "°");
@@ -628,9 +644,10 @@ void Widget::resetCharts() {
         restLabel(labelPressure, "Presión",  "hPa");
         restLabel(labelTemp,     "Temperatura", "°C");
 
-        for (int i = 0; i < 6; ++i) if (labelStatus[i]) labelStatus[i]->setText("...");
+        for (int i = 0; i < 6; ++i) if (labelStatus[i]) labelStatus[i]->setText(QStringLiteral("—"));
+        m_tramasEnSegundo = 0;
         if (labelRaw) labelRaw->setText("Paquete: ...");
-        for (int i = 0; i < 6; ++i) if (labelServos[i]) labelServos[i]->setText("0°");
+        for (int i = 0; i < 6; ++i) if (labelServos[i]) labelServos[i]->setText(QStringLiteral("—"));
 
         resetTimeBase_ = true;
 

@@ -175,6 +175,8 @@ private:
     int m_accumulatedSecs = 0;
     bool tiempoIniciado = false;
     QTimer* timeoutTimer;
+    QTimer* m_rateTimer = nullptr;   // indicador "Conexión": tramas por segundo (UI-01)
+    int m_tramasEnSegundo = 0;
 
     // --- contador global de muestras para X ---
     int t_ = 0;

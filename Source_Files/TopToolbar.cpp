@@ -2,6 +2,9 @@
 #include "WindowManager.h"
 #include "widget.h"
 #include "Graph3DWindow.h"
+#include "data/DataPaths.h"
+#include <QDir>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QWidgetAction>
@@ -92,7 +95,7 @@ void TopToolbar::setupUI() {
     );
 
     btnMenu = new QPushButton();
-    btnMenu->setIcon(QIcon("./assets/Menu.png"));
+    btnMenu->setIcon(QIcon(":/assets/Menu.png"));
     btnMenu->setIconSize(QSize(35, 35));
     btnMenu->setStyleSheet("background-color: transparent; border: none;");
 
@@ -228,16 +231,35 @@ void TopToolbar::onBtnStopClicked() {
 }
 
 void TopToolbar::onBtnVerAntiguosClicked() {
-    QString file = QFileDialog::getOpenFileName(this, "Abrir sesión CSV", "../data", "CSV (*.csv)");
+    SensorManager* manager = WindowManager::instance()->sensorManager();
+    if (!manager) return;
+
+    // Las sesiones están en la carpeta de datos (ARQ-04), no en "../data".
+    const QString carpeta = DataPaths::sessionsDir();
+    QDir().mkpath(carpeta);
+    QString file = QFileDialog::getOpenFileName(this, "Abrir sesión CSV", carpeta,
+                                                "Sesiones y grabaciones (*.csv)");
     if (file.isEmpty()) return;
 
-    WindowManager::instance()->setModoArchivo(true, QFileInfo(file).fileName());
-    if (WindowManager::instance()->sensorManager()) {
-        WindowManager::instance()->sensorManager()->loadFromCsv(file);
+    // Primero se carga; solo si funciona se entra en modo archivo. Antes un
+    // archivo ilegible dejaba la recepción desactivada sin aviso (UI-04).
+    if (!manager->loadFromCsv(file)) {
+        QMessageBox::warning(this, "Ver antiguos",
+                             QString("No se pudo reproducir %1:\n%2").arg(QFileInfo(file).fileName(), manager->lastError()));
+        return;
     }
+    WindowManager::instance()->setModoArchivo(true, QFileInfo(file).fileName());
 }
 
 void TopToolbar::onBtnResetClicked() {
+    // Confirmación (UI-10): "Reiniciar" borra las gráficas y cierra la sesión actual.
+    const auto respuesta = QMessageBox::question(
+        this, "Reiniciar",
+        "Se borrarán las gráficas y se cerrará la sesión actual (sus archivos quedan guardados).\n"
+        "¿Desea continuar?",
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (respuesta != QMessageBox::Yes) return;
+
     WindowManager::instance()->requestReset();
     WindowManager::instance()->setModoArchivo(false);
 }
@@ -279,7 +301,7 @@ void TopToolbar::onActionCerrarTriggered() {
     msgBox.setText("Are you sure about closing the program?");
     msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
     msgBox.setDefaultButton(QMessageBox::No);
-    msgBox.setWindowIcon(QIcon("./assets/logo_xae.png"));
+    msgBox.setWindowIcon(QIcon(":/assets/logo_xae.png"));
     if (msgBox.exec() == QMessageBox::Yes) {
         QCoreApplication::quit();
     }

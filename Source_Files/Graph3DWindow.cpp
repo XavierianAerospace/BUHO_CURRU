@@ -27,7 +27,7 @@
 
 Graph3DWindow::Graph3DWindow(SensorManager* manager, QWidget* parent)
     : QWidget(parent), m_sensorManager(manager) {
-    setWindowIcon(QIcon("./assets/logo_xae.png"));
+    setWindowIcon(QIcon(":/assets/logo_xae.png"));
     setWindowTitle("FRECCIA_XAE - Gráficas 3D y OSM");
     WindowManager::instance()->registerGraph3D(this);
 
@@ -129,12 +129,10 @@ Graph3DWindow::Graph3DWindow(SensorManager* manager, QWidget* parent)
     connect(DataTopic::instance(), &DataTopic::dataPublished, this, [=](const QString& line) {
         SensorData d = SensorData::deserialize(line);
 
-        // Actualizar cámaras (mock telemetry based on altitude for variety)
-        float mockQual = 95.0f + (rand() % 50) / 10.0f;
-        if (m_camera1) m_camera1->updateTelemetry(mockQual, 98.2f);
-        if (m_camera2) m_camera2->updateTelemetry(mockQual - 2.0f, 96.5f);
-        if (m_camera3) m_camera3->updateTelemetry(mockQual - 1.0f, 97.0f);
-        if (m_camera4) m_camera4->updateTelemetry(mockQual - 3.0f, 95.8f);
+        // UI-01: aquí se mostraba una "calidad" de imagen y de señal generada con
+        // rand(), incluso sin video. No existe una medición real de esas métricas,
+        // así que las tarjetas de cámara conservan su "--%" (CameraWidget) hasta
+        // que el subsistema de video las proporcione.
 
         // Sin posición válida (dato ausente o fuera de rango) no se dibuja ningún
         // punto: antes se dibujaba en (0, 0).

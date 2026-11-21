@@ -5,6 +5,8 @@
 #include "VideoSubsystem.h"
 
 #include <QApplication>
+#include <QProcess>
+#include <QTimer>
 
 int main(int argc, char *argv[]) {
     QApplication a(argc, argv);
@@ -31,6 +33,19 @@ int main(int argc, char *argv[]) {
             Graph3DWindow* g3d = new Graph3DWindow(manager);
             g3d->resize(1280, 720);
             g3d->show();
+        }
+
+        if (!abrir2D && !abrir3D) {
+            // "Solo mapa" (UI-03): no queda ninguna ventana Qt abierta y antes la
+            // aplicación se cerraba, dejando el visor sin datos. Ahora sigue
+            // adquiriendo y publicando, y termina cuando se cierra el visor.
+            QApplication::setQuitOnLastWindowClosed(false);
+            QProcess* visor = WindowManager::instance()->mapProcess();
+            if (visor && visor->state() != QProcess::NotRunning) {
+                QObject::connect(visor, &QProcess::finished, &a, &QCoreApplication::quit);
+            } else {
+                QTimer::singleShot(0, &a, &QCoreApplication::quit);
+            }
         }
     });
 

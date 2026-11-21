@@ -1,6 +1,9 @@
 <RCC>
-  <qresource prefix="/assets">
+  <!-- Recursos compilados en el ejecutable (Etapa 1, ARQ-08): se cargan como
+       ":/assets/<archivo>" y no dependen del directorio de trabajo. -->
+  <qresource prefix="/">
     <file>assets/logo_xae.png</file>
     <file>assets/Inicio.gif</file>
+    <file>assets/Menu.png</file>
   </qresource>
 </RCC>

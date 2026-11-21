@@ -1,7 +1,9 @@
 // Caracterización de RangeChecker (Header_Files/data/RangeChecker.h): umbrales
 // de alerta de los indicadores de la ventana principal.
 //
-//   DAT-17  la presión normal de Bogotá (~752 hPa) se clasifica como advertencia
+//   DAT-17  sin configurar, la presión normal de Bogotá (~752 hPa) sigue siendo
+//           advertencia; desde la Etapa 1 el sitio se configura con
+//           BUHO_PRESSURE_WARN / BUHO_PRESSURE_CRIT (pressureThresholdsAreConfigurable)
 //   El yaw se evalúa como desviación (±45°/±60°) aunque es un rumbo de 0–360°
 //   Las claves son nombres de UI con tilde: "Presion" sin tilde no se evalúa
 #include "RangeChecker.h"
@@ -52,6 +54,29 @@ private slots:
         QFETCH(RangeChecker::AlertLevel, expected);
         RangeChecker checker;
         QCOMPARE(checker.check(name, value), expected);
+    }
+
+    // DAT-17 (Etapa 1): perfil de sitio por entorno; un valor mal formado se ignora.
+    void pressureThresholdsAreConfigurable()
+    {
+        const QString presion = QString::fromUtf8("Presión");
+        qputenv("BUHO_PRESSURE_WARN", "700,800");
+        qputenv("BUHO_PRESSURE_CRIT", "650,850");
+        {
+            RangeChecker bogota;
+            QCOMPARE(bogota.check(presion, 752.0), RangeChecker::OK);
+            QCOMPARE(bogota.check(presion, 820.0), RangeChecker::Warning);
+            QCOMPARE(bogota.check(presion, 600.0), RangeChecker::Critical);
+        }
+        qputenv("BUHO_PRESSURE_WARN", "800");          // mal formado
+        qputenv("BUHO_PRESSURE_CRIT", "900,700");      // mín > máx
+        {
+            RangeChecker fallback;
+            QCOMPARE(fallback.check(presion, 752.0), RangeChecker::Warning);
+            QCOMPARE(fallback.check(presion, 650.0), RangeChecker::Critical);
+        }
+        qunsetenv("BUHO_PRESSURE_WARN");
+        qunsetenv("BUHO_PRESSURE_CRIT");
     }
 
     // Los rangos son configurables en código, aunque la UI no lo usa.

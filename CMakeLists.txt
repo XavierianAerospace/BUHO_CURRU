@@ -114,6 +114,14 @@ qt_add_executable(GUI_FRECCIA
   Header_Files/data/RangeChecker.h
 )
 
+# Iconos y GIF compilados en el ejecutable (ARQ-08): ":/assets/...".
+qt_add_resources(GUI_FRECCIA_RESOURCES resources.qrc)
+target_sources(GUI_FRECCIA PRIVATE ${GUI_FRECCIA_RESOURCES})
+
+# Raíz del código fuente: último recurso para encontrar el visor
+# Source_Py/dist/FRECCIA_XAE.exe al ejecutar desde out/build (solo desarrollo).
+target_compile_definitions(GUI_FRECCIA PRIVATE BUHO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+
 configure_file(
     ${CMAKE_SOURCE_DIR}/assets/logo_xae.png
     ${CMAKE_BINARY_DIR}/assets/logo_xae.png

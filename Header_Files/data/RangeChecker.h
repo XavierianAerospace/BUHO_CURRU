@@ -2,6 +2,7 @@
 #define RANGECHECKER_H
 
 #include <QString>
+#include <QStringList>
 #include <map>
 
 class RangeChecker {
@@ -29,6 +30,25 @@ public:
         m_ranges["Temperatura"] = {0.0, 45.0, -10.0, 60.0};
         m_ranges["Presión"] = {800.0, 1200.0, 700.0, 1300.0};
         m_ranges["AltDiff"] = {-10.0, 500.0, -20.0, 1000.0};
+
+        // DAT-17: la presión normal depende del sitio (a ~2.600 m es ~750 hPa y
+        // con 800–1200 la alerta queda siempre activa). Se ajusta con las
+        // variables BUHO_PRESSURE_WARN y BUHO_PRESSURE_CRIT ("mín,máx" en hPa);
+        // sin ellas se mantienen los valores anteriores (nivel del mar).
+        Range& p = m_ranges[QString::fromUtf8("Presión")];
+        double lo = 0, hi = 0;
+        if (parsePair(qEnvironmentVariable("BUHO_PRESSURE_WARN"), lo, hi)) { p.min_warn = lo; p.max_warn = hi; }
+        if (parsePair(qEnvironmentVariable("BUHO_PRESSURE_CRIT"), lo, hi)) { p.min_crit = lo; p.max_crit = hi; }
+    }
+
+    // "mín,máx" con mín < máx.
+    static bool parsePair(const QString& text, double& lo, double& hi) {
+        const QStringList parts = text.split(',');
+        if (parts.size() != 2) return false;
+        bool okLo = false, okHi = false;
+        lo = parts[0].trimmed().toDouble(&okLo);
+        hi = parts[1].trimmed().toDouble(&okHi);
+        return okLo && okHi && lo < hi;
     }
 
     void setRange(const QString& name, const Range& r) {
