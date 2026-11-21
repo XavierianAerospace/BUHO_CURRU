@@ -1,0 +1,84 @@
+"""Pruebas de las herramientas parametrizadas de tools/ (PRU-02)."""
+import itertools
+import socket
+import threading
+
+import pytest
+
+from conftest import FIXTURES, REPO, import_from_path
+
+TOOLS = REPO / "tools"
+
+
+@pytest.fixture(scope="module")
+def simulator():
+    return import_from_path("buho_serial_simulator", TOOLS / "serial_simulator.py")
+
+
+@pytest.fixture(scope="module")
+def subscriber():
+    return import_from_path("buho_telemetry_subscriber", TOOLS / "telemetry_subscriber.py")
+
+
+@pytest.fixture(scope="module")
+def mock_server():
+    return import_from_path("buho_mock_telemetry_server", TOOLS / "mock_telemetry_server.py")
+
+
+@pytest.fixture(scope="module")
+def pywindow():
+    return import_from_path("buho_pywindow_main_tools", REPO / "Source_Files" / "PyWindow" / "main.py")
+
+
+def test_simulator_reproduces_original_trajectory(simulator):
+    lines = list(itertools.islice(simulator.generate_lines(seed=1), 3))
+    assert all(line.endswith("\r\n") and len(line.split(",")) == 17 for line in lines)
+    # Primera trama del simulador original: (4.65, -69.1), roll 0, pitch 0, yaw 90.
+    assert lines[0].startswith("4.65,-69.1,2025-06-24,12:34:56,0.0,")
+    assert lines[0].split(",")[7:10] == ["0.00", "0.00", "90.00"]
+    # La fixture raw_telemetry.csv (de build/Source_Py) empieza en el mismo punto.
+    fixture_first = (FIXTURES / "legacy" / "raw_telemetry.csv").read_text(encoding="utf-8").splitlines()[1]
+    assert fixture_first.split(",")[:2] == ["4.65", "-69.1"]
+
+
+def test_simulator_is_reproducible_with_seed(simulator):
+    a = list(itertools.islice(simulator.generate_lines(seed=7), 5))
+    b = list(itertools.islice(simulator.generate_lines(seed=7), 5))
+    assert a == b
+
+
+def test_simulator_frames_are_accepted_by_map_parser(simulator, pywindow):
+    for line in itertools.islice(simulator.generate_lines(seed=3, fields=15), 5):
+        record = pywindow.parse_telemetry_line(line)
+        assert record is not None and "pressure" not in record
+
+
+def test_mock_server_and_subscriber_roundtrip(mock_server, subscriber, loopback_server):
+    host, port = loopback_server.getsockname()
+    thread = threading.Thread(
+        target=mock_server.serve,
+        kwargs={"listener": loopback_server, "interval": 0, "count": 3, "once": True, "log": lambda *_: None},
+        daemon=True)
+    thread.start()
+    lines = subscriber.collect(host, port, count=3)
+    thread.join(5)
+    assert len(lines) == 3
+    lats = [float(line.split(",")[0]) for line in lines]
+    assert lats == pytest.approx([4.6286, 4.6287, 4.6288])
+    assert all(len(line.split(",")) == 15 for line in lines)
+
+
+def test_subscriber_reassembles_split_lines(subscriber, loopback_server):
+    host, port = loopback_server.getsockname()
+    payload = b"4.62834567,-74.06412345,2026-11-20,15:00:00.000,1.00\n"
+
+    def send_split():
+        conn, _ = loopback_server.accept()
+        with conn:
+            conn.sendall(payload[:5])
+            conn.sendall(payload[5:])
+
+    thread = threading.Thread(target=send_split, daemon=True)
+    thread.start()
+    assert subscriber.collect(host, port) == [payload.decode().strip()]
+    thread.join(5)

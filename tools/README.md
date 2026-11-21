@@ -1,0 +1,43 @@
+# Herramientas de prueba (PRU-02)
+
+Versiones parametrizadas de las herramientas manuales que ya había en el repositorio. **Los originales se conservan sin cambios**; estas copias añaden opciones de línea de comandos, valores por defecto seguros (`127.0.0.1`) y pruebas (`tests/python/test_tools.py`).
+
+| Herramienta | Original | Qué hace |
+|---|---|---|
+| `serial_simulator.py` | `Others/simulador_serial.py` | Genera la misma trama de 17 campos (trayectoria circular sobre Bogotá) y la envía por un puerto serie o a la salida estándar |
+| `mock_telemetry_server.py` | `Source_Files/PyWindow/mock_telemetry.py` | Sustituye a la app C++ como publicador TCP para probar los visores Python |
+| `telemetry_subscriber.py` | `verify_topic.py` | Se suscribe al puerto TCP de la app y reensambla las líneas partidas entre lecturas |
+
+## Uso
+
+Simulador con un par de puertos virtuales (p. ej. com0com `COM5`↔`COM3`). Requiere `pyserial` (`tools/requirements.txt`):
+
+```powershell
+python tools/serial_simulator.py --port COM5
+```
+
+Tramas reproducibles a la salida estándar, sin puerto serie:
+
+```powershell
+python tools/serial_simulator.py --stdout --count 5 --seed 1
+```
+
+Firmware sin presión ni temperatura (15 campos):
+
+```powershell
+python tools/serial_simulator.py --port COM5 --fields 15
+```
+
+Publicador simulado en `127.0.0.1:5000`, en lugar de la app C++:
+
+```powershell
+python tools/mock_telemetry_server.py --interval 0.2
+```
+
+Comprobar qué publica la app (termina con código 0 si recibió al menos una línea):
+
+```powershell
+python tools/telemetry_subscriber.py --count 10 --timeout 15
+```
+
+Ayuda de cada herramienta: `python tools/<herramienta>.py --help`.

@@ -1,0 +1,2 @@
+# Herramientas de prueba (tools/). Versión observada en el equipo auditado (2026-11-21).
+pyserial==3.5        # solo serial_simulator.py con --port

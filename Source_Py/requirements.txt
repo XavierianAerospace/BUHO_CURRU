@@ -1,0 +1,25 @@
+# Visor heredado: Source_Py/client_viewer.py (la aplicación C++ lo lanza como
+# Source_Py/dist/FRECCIA_XAE.exe).
+#
+# Inventario de la Etapa 0 (hallazgo DEP-02). Son las versiones OBSERVADAS en el
+# equipo auditado (Python 3.13, 2026-11-21) para los paquetes que el código
+# importa; todavía no están validadas como versiones mínimas. El bloqueo con
+# hashes (requirements.lock) se genera en la Etapa 6.
+#
+# Nota: Source_Py/Instrucciones.txt menciona PyQt5, pyvista y vtk; el visor
+# actual no los importa.
+
+PyQt6==6.11.0
+PyQt6-Qt6==6.11.1
+PyQt6-WebEngine==6.11.0
+PyQt6-WebEngine-Qt6==6.11.1
+pyqtgraph==0.14.0
+numpy==2.4.6
+PyOpenGL==3.1.10          # requerido por pyqtgraph.opengl
+
+# Opcionales: carga del modelo STL (el visor intenta trimesh y después numpy-stl)
+trimesh==4.12.2
+numpy-stl==3.2.0
+
+# Empaquetado (FRECCIA_XAE.spec, build.spec): pyinstaller. Su versión no se
+# observó en el equipo auditado; fíjela al generar el ejecutable.

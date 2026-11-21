@@ -1,0 +1,16 @@
+# Mapa offline: Source_Files/PyWindow/main.py (Flask + pywebview + CesiumJS local).
+#
+# Inventario de la Etapa 0 (hallazgo DEP-02). Son las versiones OBSERVADAS en el
+# equipo auditado (Python 3.13, 2026-11-21); todavía no están validadas como
+# mínimas. El bloqueo con hashes se genera en la Etapa 6.
+
+Flask==3.1.3
+pywebview==6.2.1
+
+# No son dependencias de Python, pero main.py las necesita en ejecución:
+#   - Node.js + TileServer-GL (sirve las teselas en 127.0.0.1:8080)
+#   - un archivo .mbtiles (ver README_MAPA.md)
+#
+# client_viewer.py de esta carpeta (visor alternativo, la app C++ no lo lanza)
+# usa además PyQt6, PyQt6-WebEngine, pyqtgraph, numpy y PyOpenGL: ver
+# Source_Py/requirements.txt.
