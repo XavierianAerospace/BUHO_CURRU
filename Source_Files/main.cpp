@@ -8,6 +8,9 @@
 
 int main(int argc, char *argv[]) {
     QApplication a(argc, argv);
+    // Nombre usado por QStandardPaths: los datos van a %LOCALAPPDATA%\BUHO_CURRU
+    // (o a BUHO_DATA_DIR), no a rutas relativas al directorio de trabajo (ARQ-04).
+    QCoreApplication::setApplicationName("BUHO_CURRU");
 
     InicioWindow inicio;
     inicio.resize(300, 150);

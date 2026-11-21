@@ -1,11 +1,11 @@
-// Caracterización de DataCleaner (Source_Files/data/DataCleaner.cpp).
+// DataCleaner (Source_Files/data/DataCleaner.cpp) — Etapa 1.
 //
-// Fija el comportamiento ACTUAL, incluidos los defectos medidos en la auditoría:
-//   E1/E1b  DAT-01  el filtro 3σ con realimentación oculta un ascenso real
-//   E2      DAT-06  el yaw que cruza 360°→0° se sustituye por la media
-//   E3      DAT-05  un servo en 0° (orden válida) se reescribe a 90°
-//   E4      DAT-04  valores fuera de rango se sustituyen por constantes sin marca
-// Cuando la Etapa 1 corrija cada defecto, la prueba se invierte en el mismo cambio.
+// Antes (Etapa 0, caracterización) estas pruebas fijaban los defectos medidos:
+//   E1/E1b  el filtro 3σ con realimentación borraba un ascenso real (1/120 muestras)
+//   E2      el yaw que cruzaba 360°→0° se sustituía por la media (2° -> 309,98°)
+//   E3      un servo en 0° se reescribía a 90°
+//   E4      los valores fuera de rango se sustituían por constantes sin marca
+// Ahora la limpieza MARCA y nunca sustituye; las pruebas exigen lo contrario.
 #include "BuhoTestSupport.h"
 
 #include <QtTest>
@@ -16,8 +16,7 @@ using namespace buho_test;
 
 namespace {
 
-// Ruido determinista e independiente de la plataforma (sin <random>, cuya
-// distribución normal depende de la biblioteca estándar).
+// Ruido determinista e independiente de la plataforma.
 double padNoise(int i)
 {
     static const double pattern[] = {0.04, -0.03, 0.05, -0.06, 0.02, -0.01, 0.03, -0.05};
@@ -26,9 +25,9 @@ double padNoise(int i)
 
 struct AscentResult
 {
-    int unchanged = 0;      // muestras del ascenso que salen sin modificar
-    float lastInput = 0;
-    float lastCleaned = 0;
+    int changed = 0;          // muestras cuyo valor se modificó (debe ser 0)
+    int suspects = 0;         // muestras marcadas como atípicas
+    int lastSuspectIndex = 0; // índice (1..120) de la última marcada
 };
 
 AscentResult runAscent(bool noisyPad)
@@ -37,52 +36,45 @@ AscentResult runAscent(bool noisyPad)
     for (int i = 0; i < 20; ++i) {
         SensorData d = sample(i);
         d.AltDiff = noisyPad ? float(padNoise(i)) : 0.0f;
-        cleanOne(cleaner, d);
+        assessOne(cleaner, d);
     }
     AscentResult r;
     for (int k = 1; k <= 120; ++k) {
         SensorData d = sample(20 + k);
         d.AltDiff = float(3.0 * k + (noisyPad ? padNoise(k) : 0.0));
-        const SensorData out = cleanOne(cleaner, d);
-        if (std::abs(out.AltDiff - d.AltDiff) < 0.01f)
-            ++r.unchanged;
-        r.lastInput = d.AltDiff;
-        r.lastCleaned = out.AltDiff;
+        const SensorData out = assessOne(cleaner, d);
+        if (out.AltDiff != d.AltDiff)
+            ++r.changed;
+        if (out.isSuspect(SensorField::AltDiff)) {
+            ++r.suspects;
+            r.lastSuspectIndex = k;
+        }
     }
-    cleaner.reset();
     return r;
 }
 
 void setField(SensorData& d, const QString& field, double v)
 {
-    if (field == "latitude") d.latitude = v;
-    else if (field == "longitude") d.longitude = v;
-    else if (field == "satellites") d.satellites = int(v);
+    if (field == "lat") d.latitude = v;
+    else if (field == "lon") d.longitude = v;
+    else if (field == "sats") d.satellites = int(v);
     else if (field == "hdop") d.hdop = float(v);
-    else if (field == "Roll") d.Roll = float(v);
-    else if (field == "Yaw") d.Yaw = float(v);
-    else if (field == "AltDiff") d.AltDiff = float(v);
-    else if (field == "Servo1") d.Servo1 = float(v);
-    else if (field == "Servo2") d.Servo2 = float(v);
-    else if (field == "pressure") d.pressure = float(v);
-    else if (field == "temperature") d.temperature = float(v);
+    else if (field == "roll") d.Roll = float(v);
+    else if (field == "yaw") d.Yaw = float(v);
+    else if (field == "alt_rel_m") d.AltDiff = float(v);
+    else if (field == "servo1") d.Servo1 = float(v);
+    else if (field == "servo2") d.Servo2 = float(v);
+    else if (field == "press_hpa") d.pressure = float(v);
+    else if (field == "temp_c") d.temperature = float(v);
     else QFAIL(qPrintable("campo desconocido: " + field));
 }
 
-double getField(const SensorData& d, const QString& field)
+SensorField fieldByName(const QString& name)
 {
-    if (field == "latitude") return d.latitude;
-    if (field == "longitude") return d.longitude;
-    if (field == "satellites") return d.satellites;
-    if (field == "hdop") return d.hdop;
-    if (field == "Roll") return d.Roll;
-    if (field == "Yaw") return d.Yaw;
-    if (field == "AltDiff") return d.AltDiff;
-    if (field == "Servo1") return d.Servo1;
-    if (field == "Servo2") return d.Servo2;
-    if (field == "pressure") return d.pressure;
-    if (field == "temperature") return d.temperature;
-    return std::nan("");
+    for (int i = 0; i < int(SensorField::Count); ++i)
+        if (name == QLatin1String(SensorData::fieldName(SensorField(i))))
+            return SensorField(i);
+    return SensorField::Count;
 }
 
 } // namespace
@@ -92,160 +84,184 @@ class TestDataCleaner : public QObject
     Q_OBJECT
 
 private slots:
-    // E1 — DAT-01: tras una fase en rampa con ruido, el ascenso de +3 m/muestra
-    // queda prácticamente borrado: la media sustituye al valor y realimenta el
-    // historial. Solo pasa una muestra, cuando el historial colapsa (σ ≈ 0).
-    void altitudeAscentAfterNoisyPadIsMasked()
+    // E1 invertida — DAT-01: el ascenso se conserva completo. Solo las primeras
+    // muestras tras la plataforma quedan marcadas como atípicas (sin cambiar su valor).
+    void ascentAfterNoisyPadKeepsEveryValue()
     {
-        Workspace ws;
-        QVERIFY(ws.isValid());
         const AscentResult r = runAscent(true);
-        QCOMPARE(r.unchanged, 1);
-        QCOMPARE(qRound(r.lastInput), 360);
-        QVERIFY2(r.lastCleaned < 20.0f, qPrintable(QString("último limpio = %1 m").arg(r.lastCleaned)));
+        qInfo("ascenso tras plataforma con ruido: %d/120 marcadas, la última en la muestra %d",
+              r.suspects, r.lastSuspectIndex);
+        QCOMPARE(r.changed, 0);
+        QVERIFY2(r.suspects <= 12, qPrintable(QString("marcadas: %1").arg(r.suspects)));
+        QVERIFY2(r.lastSuspectIndex <= 12, qPrintable(QString("última marcada: %1").arg(r.lastSuspectIndex)));
     }
 
-    // E1b — DAT-01: con la rampa perfectamente constante (σ = 0) solo pasa la
-    // primera muestra del ascenso y el resto se fija cerca de la media.
-    void altitudeAscentAfterConstantPadIsMasked()
+    // E1b invertida — DAT-01: con la plataforma constante, ídem.
+    void ascentAfterConstantPadKeepsEveryValue()
     {
-        Workspace ws;
-        QVERIFY(ws.isValid());
         const AscentResult r = runAscent(false);
-        QCOMPARE(r.unchanged, 1);
-        QCOMPARE(qRound(r.lastInput), 360);
-        QVERIFY2(r.lastCleaned < 1.0f, qPrintable(QString("último limpio = %1 m").arg(r.lastCleaned)));
+        qInfo("ascenso tras plataforma constante: %d/120 marcadas, la última en la muestra %d",
+              r.suspects, r.lastSuspectIndex);
+        QCOMPARE(r.changed, 0);
+        QVERIFY2(r.lastSuspectIndex <= 12, qPrintable(QString("última marcada: %1").arg(r.lastSuspectIndex)));
     }
 
-    // E2 — DAT-06: el yaw es un ángulo circular pero se filtra como lineal.
-    void yawCrossingZeroIsReplacedByLinearMean()
+    // E2 invertida — DAT-06: el cruce 360°→0° no se marca ni se sustituye.
+    void yawCrossingZeroIsNeitherFlaggedNorReplaced()
     {
-        Workspace ws;
-        QVERIFY(ws.isValid());
         DataCleaner cleaner;
         float yaw = 250.0f;
-        QMap<int, float> cleaned;
         for (int i = 0; i < 80; ++i) {
             SensorData d = sample(i);
             d.Yaw = yaw;
-            cleaned[i] = cleanOne(cleaner, d).Yaw;
+            const SensorData out = assessOne(cleaner, d);
+            QCOMPARE(out.Yaw, yaw);
+            QVERIFY2(!out.isSuspect(SensorField::Yaw), qPrintable(QString("muestra %1 (yaw %2) marcada").arg(i).arg(yaw)));
             yaw += 2.0f;
             if (yaw >= 360.0f)
                 yaw -= 360.0f;
         }
-        cleaner.reset();
-        // Antes del cruce el valor pasa intacto.
-        QCOMPARE(cleaned[54], 358.0f);
-        // Después del cruce (entrada 2°, 4°, ...) se publica la media lineal (~310°).
-        QVERIFY(std::abs(cleaned[56] - 309.98f) < 0.05f);
-        QVERIFY(std::abs(cleaned[66] - 318.59f) < 0.05f);
-        for (int i = 55; i < 80; ++i)
-            QVERIFY2(cleaned[i] > 300.0f, qPrintable(QString("muestra %1 -> %2").arg(i).arg(cleaned[i])));
     }
 
-    // E3 — DAT-05: 0° es una orden de servo válida y se reescribe a 90°.
-    void servoAtZeroIsRewrittenTo90()
+    // E3 invertida — DAT-05: 0° y 180° son órdenes de servo válidas.
+    void servoLimitsAreValid()
     {
-        Workspace ws;
-        QVERIFY(ws.isValid());
         DataCleaner cleaner;
         SensorData d = sample();
         d.Servo1 = 0.0f;
         d.Servo2 = 180.0f;
-        const SensorData out = cleanOne(cleaner, d);
-        QCOMPARE(out.Servo1, 90.0f);
+        const SensorData out = assessOne(cleaner, d);
+        QCOMPARE(out.Servo1, 0.0f);
         QCOMPARE(out.Servo2, 180.0f);
+        QCOMPARE(out.invalidMask, 0u);
     }
 
-    // E4 — DAT-04: sustitución por constantes fabricadas, sin bandera de calidad.
-    void outOfRangeValueIsReplacedByConstant_data()
+    // E4 invertida — DAT-04: el valor original se conserva y el campo se marca inválido.
+    void impossibleValueIsKeptAndFlagged_data()
     {
         QTest::addColumn<QString>("field");
         QTest::addColumn<double>("input");
-        QTest::addColumn<double>("expected");
-        QTest::newRow("latitud 95 -> 0") << "latitude" << 95.0 << 0.0;
-        QTest::newRow("latitud -95 -> 0") << "latitude" << -95.0 << 0.0;
-        QTest::newRow("longitud 200 -> 0") << "longitude" << 200.0 << 0.0;
-        QTest::newRow("satélites 0 -> 4") << "satellites" << 0.0 << 4.0;
-        QTest::newRow("satélites 150 -> 4") << "satellites" << 150.0 << 4.0;
-        QTest::newRow("HDOP 0 -> 1.5") << "hdop" << 0.0 << 1.5;
-        QTest::newRow("HDOP 25 -> 1.5") << "hdop" << 25.0 << 1.5;
-        QTest::newRow("roll 400 -> 0") << "Roll" << 400.0 << 0.0;
-        QTest::newRow("yaw 400 -> 0") << "Yaw" << 400.0 << 0.0;
-        QTest::newRow("AltDiff 60000 -> 0") << "AltDiff" << 60000.0 << 0.0;
-        QTest::newRow("servo 200 -> 90") << "Servo1" << 200.0 << 90.0;
-        QTest::newRow("servo -5 -> 90") << "Servo2" << -5.0 << 90.0;
-        QTest::newRow("presión 0 -> 1013.25") << "pressure" << 0.0 << 1013.25;
-        QTest::newRow("presión 2500 -> 1013.25") << "pressure" << 2500.0 << 1013.25;
-        QTest::newRow("temperatura -60 -> 25") << "temperature" << -60.0 << 25.0;
-        QTest::newRow("temperatura 90 -> 25") << "temperature" << 90.0 << 25.0;
+        QTest::newRow("latitud 95") << "lat" << 95.0;
+        QTest::newRow("latitud -95") << "lat" << -95.0;
+        QTest::newRow("longitud 200") << "lon" << 200.0;
+        QTest::newRow("satélites 150") << "sats" << 150.0;
+        QTest::newRow("HDOP 0") << "hdop" << 0.0;
+        QTest::newRow("roll 400") << "roll" << 400.0;
+        QTest::newRow("yaw 400") << "yaw" << 400.0;
+        QTest::newRow("AltDiff 60000") << "alt_rel_m" << 60000.0;
+        QTest::newRow("servo 200") << "servo1" << 200.0;
+        QTest::newRow("servo -5") << "servo2" << -5.0;
+        QTest::newRow("presión 0") << "press_hpa" << 0.0;
+        QTest::newRow("presión 2500") << "press_hpa" << 2500.0;
+        QTest::newRow("temperatura -60") << "temp_c" << -60.0;
+        QTest::newRow("temperatura 90") << "temp_c" << 90.0;
     }
-    void outOfRangeValueIsReplacedByConstant()
+    void impossibleValueIsKeptAndFlagged()
     {
         QFETCH(QString, field);
         QFETCH(double, input);
-        QFETCH(double, expected);
-        Workspace ws;
-        QVERIFY(ws.isValid());
         DataCleaner cleaner;
         SensorData d = sample();
         setField(d, field, input);
-        const SensorData out = cleanOne(cleaner, d);
-        QVERIFY2(std::abs(getField(out, field) - expected) < 1e-4,
-                 qPrintable(QString("%1: %2 -> %3").arg(field).arg(input).arg(getField(out, field))));
+        const SensorData out = assessOne(cleaner, d);
+        const SensorField f = fieldByName(field);
+        QCOMPARE(out.invalidMask, fieldBit(f));
+        QVERIFY(std::isnan(out.numeric(f)));   // no se publica ni se grafica
+        // El valor almacenado es el recibido, no una constante.
+        SensorData stored = out;
+        stored.invalidMask = 0;
+        QVERIFY(std::fabs(stored.numeric(f) - input) < 1e-3);
     }
 
-    // E4 — solo latitud, longitud, satélites y HDOP se registran como error, con
-    // los valores originales; el resto de correcciones no deja rastro.
-    void invalidSampleIsLoggedWithOriginalValues()
+    // Mediciones reales que antes se "corregían": 0 satélites (sin fix) y HDOP 25
+    // (geometría pobre) son válidos; el registro de errores los sigue anotando.
+    void noFixValuesAreValidButLogged()
     {
-        Workspace ws;
-        QVERIFY(ws.isValid());
+        DataCleaner cleaner;
+        SensorData d = sample();
+        d.satellites = 0;
+        d.hdop = 25.0f;
+        std::string detail;
+        const SensorData out = assessOne(cleaner, d, &detail);
+        QCOMPARE(out.invalidMask, 0u);
+        QCOMPARE(out.satellites, 0);
+        QCOMPARE(out.hdop, 25.0f);
+        QCOMPARE(QString::fromStdString(detail), QString::fromUtf8("Satélites HDOP "));
+    }
+
+    // Un campo ausente (presión en tramas de 15 campos) no es un error ni se inventa.
+    void absentFieldIsNeitherInvalidNorInvented()
+    {
+        DataCleaner cleaner;
+        SensorData d = sample();
+        d.pressure = SensorData::kNaNf;
+        const SensorData out = assessOne(cleaner, d);
+        QCOMPARE(out.invalidMask, 0u);
+        QVERIFY(std::isnan(out.pressure));
+    }
+
+    // Registro de errores: mismas reglas y texto que antes de la Etapa 1.
+    void errorDetailKeepsLegacyRules()
+    {
         DataCleaner cleaner;
         SensorData bad = sample();
         bad.latitude = 95.0;
         bad.longitude = 200.0;
         bad.satellites = 0;
         bad.hdop = 0.0f;
-        bad.pressure = 0.0f;   // corregida a 1013.25 pero no registrada
-        cleanOne(cleaner, bad);
-        cleaner.reset();
-        const QStringList lines = readLines(ws.path("data/errores_sensores.csv"));
-        QCOMPARE(lines.size(), 2);
-        QCOMPARE(lines[0], QString::fromUtf8("Latitud,Longitud,Fecha,HoraCompleta,Satélites,HDOP,ERROR"));
-        QCOMPARE(lines[1], QString::fromUtf8("95,200,2001-02-03,04:05:06.000,0,0,Latitud Longitud Satélites HDOP "));
+        std::string detail;
+        assessOne(cleaner, bad, &detail);
+        QCOMPARE(QString::fromStdString(detail), QString::fromUtf8("Latitud Longitud Satélites HDOP "));
+        assessOne(cleaner, sample(), &detail);
+        QVERIFY(detail.empty());
     }
 
-    // El archivo de errores se crea con encabezado aunque no haya errores.
-    void errorFileIsCreatedOnFirstSample()
+    // Un pico aislado se marca como atípico pero se conserva; la muestra
+    // siguiente, normal, no queda marcada.
+    void spikeIsFlaggedButKept()
     {
-        Workspace ws;
-        QVERIFY(ws.isValid());
-        DataCleaner cleaner;
-        cleanOne(cleaner, sample());
-        cleaner.reset();
-        const QStringList lines = readLines(ws.path("data/errores_sensores.csv"));
-        QCOMPARE(lines.size(), 1);
-    }
-
-    // reset() (botón "Reiniciar" vía SensorManager::clearData) vacía el historial:
-    // después de reset un salto deja de enmascararse.
-    void resetDiscardsStatisticalHistory()
-    {
-        Workspace ws;
-        QVERIFY(ws.isValid());
         DataCleaner cleaner;
         for (int i = 0; i < 20; ++i) {
             SensorData d = sample(i);
             d.AltDiff = float(padNoise(i));
-            cleanOne(cleaner, d);
+            assessOne(cleaner, d);
+        }
+        SensorData spike = sample(21);
+        spike.AltDiff = 100.0f;
+        const SensorData out = assessOne(cleaner, spike);
+        QVERIFY(out.isSuspect(SensorField::AltDiff));
+        QCOMPARE(out.AltDiff, 100.0f);
+        SensorData next = sample(22);
+        next.AltDiff = 0.02f;
+        QVERIFY(!assessOne(cleaner, next).isSuspect(SensorField::AltDiff));
+    }
+
+    // reset() ("Reiniciar") vacía el historial: tras reset no hay base para marcar.
+    void resetDiscardsStatisticalHistory()
+    {
+        DataCleaner cleaner;
+        for (int i = 0; i < 20; ++i) {
+            SensorData d = sample(i);
+            d.AltDiff = float(padNoise(i));
+            assessOne(cleaner, d);
         }
         SensorData jump = sample(21);
         jump.AltDiff = 100.0f;
-        QVERIFY(cleanOne(cleaner, jump).AltDiff < 1.0f);   // enmascarado
+        QVERIFY(assessOne(cleaner, jump).isSuspect(SensorField::AltDiff));
         cleaner.reset();
-        QCOMPARE(cleanOne(cleaner, jump).AltDiff, 100.0f);   // tras reset pasa
-        cleaner.reset();
+        QVERIFY(!assessOne(cleaner, jump).isSuspect(SensorField::AltDiff));
+    }
+
+    // Los valores inválidos no contaminan la estadística.
+    void invalidValuesDoNotEnterHistory()
+    {
+        DataCleaner cleaner;
+        for (int i = 0; i < 20; ++i) {
+            SensorData d = sample(i);
+            d.latitude = 95.0;   // inválida: no entra en el historial
+            assessOne(cleaner, d);
+        }
+        QVERIFY(!assessOne(cleaner, sample(21)).isSuspect(SensorField::Latitude));
     }
 };
 

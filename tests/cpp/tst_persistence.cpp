@@ -1,37 +1,25 @@
-// Caracterización de los formatos CSV que escribe la aplicación
-// (Source_Files/data/FileHelper.cpp, a través de DataCleaner y SensorManager).
+// Persistencia (Source_Files/data/SessionWriter.cpp, TelemetryCsv.cpp) — Etapa 1.
 //
-//   E5  DAT-02  el CSV de sesión (el que reproduce "Ver antiguos") guarda 3 decimales
-//               y la fecha/hora del PC en lugar de la del GPS; encabezado con "Hora" doble
-//   E6  DAT-09  raw_telemetry.csv con 6 cifras significativas; processed sin encabezado
-//   DAT-03      el CSV de sesión permanece vacío en disco hasta que se cierra
+// Antes (Etapa 0) estas pruebas fijaban: CSV de sesión con 3 decimales y la hora
+// del PC (E5), raw con 6 cifras significativas y processed sin encabezado (E6),
+// archivo vacío en disco hasta el cierre (DAT-03) y grabación con una línea no
+// CSV al principio (DAT-11). Ahora exigen lo contrario.
 #include "BuhoTestSupport.h"
-#include "FileHelper.h"
+#include "SessionWriter.h"
+#include "TelemetryCsv.h"
 
 #include <QRegularExpression>
 #include <QtTest>
+
+#include <cmath>
 
 using namespace buho_test;
 
 namespace {
 
-QString sessionFile(const Workspace& ws)
-{
-    const QFileInfoList files = filesIn(ws.path("data"), "clean_session_*.csv");
-    return files.size() == 1 ? files.first().absoluteFilePath() : QString();
-}
+const QDateTime kStart = QDateTime::fromString("2026-11-21T15:30:12.345Z", Qt::ISODateWithMs);
 
-const char* kSessionHeader =
-    "Hora,Latitud,Longitud,Fecha,Hora,Segundos,Satélites,HDOP,Roll,Pitch,Yaw,"
-    "Servo1,Servo2,Servo3,Servo4,AltDiff,Presión,Temperatura";
-
-const char* kRawHeader =
-    "Latitud,Longitud,Fecha,HoraUTC,Segundos,Satélites,HDOP,Roll,Pitch,Yaw,"
-    "Servo1,Servo2,Servo3,Servo4,AltDiff,Presion,Temperatura";
-
-const char* kRecHeader =
-    "Latitud,Longitud,Fecha,Hora,Segundos,Satélites,HDOP,Roll,Pitch,Yaw,"
-    "Servo1,Servo2,Servo3,Servo4,AltDiff,Presión,Temperatura";
+QString samplesHeader() { return QString::fromLatin1(TelemetryCsv::kSamplesHeader); }
 
 } // namespace
 
@@ -40,125 +28,267 @@ class TestPersistence : public QObject
     Q_OBJECT
 
 private slots:
-    // E5: el encabezado repite la columna "Hora" (la primera es el tiempo relativo).
-    void sessionFileHeaderRepeatsHoraColumn()
+    // Una sesión es una carpeta con raw.log y samples.csv bajo <datos>/sessions.
+    void sessionFolderLayout()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        {
-            DataCleaner cleaner;
-            cleanOne(cleaner, sample());
-            cleaner.reset();
-        }
-        const QString path = sessionFile(ws);
-        QVERIFY2(!path.isEmpty(), "se esperaba exactamente un clean_session_*.csv");
-        const QStringList lines = readLines(path);
+        SessionWriter w;
+        QVERIFY(w.openSession(kStart));
+        QCOMPARE(w.directory(), ws.dataDir() + "/sessions/2026-11-21T153012Z");
+        QCOMPARE(w.samplesPath(), w.directory() + "/samples.csv");
+        QCOMPARE(w.rawLogPath(), w.directory() + "/raw.log");
+        w.close();
+        QCOMPARE(readLines(w.samplesPath()), QStringList{samplesHeader()});
+        QCOMPARE(readLines(w.rawLogPath()), QStringList{QString::fromLatin1(TelemetryCsv::kRawLogHeader)});
+        QVERIFY(!QFileInfo::exists(ws.work() + "/../data/clean_session"));   // nada relativo al CWD
+    }
+
+    void sameStartTimeGetsAUniqueFolder()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        SessionWriter a, b;
+        QVERIFY(a.openSession(kStart));
+        QVERIFY(b.openSession(kStart));
+        QCOMPARE(b.directory(), a.directory() + "_2");
+    }
+
+    // E5 invertida — DAT-02/DAT-09: precisión completa, fecha/hora GPS de cada
+    // muestra y hora de recepción del PC en columnas propias.
+    void samplesKeepFullPrecisionAndBothClocks()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        SessionWriter w;
+        QVERIFY(w.openSession(kStart));
+        SensorData d = sample(5);
+        d.Roll = 1.234567f;
+        w.writeSample(d);
+        w.close();
+        const QStringList lines = readLines(w.samplesPath());
         QCOMPARE(lines.size(), 2);
-        QCOMPARE(lines[0], QString::fromUtf8(kSessionHeader));
+        QCOMPARE(column(lines, 1, "seq"), QString("6"));
+        QCOMPARE(column(lines, 1, "lat"), QString("4.62834567"));
+        QCOMPARE(column(lines, 1, "lon"), QString("-74.06412345"));
+        QCOMPARE(column(lines, 1, "gps_date"), QString("2001-02-03"));
+        QCOMPARE(column(lines, 1, "gps_time"), QString("04:05:06.000"));
+        QCOMPARE(column(lines, 1, "t_rel_s"), QString("1"));
+        QCOMPARE(column(lines, 1, "roll"), QString("1.234567"));
+        QCOMPARE(column(lines, 1, "press_hpa"), QString("752"));
+        QVERIFY(QRegularExpression("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$")
+                    .match(column(lines, 1, "t_rx_utc")).hasMatch());
+        QCOMPARE(column(lines, 1, "t_rx_mono_ns"), QString("1000000000"));
+        QCOMPARE(column(lines, 1, "invalid"), QString());
     }
 
-    // E5 — DAT-02: 3 decimales (≈ 111 m de resolución en lat/lon) y fecha/hora
-    // del PC al abrir la sesión, no la fecha/hora GPS de cada muestra.
-    void sessionFileKeepsThreeDecimalsAndPcClock()
+    // DAT-04: el valor inválido se guarda tal cual, con su nombre en la columna
+    // invalid; un dato ausente queda vacío; los atípicos, en suspect.
+    void flagsAndMissingValuesArePersisted()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        {
-            DataCleaner cleaner;
-            cleanOne(cleaner, sample(0));
-            cleanOne(cleaner, sample(5));   // secs = 1.0
-            cleaner.reset();
-        }
-        const QStringList lines = readLines(sessionFile(ws));
-        QCOMPARE(lines.size(), 3);
-        const QStringList c0 = lines[1].split(',');
-        QCOMPARE(c0.size(), 18);
-        QCOMPARE(c0[0], QString("0.000"));          // "Hora" = tiempo relativo = secs
-        QCOMPARE(c0[1], QString("4.628"));          // entrada 4.62834567
-        QCOMPARE(c0[2], QString("-74.064"));        // entrada -74.06412345
-        QVERIFY(QRegularExpression("^\\d{4}-\\d{2}-\\d{2}$").match(c0[3]).hasMatch());
-        QVERIFY(QRegularExpression("^\\d{2}:\\d{2}:\\d{2}\\.\\d{3}$").match(c0[4]).hasMatch());
-        QVERIFY2(c0[3] != "2001-02-03", "la fecha GPS de la muestra no se guarda");
-        QVERIFY2(c0[4] != "04:05:06.000", "la hora GPS de la muestra no se guarda");
-        QCOMPARE(c0.mid(5).join(','),
-                 QString("0.000,9,0.900,1.000,1.000,10.000,45.000,45.000,45.000,45.000,0.000,752.000,18.000"));
-        const QStringList c1 = lines[2].split(',');
-        QCOMPARE(c1[0], QString("1.000"));
-        QCOMPARE(c1[5], QString("1.000"));
-        QCOMPARE(c1[3], c0[3]);   // misma fecha/hora de inicio en todas las filas
-        QCOMPARE(c1[4], c0[4]);
+        SessionWriter w;
+        QVERIFY(w.openSession(kStart));
+        SensorData d = sample();
+        d.latitude = 95.0;
+        d.invalidMask = fieldBit(SensorField::Latitude);
+        d.suspectMask = fieldBit(SensorField::AltDiff) | fieldBit(SensorField::Yaw);
+        d.pressure = SensorData::kNaNf;
+        w.writeSample(d);
+        w.close();
+        const QStringList lines = readLines(w.samplesPath());
+        QCOMPARE(column(lines, 1, "lat"), QString("95"));
+        QCOMPARE(column(lines, 1, "invalid"), QString("lat"));
+        QCOMPARE(column(lines, 1, "suspect"), QString("yaw|alt_rel_m"));
+        QCOMPARE(column(lines, 1, "press_hpa"), QString());
     }
 
-    // DAT-03: mientras la sesión está abierta el archivo existe pero está vacío
-    // en disco (todo queda en el búfer del ofstream hasta cerrarlo).
-    void sessionFileStaysEmptyUntilClosed()
+    // Escribir y releer conserva valores, banderas y tiempos (ida y vuelta).
+    void samplesRoundTripThroughTheReader()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        DataCleaner cleaner;
+        SessionWriter w;
+        QVERIFY(w.openSession(kStart));
+        SensorData a = sample(1);
+        SensorData b = sample(2);
+        b.latitude = 95.0;
+        b.invalidMask = fieldBit(SensorField::Latitude);
+        b.suspectMask = fieldBit(SensorField::Roll);
+        b.temperature = SensorData::kNaNf;
+        b.date = "2001,02";   // obliga a entrecomillar
+        w.writeSample(a);
+        w.writeSample(b);
+        w.close();
+
+        const TelemetryCsv::ReadResult r = TelemetryCsv::readFile(w.samplesPath());
+        QCOMPARE(r.format, TelemetryCsv::Format::SamplesV1);
+        QCOMPARE(int(r.rows.size()), 2);
+        QCOMPARE(r.rows[0].latitude, a.latitude);
+        QCOMPARE(r.rows[0].longitude, a.longitude);
+        QCOMPARE(r.rows[0].seq, a.seq);
+        QCOMPARE(r.rows[0].rxUtcMs, a.rxUtcMs);
+        QCOMPARE(r.rows[0].rxMonoNs, a.rxMonoNs);
+        QCOMPARE(r.rows[1].latitude, 95.0);
+        QCOMPARE(r.rows[1].invalidMask, b.invalidMask);
+        QCOMPARE(r.rows[1].suspectMask, b.suspectMask);
+        QVERIFY(std::isnan(r.rows[1].temperature));
+        QCOMPARE(QString::fromStdString(r.rows[1].date), QString("2001,02"));
+    }
+
+    // DAT-07: raw.log guarda cada línea con sus bytes exactos (escape reversible).
+    void rawLogKeepsExactBytes()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        SessionWriter w;
+        QVERIFY(w.openSession(kStart));
+        const QByteArray weird = QByteArray("4.6X83,\tA\\B,") + char(0x01) + char(0xC3) + char(0xA9) + "\r";
+        w.writeRaw(7, kStart.toMSecsSinceEpoch(), 123, "parse_error", weird);
+        w.close();
+        const QStringList lines = readLines(w.rawLogPath());
+        QCOMPARE(lines.size(), 2);
+        const QStringList cols = lines[1].split('\t');
+        QCOMPARE(cols.size(), 5);
+        QCOMPARE(cols[0], QString("7"));
+        QCOMPARE(cols[1], QString("2026-11-21T15:30:12.345Z"));
+        QCOMPARE(cols[2], QString("123"));
+        QCOMPARE(cols[3], QString("parse_error"));
+        QCOMPARE(cols[4], QString("4.6X83,\\tA\\\\B,\\x01\\xC3\\xA9\\r"));
+        QCOMPARE(TelemetryCsv::unescapeRaw(cols[4].toStdString()), weird);
+    }
+
+    // DAT-03 invertida: tras flush() los datos están en disco sin cerrar el archivo.
+    void flushPutsDataOnDisk()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        SessionWriter w;
+        QVERIFY(w.openSession(kStart));
         for (int i = 0; i < 3; ++i)
-            cleanOne(cleaner, sample(i));
-        const QString path = sessionFile(ws);
-        QVERIFY(!path.isEmpty());
-        QCOMPARE(QFileInfo(path).size(), qint64(0));
-        cleaner.reset();
-        QCOMPARE(readLines(path).size(), 4);   // encabezado + 3 filas, solo tras cerrar
+            w.writeSample(sample(i));
+        w.flush();
+        QCOMPARE(readLines(w.samplesPath()).size(), 4);
+        w.close();
     }
 
-    // E6 — DAT-09: raw_telemetry.csv con encabezado propio y 6 cifras significativas.
-    void rawFileHasHeaderAndSixSignificantDigits()
+    void closeLeavesCompleteFiles()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        FileHelper::appendRawData("../Source_Py/raw_telemetry.csv", sample());
-        const QStringList lines = readLines(ws.path("Source_Py/raw_telemetry.csv"));
-        QCOMPARE(lines.size(), 2);
-        QCOMPARE(lines[0], QString::fromUtf8(kRawHeader));
-        QCOMPARE(lines[1], QString("4.62835,-74.0641,2001-02-03,04:05:06.000,0,9,0.9,1,1,10,45,45,45,45,0,752,18"));
+        QString path;
+        {
+            SessionWriter w;
+            QVERIFY(w.openSession(kStart));
+            for (int i = 0; i < 100; ++i)
+                w.writeSample(sample(i));
+            path = w.samplesPath();
+        }   // destructor = close()
+        QCOMPARE(readLines(path).size(), 101);
     }
 
-    // E6: el CSV procesado no tiene encabezado.
-    void processedFileHasNoHeader()
+    // Grabación (REC): mismo formato que samples.csv, sin línea previa no CSV (DAT-11).
+    void recordingUsesTheSamplesFormat()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        QVERIFY(QDir(ws.root()).mkpath("Source_Py"));
-        FileHelper::appendCleanData("../Source_Py/processed_telemetry.csv", {sample(), sample(5)});
-        const QStringList lines = readLines(ws.path("Source_Py/processed_telemetry.csv"));
-        QCOMPARE(lines.size(), 2);
-        QCOMPARE(lines[0], QString("4.62835,-74.0641,2001-02-03,04:05:06.000,0,9,0.9,1,1,10,45,45,45,45,0,752,18"));
-        QCOMPARE(lines[1].section(',', 4, 4), QString("1"));
+        SessionWriter rec;
+        QVERIFY(rec.openRecording(kStart));
+        QCOMPARE(rec.samplesPath(), ws.dataDir() + "/recordings/rec_2026-11-21T153012Z.csv");
+        QVERIFY(rec.rawLogPath().isEmpty());
+        rec.writeSample(sample());
+        rec.close();
+        const QStringList lines = readLines(rec.samplesPath());
+        QCOMPARE(lines.value(0), samplesHeader());
+        QCOMPARE(TelemetryCsv::readFile(rec.samplesPath()).rows.size(), size_t(1));
     }
 
-    // appendCleanData no crea la carpeta: si no existe, los datos se pierden sin
-    // error (en producción funciona solo porque appendRawData se llama antes).
-    void processedFileIsSilentlyLostWhenFolderIsMissing()
+    // errores_sensores.csv: acumulativo, mismo encabezado de siempre, valores completos.
+    void errorLogIsCumulative()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        FileHelper::appendCleanData("../Source_Py/processed_telemetry.csv", {sample()});
-        QVERIFY(!QFileInfo::exists(ws.path("Source_Py/processed_telemetry.csv")));
+        for (int session = 0; session < 2; ++session) {
+            SessionWriter w;
+            QVERIFY(w.openSession(kStart));
+            SensorData bad = sample();
+            bad.latitude = 95.123456789;
+            w.writeError(bad, "Latitud ");
+        }
+        const QStringList lines = readLines(ws.dataDir() + "/errores_sensores.csv");
+        QCOMPARE(lines.size(), 3);
+        QCOMPARE(lines[0], QString::fromUtf8(TelemetryCsv::kErrorLogHeader));
+        QCOMPARE(lines[1], QString("95.123456789,-74.06412345,2001-02-03,04:05:06.000,9,0.9,Latitud "));
     }
 
-    // Grabación REC (botón "Grabar"): al detener se antepone la duración.
-    void recordingPrependsDurationLine()
+    // "Ver antiguos" sigue leyendo los formatos anteriores a la Etapa 1.
+    void legacyCleanSessionIsReadable()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        FileHelper rec;
-        rec.iniciarGrabacion();
-        rec.escribirDuranteGrabacion(sample(0));
-        rec.escribirDuranteGrabacion(sample(5));
-        rec.tiempoGrabado = QTime(0, 1, 30);
-        rec.detenerGrabacion();
-        const QFileInfoList files = filesIn(ws.path("data"), "rec_Date_*_Time_*.csv");
-        QCOMPARE(files.size(), 1);
-        const QStringList lines = readLines(files.first().absoluteFilePath());
-        QCOMPARE(lines.size(), 4);
-        QCOMPARE(lines[0], QString::fromUtf8("Tiempo de grabación: 00:01:30"));
-        QCOMPARE(lines[1], QString::fromUtf8(kRecHeader));
-        QCOMPARE(lines[2], QString("4.62835,-74.0641,2001-02-03,04:05:06.000,0,9,0.9,1,1,10,45,45,45,45,0,752,18"));
-        QCOMPARE(lines[3].section(',', 4, 4), QString("1"));
+        QFile f(ws.path("clean_session_legacy.csv"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("Hora,Latitud,Longitud,Fecha,Hora,Segundos,Sat\xC3\xA9lites,HDOP,Roll,Pitch,Yaw,"
+                "Servo1,Servo2,Servo3,Servo4,AltDiff,Presi\xC3\xB3n,Temperatura\n"
+                "0.000,4.628,-74.064,2026-11-20,23:45:10.248,0.000,9,0.900,1.000,1.000,10.000,"
+                "45.000,45.000,45.000,45.000,0.000,752.000,18.000\n");
+        f.close();
+        const TelemetryCsv::ReadResult r = TelemetryCsv::readFile(f.fileName());
+        QCOMPARE(r.format, TelemetryCsv::Format::LegacyCleanSession);
+        QCOMPARE(int(r.rows.size()), 1);
+        QCOMPARE(r.rows[0].latitude, 4.628);
+        QCOMPARE(r.rows[0].pressure, 752.0f);
+    }
+
+    void legacyRecordingIsReadable()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        QFile f(ws.path("rec_legacy.csv"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("Tiempo de grabaci\xC3\xB3n: 00:01:30\n"
+                "Latitud,Longitud,Fecha,Hora,Segundos,Sat\xC3\xA9lites,HDOP,Roll,Pitch,Yaw,Servo1,"
+                "Servo2,Servo3,Servo4,AltDiff,Presi\xC3\xB3n,Temperatura\n"
+                "4.62835,-74.0641,2001-02-03,04:05:06.000,0,9,0.9,1,1,10,45,45,45,45,0,752,18\n");
+        f.close();
+        const TelemetryCsv::ReadResult r = TelemetryCsv::readFile(f.fileName());
+        QCOMPARE(r.format, TelemetryCsv::Format::Legacy17);
+        QCOMPARE(int(r.rows.size()), 1);
+        QCOMPARE(r.rows[0].longitude, -74.0641);
+    }
+
+    // Fixtures heredadas de build/Source_Py: con y sin encabezado, 1.888 filas.
+    void legacySimulatorFilesAreReadable_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("raw_telemetry.csv") << "raw_telemetry.csv";
+        QTest::newRow("processed_telemetry.csv (sin encabezado)") << "processed_telemetry.csv";
+    }
+    void legacySimulatorFilesAreReadable()
+    {
+        QFETCH(QString, name);
+        const TelemetryCsv::ReadResult r =
+            TelemetryCsv::readFile(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/") + name);
+        QCOMPARE(r.format, TelemetryCsv::Format::Legacy17);
+        QCOMPARE(int(r.rows.size()), 1888);
+        QCOMPARE(r.skippedLines, 0);
+        QCOMPARE(r.rows[0].latitude, 4.65);
+        QCOMPARE(r.rows[0].longitude, -69.1);
+    }
+
+    void unknownFormatIsReported()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        QFile f(ws.path("otra_cosa.csv"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("a,b,c\n1,2,3\n");
+        f.close();
+        const TelemetryCsv::ReadResult r = TelemetryCsv::readFile(f.fileName());
+        QCOMPARE(r.format, TelemetryCsv::Format::Unknown);
+        QVERIFY(r.rows.empty());
+        QVERIFY(!r.error.isEmpty());
     }
 };
 

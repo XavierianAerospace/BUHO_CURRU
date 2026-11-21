@@ -1,31 +1,43 @@
-// Caracterización de SensorManager (Source_Files/SensorManager.cpp): parser de la
-// trama serie, persistencia, limpieza, publicación y reproducción ("Ver antiguos").
+// SensorManager (Source_Files/SensorManager.cpp) — Etapa 1.
 //
 // Se compila el SensorManager REAL con dobles de DataTopic y SerialReader
 // (tests/cpp/fakes): no se abre COM3 ni el puerto TCP 5000.
 //
-//   DAT-08  campo corrupto -> 0 sin error; trama con < 15 campos descartada sin rastro
-//   DAT-04  trama de 15 campos -> presión fabricada 1013.25
-//   DAT-02  la reproducción de una sesión recupera lat/lon con 3 decimales
-//   UI-04   cargar una sesión (aunque falle) deja la recepción en vivo desactivada
-//   "Reiniciar" publica un registro en ceros
+// Defectos fijados en la Etapa 0 que ahora deben estar corregidos:
+//   DAT-08  campo corrupto -> 0; trama corta descartada sin rastro
+//   DAT-04  trama de 15 campos -> presión fabricada 1013,25
+//   DAT-07  sin bitácora cruda
+//   DAT-10  "Reiniciar" publicaba un registro en ceros
+//   DAT-02  la reproducción recuperaba lat/lon con 3 decimales y la hora del PC
+//   UI-04   cargar una sesión (aunque fallara) dejaba la recepción desactivada
 #include "BuhoTestSupport.h"
 #include "FakeProbes.h"
 #include "SensorManager.h"
+#include "TelemetryCsv.h"
 
+#include <QElapsedTimer>
+#include <QSignalSpy>
 #include <QtTest>
+
+#include <cmath>
 
 using namespace buho_test;
 
 namespace {
 
-const QByteArray kFrame17 =
-    "4.62834567,-74.06412345,2001-02-03,04:05:06.000,1.00,9,0.90,1.50,-2.25,10.00,"
-    "45.00,45.00,45.00,45.00,123.45,752.00,18.00";
-
-QByteArray firstFields(const QByteArray& line, int n)
+QStringList rawLogRows(const SensorManager& m)
 {
-    return line.split(',').mid(0, n).join(',');
+    return readLines(m.sessionDirectory() + "/raw.log");
+}
+
+QStringList samplesRows(const SensorManager& m)
+{
+    return readLines(m.sessionDirectory() + "/samples.csv");
+}
+
+QString rawStatus(const QStringList& rawRows, int row)
+{
+    return rawRows.value(row).split('\t').value(3);
 }
 
 } // namespace
@@ -37,7 +49,7 @@ class TestSensorManager : public QObject
 private slots:
     void init() { resetProbes(); }
 
-    // Al construirse intenta abrir un puerto fijo a 115200 baudios tras 200 ms.
+    // Sin cambios en la Etapa 1 (configuración de puerto: Etapa 2).
     void constructorOpensHardcodedPortAfterDelay()
     {
         SensorManager manager;
@@ -51,165 +63,232 @@ private slots:
         QCOMPARE(serialStartCalls().first().second, 115200);
     }
 
-    // Trama completa: se guarda RAW, se limpia, se guarda procesada y se publica.
-    void fullFrameIsPersistedCleanedAndPublished()
+    // Trama completa: raw.log + samples.csv con precisión completa + publicación.
+    void fullFrameIsLoggedPersistedAndPublished()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
         SensorManager manager;
-        manager.processRawData(kFrame17 + "\r\n");
+        QSignalSpy processed(&manager, &SensorManager::sampleProcessed);
+        manager.processRawData(frame17() + "\r\n");
+        manager.shutdown();
 
         QCOMPARE(manager.getVectorData().size(), size_t(1));
         const SensorData& s = manager.getVectorData().back();
         QCOMPARE(s.latitude, 4.62834567);
-        QCOMPARE(s.longitude, -74.06412345);
-        QCOMPARE(QString::fromStdString(s.date), QString("2001-02-03"));
-        QCOMPARE(s.satellites, 9);
-        QCOMPARE(s.Pitch, -2.25f);
-        QCOMPARE(s.AltDiff, 123.45f);
-        QCOMPARE(s.pressure, 752.0f);
+        QCOMPARE(s.seq, uint64_t(1));
+        QCOMPARE(s.invalidMask, 0u);
+        QCOMPARE(processed.count(), 1);
 
-        const QStringList raw = readLines(ws.path("Source_Py/raw_telemetry.csv"));
+        QCOMPARE(ws.sessions().size(), 1);
+        const QStringList raw = rawLogRows(manager);
         QCOMPARE(raw.size(), 2);
-        QCOMPARE(raw[1], QString("4.62835,-74.0641,2001-02-03,04:05:06.000,1,9,0.9,1.5,-2.25,10,45,45,45,45,123.45,752,18"));
-        const QStringList processed = readLines(ws.path("Source_Py/processed_telemetry.csv"));
-        QCOMPARE(processed, QStringList{raw[1]});
+        QCOMPARE(rawStatus(raw, 1), QString("ok"));
+        QCOMPARE(raw[1].split('\t').value(4), QString::fromLatin1(frame17() + "\\r"));
 
-        QCOMPARE(publishedPayloads(), QStringList{QString::fromLatin1(kFrame17)});
-        QCOMPARE(filesIn(ws.path("data"), "clean_session_*.csv").size(), 1);
+        const QStringList rows = samplesRows(manager);
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(column(rows, 1, "lat"), QString("4.62834567"));
+        QCOMPARE(column(rows, 1, "gps_time"), QString("04:05:06.000"));
+        QCOMPARE(column(rows, 1, "alt_rel_m"), QString("123.45"));
+
+        QCOMPARE(publishedPayloads(), QStringList{QString::fromLatin1(frame17())});
     }
 
-    // DAT-04: sin presión/temperatura el RAW guarda 0 y el dato limpio publica 1013.25.
-    void frameWith15FieldsGetsFabricatedPressure()
+    // DAT-04 invertida: sin presión la muestra queda "sin dato"; nada se fabrica.
+    void frameWith15FieldsHasNoInventedPressure()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
         SensorManager manager;
-        manager.processRawData(firstFields(kFrame17, 15) + "\n");
+        manager.processRawData(firstFields(frame17(), 15) + "\n");
+        manager.shutdown();
 
-        QCOMPARE(manager.getVectorData().size(), size_t(1));
-        QCOMPARE(manager.getVectorData().back().pressure, 1013.25f);
-        QCOMPARE(manager.getVectorData().back().temperature, 0.0f);
-        const QStringList raw = readLines(ws.path("Source_Py/raw_telemetry.csv"));
-        QVERIFY(raw.value(1).endsWith(",123.45,0,0"));
-        QVERIFY(publishedPayloads().value(0).endsWith(",123.45,1013.25,0.00"));
+        QVERIFY(std::isnan(manager.getVectorData().back().pressure));
+        QVERIFY(publishedPayloads().value(0).endsWith(",123.45,,"));
+        QCOMPARE(column(samplesRows(manager), 1, "press_hpa"), QString());
     }
 
-    // DAT-08: una trama con menos de 15 campos se descarta sin contador ni registro.
-    void shortFrameIsDroppedWithoutTrace()
+    // DAT-08/DAT-07: la trama corta se descarta, pero queda en raw.log con su estado.
+    void shortFrameIsLoggedButNotUsed()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
         SensorManager manager;
-        manager.processRawData(firstFields(kFrame17, 14) + "\n");
+        manager.processRawData(firstFields(frame17(), 14) + "\n");
+        manager.shutdown();
 
         QCOMPARE(manager.getVectorData().size(), size_t(0));
         QVERIFY(publishedPayloads().isEmpty());
-        QVERIFY(!QFileInfo::exists(ws.path("Source_Py/raw_telemetry.csv")));
-        QVERIFY(!QFileInfo::exists(ws.path("data")));
+        QCOMPARE(manager.discardedLines(), quint64(1));
+        const QStringList raw = rawLogRows(manager);
+        QCOMPARE(raw.size(), 2);
+        QCOMPARE(rawStatus(raw, 1), QString("incomplete"));
+        QCOMPARE(samplesRows(manager).size(), 1);   // solo el encabezado
     }
 
-    // DAT-08: un campo corrupto se convierte en 0 y se persiste y publica como dato válido.
-    void corruptLatitudeBecomesZero()
+    // E7 invertida — DAT-08: un campo corrupto ya no se convierte en latitud 0.
+    void corruptFieldIsRejectedNotZeroed()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
         SensorManager manager;
-        QByteArray frame = kFrame17;
+        QByteArray frame = frame17();
         frame.replace("4.62834567", "4.6X834567");
         manager.processRawData(frame + "\n");
+        manager.shutdown();
 
-        QCOMPARE(manager.getVectorData().size(), size_t(1));
-        QCOMPARE(manager.getVectorData().back().latitude, 0.0);
-        QVERIFY(readLines(ws.path("Source_Py/raw_telemetry.csv")).value(1).startsWith("0,-74.0641,"));
-        QVERIFY(publishedPayloads().value(0).startsWith("0.00000000,-74.06412345,"));
+        QCOMPARE(manager.getVectorData().size(), size_t(0));
+        QVERIFY(publishedPayloads().isEmpty());
+        QCOMPARE(rawStatus(rawLogRows(manager), 1), QString("parse_error"));
     }
 
-    // Los campos adicionales se ignoran sin aviso.
-    void extraFieldsAreIgnored()
+    // DAT-04: un valor imposible se guarda tal cual y marcado, y no se publica.
+    void impossibleLatitudeIsStoredFlaggedAndWithheld()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
         SensorManager manager;
-        manager.processRawData(kFrame17 + ",99,98\n");
-        QCOMPARE(manager.getVectorData().size(), size_t(1));
-        QCOMPARE(manager.getVectorData().back().temperature, 18.0f);
+        QByteArray frame = frame17();
+        frame.replace("4.62834567", "95.5");
+        manager.processRawData(frame + "\n");
+        manager.shutdown();
+
+        const SensorData& s = manager.getVectorData().back();
+        QCOMPARE(s.latitude, 95.5);
+        QVERIFY(s.isInvalid(SensorField::Latitude));
+        QVERIFY(publishedPayloads().value(0).startsWith(",-74.06412345,"));
+        const QStringList rows = samplesRows(manager);
+        QCOMPARE(column(rows, 1, "lat"), QString("95.5"));
+        QCOMPARE(column(rows, 1, "invalid"), QString("lat"));
+        QCOMPARE(readLines(ws.dataDir() + "/errores_sensores.csv").size(), 2);
     }
 
-    void disabledReceptionIgnoresFrames()
+    // Con la recepción desactivada no se procesa nada, pero los bytes se conservan.
+    void disabledReceptionStillKeepsRawBytes()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
         SensorManager manager;
         manager.setReceivingEnabled(false);
-        manager.processRawData(kFrame17 + "\n");
+        manager.processRawData(frame17() + "\n");
+        manager.shutdown();
+
         QCOMPARE(manager.getVectorData().size(), size_t(0));
         QVERIFY(publishedPayloads().isEmpty());
-        QVERIFY(!QFileInfo::exists(ws.path("Source_Py/raw_telemetry.csv")));
+        QCOMPARE(rawStatus(rawLogRows(manager), 1), QString("ignored"));
     }
 
-    // "Reiniciar": vacía el historial y publica un registro en ceros.
-    void clearDataPublishesZeroRecord()
+    // DAT-10 invertida: "Reiniciar" no publica datos y la siguiente trama abre
+    // una sesión nueva con la secuencia desde 1.
+    void clearDataPublishesNothingAndStartsANewSession()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
         SensorManager manager;
-        manager.processRawData(kFrame17 + "\n");
+        manager.processRawData(frame17() + "\n");
+        const QString firstSession = manager.sessionDirectory();
         manager.clearData();
+        QCOMPARE(publishedPayloads().size(), 1);
         QCOMPARE(manager.getVectorData().size(), size_t(0));
-        QCOMPARE(publishedPayloads().size(), 2);
-        QCOMPARE(publishedPayloads().last(), SensorData{}.serialize());
+        QCOMPARE(readLines(firstSession + "/samples.csv").size(), 2);   // cerrada y completa
+
+        manager.processRawData(frame17() + "\n");
+        manager.shutdown();
+        QVERIFY(manager.sessionDirectory() != firstSession);
+        QCOMPARE(ws.sessions().size(), 2);
+        QCOMPARE(manager.getVectorData().back().seq, uint64_t(1));
     }
 
-    // "Ver antiguos" sobre un CSV de sesión: posición con 3 decimales, fecha/hora
-    // del PC en todas las filas y recepción en vivo desactivada al terminar.
-    void replayOfSessionFileLosesPrecisionAndStopsLiveReception()
+    // E5 invertida — DAT-02/UI-04: reproducir una sesión v1 conserva la precisión
+    // y la fecha GPS; al terminar la reproducción la recepción vuelve a su estado.
+    void replayOfSessionKeepsPrecisionAndRestoresReception()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
+        QString samples;
         {
-            DataCleaner cleaner;
-            cleanOne(cleaner, sample(0));
-            cleanOne(cleaner, sample(5));
-            cleanOne(cleaner, sample(10));
-            cleaner.reset();
+            SensorManager recorder;
+            for (int i = 0; i < 3; ++i)
+                recorder.processRawData(frame17() + "\n");
+            samples = recorder.sessionDirectory() + "/samples.csv";
         }
-        const QFileInfoList sessions = filesIn(ws.path("data"), "clean_session_*.csv");
-        QCOMPARE(sessions.size(), 1);
-        const QString pcDate = readLines(sessions.first().absoluteFilePath()).value(1).section(',', 3, 3);
+        resetProbes();
 
         SensorManager manager;
-        QVERIFY(manager.loadFromCsv(sessions.first().absoluteFilePath()));
+        QSignalSpy rx(&manager, &SensorManager::receivingEnabledChanged);
+        QVERIFY(manager.loadFromCsv(samples));
         QCOMPARE(manager.getVectorData().size(), size_t(3));
-        QCOMPARE(manager.getVectorData()[0].latitude, 4.628);
-        QCOMPARE(manager.getVectorData()[0].longitude, -74.064);
-        QCOMPARE(QString::fromStdString(manager.getVectorData()[0].date), pcDate);
-        QVERIFY(pcDate != "2001-02-03");
-        QCOMPARE(manager.getVectorData()[1].secs, 1.0f);
+        QCOMPARE(manager.getVectorData()[0].latitude, 4.62834567);
+        QCOMPARE(QString::fromStdString(manager.getVectorData()[0].date), QString("2001-02-03"));
         QCOMPARE(publishedPayloads().size(), 3);
-        QVERIFY(publishedPayloads()[0].startsWith("4.62800000,-74.06400000,"));
-
         QCOMPARE(manager.isReceivingEnabled(), false);
-        manager.processRawData(kFrame17 + "\n");
-        QCOMPARE(manager.getVectorData().size(), size_t(3));   // la trama en vivo se ignora
+        QCOMPARE(rx.count(), 1);
+        QCOMPARE(rx.last().first().toBool(), false);
+
+        manager.endReplay();
+        QCOMPARE(manager.isReceivingEnabled(), true);
+        QCOMPARE(rx.last().first().toBool(), true);
     }
 
-    // Los CSV raw del simulador (17 columnas) no se pueden reproducir: se exigen 18.
-    void replayOfRawTelemetryFileIsSkippedSilently()
+    // Si la recepción estaba desactivada antes de reproducir, sigue así después.
+    void replayRestoresAPreviouslyDisabledReception()
+    {
+        SensorManager manager;
+        manager.setReceivingEnabled(false);
+        QVERIFY(manager.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
+        manager.endReplay();
+        QCOMPARE(manager.isReceivingEnabled(), false);
+    }
+
+    // DAT-11: los CSV raw del simulador (17 columnas) ya se pueden reproducir.
+    void replayOfLegacyRawFileWorks()
     {
         SensorManager manager;
         QVERIFY(manager.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
-        QCOMPARE(manager.getVectorData().size(), size_t(0));
-        QVERIFY(publishedPayloads().isEmpty());
+        QCOMPARE(manager.getVectorData().size(), size_t(1888));
+        QCOMPARE(publishedPayloads().size(), 1888);
     }
 
-    // UI-04: aunque el archivo no exista, la recepción en vivo queda desactivada.
-    void failedReplayStillDisablesLiveReception()
+    // UI-04 invertida: un archivo ilegible no cambia el estado de recepción.
+    void failedReplayKeepsReceptionEnabled()
     {
         SensorManager manager;
-        QVERIFY(manager.isReceivingEnabled());
+        QSignalSpy rx(&manager, &SensorManager::receivingEnabledChanged);
         QVERIFY(!manager.loadFromCsv("no-existe-buho.csv"));
-        QCOMPARE(manager.isReceivingEnabled(), false);
+        QCOMPARE(manager.isReceivingEnabled(), true);
+        QCOMPARE(rx.count(), 0);
+        QVERIFY(!manager.lastError().isEmpty());
+    }
+
+    void receivingEnabledChangedIsEmittedOnlyOnChange()
+    {
+        SensorManager manager;
+        QSignalSpy rx(&manager, &SensorManager::receivingEnabledChanged);
+        manager.setReceivingEnabled(true);
+        manager.setReceivingEnabled(false);
+        manager.setReceivingEnabled(false);
+        QCOMPARE(rx.count(), 1);
+    }
+
+    // REN-01: coste por muestra en el hilo de la interfaz (antes 7,4–8,4 ms medidos).
+    void perSampleCostIsWithinBudget()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        SensorManager manager;
+        const QByteArray frame = frame17() + "\r\n";
+        manager.processRawData(frame);   // abre la sesión fuera de la medición
+        const int n = 3000;
+        QElapsedTimer t;
+        t.start();
+        for (int i = 0; i < n; ++i)
+            manager.processRawData(frame);
+        const double usPerSample = double(t.nsecsElapsed()) / 1000.0 / n;
+        manager.shutdown();
+        qInfo("coste medio por muestra: %.1f us", usPerSample);
+        QVERIFY2(usPerSample < 200.0, qPrintable(QString("%1 us/muestra").arg(usPerSample)));
+        QCOMPARE(samplesRows(manager).size(), n + 2);
     }
 };
 

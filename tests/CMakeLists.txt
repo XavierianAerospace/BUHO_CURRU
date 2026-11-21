@@ -18,9 +18,15 @@ set(BUHO_FIXTURES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 # Código de producción bajo prueba (capa de datos).
 add_library(buho_data_under_test STATIC
     ${BUHO_ROOT}/Source_Files/data/DataCleaner.cpp
-    ${BUHO_ROOT}/Source_Files/data/FileHelper.cpp
+    ${BUHO_ROOT}/Source_Files/data/DataPaths.cpp
+    ${BUHO_ROOT}/Source_Files/data/SessionWriter.cpp
+    ${BUHO_ROOT}/Source_Files/data/TelemetryCsv.cpp
+    ${BUHO_ROOT}/Source_Files/data/TelemetryParser.cpp
     ${BUHO_ROOT}/Header_Files/data/DataCleaner.h
-    ${BUHO_ROOT}/Header_Files/data/FileHelper.h
+    ${BUHO_ROOT}/Header_Files/data/DataPaths.h
+    ${BUHO_ROOT}/Header_Files/data/SessionWriter.h
+    ${BUHO_ROOT}/Header_Files/data/TelemetryCsv.h
+    ${BUHO_ROOT}/Header_Files/data/TelemetryParser.h
     ${BUHO_ROOT}/Header_Files/data/SensorData.h
 )
 target_include_directories(buho_data_under_test PUBLIC
@@ -70,25 +76,31 @@ buho_add_qtest(tst_rangechecker
     SOURCES cpp/tst_rangechecker.cpp ${BUHO_ROOT}/Header_Files/data/RangeChecker.h
     LIBS buho_data_under_test)
 
+buho_add_qtest(tst_parser
+    SOURCES cpp/tst_parser.cpp
+    LIBS buho_data_under_test)
+
 # SensorManager real + dobles de DataTopic y SerialReader (sin red ni puerto serie).
+set(BUHO_SENSORMANAGER_WITH_FAKES
+    cpp/fakes/FakeDataTopic.cpp
+    cpp/fakes/FakeSerialReader.cpp
+    cpp/fakes/FakeProbes.h
+    ${BUHO_ROOT}/Source_Files/SensorManager.cpp
+    ${BUHO_ROOT}/Header_Files/SensorManager.h
+    ${BUHO_ROOT}/Header_Files/SerialReader.h
+    ${BUHO_ROOT}/Header_Files/data/DataTopic.h)
+
 buho_add_qtest(tst_sensormanager
-    SOURCES
-        cpp/tst_sensormanager.cpp
-        cpp/fakes/FakeDataTopic.cpp
-        cpp/fakes/FakeSerialReader.cpp
-        cpp/fakes/FakeProbes.h
-        ${BUHO_ROOT}/Source_Files/SensorManager.cpp
-        ${BUHO_ROOT}/Header_Files/SensorManager.h
-        ${BUHO_ROOT}/Header_Files/SerialReader.h
-        ${BUHO_ROOT}/Header_Files/data/DataTopic.h
+    SOURCES cpp/tst_sensormanager.cpp ${BUHO_SENSORMANAGER_WITH_FAKES}
     LIBS buho_data_under_test Qt6::Network Qt6::SerialPort)
 target_include_directories(tst_sensormanager PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
 
-# Proceso auxiliar que reproduce el ciclo de vida de producción: el
-# DataCleaner (dentro de SensorManager) se crea con new y nunca se destruye.
-add_executable(buho_exit_probe cpp/exit_probe.cpp)
-target_include_directories(buho_exit_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/support)
-target_link_libraries(buho_exit_probe PRIVATE buho_data_under_test)
+# Proceso auxiliar que reproduce el ciclo de vida de producción: SensorManager
+# se crea con new y nunca se destruye (main.cpp).
+add_executable(buho_exit_probe cpp/exit_probe.cpp ${BUHO_SENSORMANAGER_WITH_FAKES})
+target_include_directories(buho_exit_probe PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/support ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+target_link_libraries(buho_exit_probe PRIVATE buho_data_under_test Qt6::Network Qt6::SerialPort)
 
 buho_add_qtest(tst_session_exit
     SOURCES cpp/tst_session_exit.cpp

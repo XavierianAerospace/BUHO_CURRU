@@ -86,7 +86,10 @@ qt_add_executable(GUI_FRECCIA
   Source_Files/VideoSubsystem.cpp
 
   Source_Files/data/DataCleaner.cpp
-  Source_Files/data/FileHelper.cpp
+  Source_Files/data/DataPaths.cpp
+  Source_Files/data/SessionWriter.cpp
+  Source_Files/data/TelemetryCsv.cpp
+  Source_Files/data/TelemetryParser.cpp
   Source_Files/data/DataTopic.cpp
 
   Header_Files/widget.h
@@ -102,7 +105,10 @@ qt_add_executable(GUI_FRECCIA
   Header_Files/VideoSubsystem.h
 
   Header_Files/data/DataCleaner.h
-  Header_Files/data/FileHelper.h
+  Header_Files/data/DataPaths.h
+  Header_Files/data/SessionWriter.h
+  Header_Files/data/TelemetryCsv.h
+  Header_Files/data/TelemetryParser.h
   Header_Files/data/SensorData.h
   Header_Files/data/DataTopic.h
   Header_Files/data/RangeChecker.h

@@ -2,7 +2,7 @@
 #define WIDGET_H
 
 #include "SensorManager.h"
-#include "data/FileHelper.h"
+#include "data/SensorData.h"
 #include "WindowManager.h"
 #include "TopToolbar.h"
 
@@ -156,7 +156,6 @@ public:
     ~Widget();
 
     void abrirVentana3DDesdeExterno();
-    void procesarDatos(const SensorData& data);
 
 public slots:
     void abrirDialogoSerial();

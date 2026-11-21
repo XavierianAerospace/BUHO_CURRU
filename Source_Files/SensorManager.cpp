@@ -1,21 +1,28 @@
 #include "SensorManager.h"
-#include "FileHelper.h"
+#include "TelemetryCsv.h"
+#include "TelemetryParser.h"
 #include "data/DataTopic.h"
 
-#include <QStringList>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDebug>
 #include <QTimer>
-
-#include <QFile>
-#include <QTextStream>
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-  #include <QStringConverter>
-#endif
 
 SensorManager::SensorManager(QObject* parent) : QObject(parent) {
     m_serialReader = new SerialReader(this);
     connect(m_serialReader, &SerialReader::dataReceived,
             this, &SensorManager::processRawData);
+
+    // Vaciado periódico de los archivos de la sesión: tras un cierre forzado se
+    // pierde como máximo el último segundo (DAT-03).
+    m_flushTimer = new QTimer(this);
+    m_flushTimer->setInterval(1000);
+    connect(m_flushTimer, &QTimer::timeout, this, [this]() { m_session.flush(); });
+
+    // main.cpp crea este objeto con new y no lo destruye: el cierre ordenado se
+    // engancha a la salida de la aplicación (DAT-03).
+    if (QCoreApplication* app = QCoreApplication::instance())
+        connect(app, &QCoreApplication::aboutToQuit, this, &SensorManager::shutdown);
 
 #ifdef Q_OS_WIN
     currentPort_ = "COM3";
@@ -27,6 +34,10 @@ SensorManager::SensorManager(QObject* parent) : QObject(parent) {
     QTimer::singleShot(200, this, [this]() {
         m_serialReader->start(currentPort_, currentBaud_);
     });
+}
+
+SensorManager::~SensorManager() {
+    shutdown();
 }
 
 bool SensorManager::setSerial(const QString& portName, int baud) {
@@ -45,132 +56,120 @@ bool SensorManager::setSerial(const QString& portName, int baud) {
     return ok;
 }
 
-void SensorManager::processRawData(const QByteArray& line) {
-    if (!receivingEnabled_) return;
-
-    const QString str = QString::fromUtf8(line).trimmed();
-    if (str.isEmpty()) return;
-
-    const QStringList values = str.split(',');
-    if (values.size() < 15) return;
-
-    try {
-        SensorData sensor;
-        sensor.latitude    = values[0].toDouble();
-        sensor.longitude   = values[1].toDouble();
-        sensor.date        = values[2].toStdString();
-        sensor.utc_time    = values[3].toStdString();
-        sensor.secs        = values[4].toFloat();
-        sensor.satellites  = values[5].toInt();
-        sensor.hdop        = values[6].toFloat();
-        sensor.Roll        = values[7].toFloat();
-        sensor.Pitch       = values[8].toFloat();
-        sensor.Yaw         = values[9].toFloat();
-        sensor.Servo1      = values[10].toFloat();
-        sensor.Servo2      = values[11].toFloat();
-        sensor.Servo3      = values[12].toFloat();
-        sensor.Servo4      = values[13].toFloat();
-        sensor.AltDiff     = values[14].toFloat();
-
-        if (values.size() >= 17) {
-            sensor.pressure    = values[15].toFloat();
-            sensor.temperature = values[16].toFloat();
-        } else {
-            sensor.pressure    = 0.0f;
-            sensor.temperature = 0.0f;
-        }
-
-        // 1. Guardar RAW inmediatamente
-        FileHelper::appendRawData(std::string("../Source_Py/raw_telemetry.csv"), sensor);
-
-        // 2. Limpieza y corrección de datos
-        std::vector<SensorData> tempVec = {sensor};
-        cleaner.clean(tempVec);
-        sensor = tempVec.back();
-
-        // 3. Guardar en historial interno
-        vectorData.push_back(sensor);
-
-        // 4. Guardar CLEAN
-        FileHelper::appendCleanData(std::string("../Source_Py/processed_telemetry.csv"), {sensor});
-
-        // 5. Publicar a través de DataTopic (DATOS LIMPIOS)
-        DataTopic::instance()->publish(sensor.serialize());
-
-    } catch (...) {
-        // Ignorar errores de conversión/parsing
+void SensorManager::openSessionIfNeeded(const QDateTime& nowUtc) {
+    if (m_sessionActive)
+        return;
+    m_sessionActive = true;
+    m_seq = 0;
+    m_sessionClock.start();
+    QString error;
+    if (m_session.openSession(nowUtc, &error)) {
+        m_flushTimer->start();
+    } else {
+        // Sin persistencia la adquisición continúa (las vistas siguen recibiendo
+        // datos), pero se informa: nunca se pierde en silencio. Se reintenta en
+        // la siguiente sesión, no en cada línea.
+        qWarning() << "SensorManager:" << error;
+        m_lastError = error;
     }
 }
 
+void SensorManager::closeSession() {
+    m_flushTimer->stop();
+    m_session.close();
+    m_sessionActive = false;
+}
+
+void SensorManager::processRawData(const QByteArray& line) {
+    const QDateTime nowUtc = QDateTime::currentDateTimeUtc();
+    openSessionIfNeeded(nowUtc);
+
+    SensorData sample;
+    sample.seq = ++m_seq;
+    sample.rxUtcMs = nowUtc.toMSecsSinceEpoch();
+    sample.rxMonoNs = m_sessionClock.nsecsElapsed();
+
+    QByteArray payload = line;
+    if (payload.endsWith('\n'))
+        payload.chop(1);
+
+    // 0. Bitácora cruda: toda línea recibida, también las que no se procesan (DAT-07).
+    if (!receivingEnabled_) {
+        m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, "ignored", payload);
+        return;
+    }
+    const ParseResult parsed = parseTelemetryLine(payload, sample);
+    m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, parseStatusName(parsed.status), payload);
+    if (parsed.status != ParseStatus::Ok) {
+        // Línea vacía, incompleta o ilegible: queda en raw.log, nunca como datos en cero (DAT-08).
+        ++m_discarded;
+        return;
+    }
+    ++m_accepted;
+
+    // 1. Calidad: marca inválidos y atípicos; no cambia ningún valor (DAT-01/04/05/06).
+    const std::string errorDetail = cleaner.assess(sample);
+    if (!errorDetail.empty())
+        m_session.writeError(sample, errorDetail);
+
+    // 2. Persistencia con precisión completa y tiempos por muestra (DAT-02/09).
+    m_session.writeSample(sample);
+
+    // 3. Historial, grabación (REC) y publicación (DataTopic, TCP 5000).
+    vectorData.push_back(sample);
+    emit sampleProcessed(sample);
+    DataTopic::instance()->publish(sample.serialize());
+}
+
 void SensorManager::clearData() {
+    closeSession();
     vectorData.clear();
     cleaner.reset();
-    DataTopic::instance()->publish(SensorData{}.serialize());
+    m_seq = 0;
+    // Sin registro en ceros: el reinicio se comunica a las vistas por
+    // WindowManager::dataResetRequested, no como un dato (DAT-10).
+}
+
+void SensorManager::setReceivingEnabled(bool enabled) {
+    if (receivingEnabled_ == enabled)
+        return;
+    receivingEnabled_ = enabled;
+    emit receivingEnabledChanged(enabled);
 }
 
 bool SensorManager::loadFromCsv(const QString& path)
 {
-    // Detén la recepción en vivo mientras cargas
-    receivingEnabled_ = false;
-
-    // Limpia el buffer actual
-    vectorData.clear();
-
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+    const TelemetryCsv::ReadResult file = TelemetryCsv::readFile(path);
+    if (file.rows.empty()) {
+        m_lastError = file.error;
         return false;
-
-    QTextStream in(&f);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    in.setEncoding(QStringConverter::Utf8);
-#endif
-
-    bool firstLine = true;
-
-    while (!in.atEnd()) {
-        const QString line = in.readLine().trimmed();
-        if (line.isEmpty())
-            continue;
-
-        // Salta encabezado
-        if (firstLine) {
-            firstLine = false;
-            if (line.startsWith("Hora,"))
-                continue;
-        }
-
-        const QStringList v = line.split(',', Qt::KeepEmptyParts);
-        if (v.size() < 18)
-            continue; // línea incompleta
-
-        SensorData s{};
-        s.latitude    = v[1].toDouble();
-        s.longitude   = v[2].toDouble();
-        s.date        = v[3].toStdString();   // Fecha (la primera de la sesión)
-        s.utc_time    = v[4].toStdString();   // Hora completa "hh:mm:ss.zzz"
-        s.secs        = v[5].toFloat();       // segundos relativos
-        s.satellites  = v[6].toInt();
-        s.hdop        = v[7].toFloat();
-        s.Roll        = v[8].toFloat();
-        s.Pitch       = v[9].toFloat();
-        s.Yaw         = v[10].toFloat();
-        s.Servo1      = v[11].toFloat();
-        s.Servo2      = v[12].toFloat();
-        s.Servo3      = v[13].toFloat();
-        s.Servo4      = v[14].toFloat();
-        s.AltDiff     = v[15].toFloat();
-        s.pressure    = v[16].toFloat();
-        s.temperature = v[17].toFloat();
-
-        vectorData.push_back(s);
-
-        // Publicar a través de DataTopic
-        DataTopic::instance()->publish(s.serialize());
     }
 
-    f.close();
+    // Detén la recepción en vivo mientras se reproduce y recuerda el estado previo
+    // para restaurarlo al salir del modo archivo (UI-04).
+    if (!m_replaying) {
+        m_receivingBeforeReplay = receivingEnabled_;
+        m_replaying = true;
+    }
+    setReceivingEnabled(false);
 
+    vectorData.clear();
+    for (const SensorData& s : file.rows) {
+        vectorData.push_back(s);
+        DataTopic::instance()->publish(s.serialize());
+    }
+    if (file.skippedLines > 0)
+        qWarning() << "SensorManager: filas ilegibles omitidas en" << path << ":" << file.skippedLines;
     return true;
 }
 
-SensorManager::~SensorManager() {}
+void SensorManager::endReplay() {
+    if (!m_replaying)
+        return;
+    m_replaying = false;
+    setReceivingEnabled(m_receivingBeforeReplay);
+}
+
+void SensorManager::shutdown() {
+    closeSession();
+}

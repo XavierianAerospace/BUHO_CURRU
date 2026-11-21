@@ -1,175 +1,151 @@
 #include "DataCleaner.h"
-#include "FileHelper.h"
 
-#include <sstream>
-#include <iomanip>
-#include <chrono>
-#include <iostream>
 #include <cmath>
-#include <fstream>
 #include <numeric>
-#include <algorithm>
 
-void DataCleaner::clean(std::vector<SensorData>& data) {
-    // ========= Inicialización perezosa del archivo de errores =========
-    const std::string errorFile = "../data/errores_sensores.csv";
-    if (!errorInit) {
-        FileHelper::createDataDirectoryIfNeeded();
-        FileHelper::ensureExists(errorFile);
-        FileHelper::writeHeaderIfNew(errorFile,
-            "Latitud,Longitud,Fecha,HoraCompleta,Satélites,HDOP,ERROR");
-        errorInit = true;
+namespace {
+
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kDeg = kPi / 180.0;
+
+// Campos con detección estadística (los mismos que antes de la Etapa 1).
+constexpr SensorField kLinearFields[] = {SensorField::Latitude, SensorField::Longitude,
+                                         SensorField::AltDiff, SensorField::Pressure,
+                                         SensorField::Temperature};
+constexpr SensorField kAngleFields[] = {SensorField::Roll, SensorField::Pitch, SensorField::Yaw};
+
+double wrap180(double deg)
+{
+    double x = std::fmod(deg + 180.0, 360.0);
+    if (x < 0)
+        x += 360.0;
+    return x - 180.0;
+}
+
+bool outside(double v, double lo, double hi) { return v < lo || v > hi; }
+
+// |x - media| > 3σ (lineal). σ ≈ 0 desactiva la prueba, como antes.
+bool linearOutlier(const std::deque<double>& h, double x)
+{
+    const double n = double(h.size());
+    const double mean = std::accumulate(h.begin(), h.end(), 0.0) / n;
+    double sq = 0;
+    for (double v : h)
+        sq += (v - mean) * (v - mean);
+    const double sigma = std::sqrt(sq / n);
+    return sigma > 1e-4 && std::fabs(x - mean) > 3.0 * sigma;
+}
+
+// Igual, con media circular y diferencias envueltas a (-180, 180]: el cruce
+// 359° -> 1° es una diferencia de 2°, no de 358° (DAT-06).
+bool circularOutlier(const std::deque<double>& h, double x)
+{
+    double s = 0, c = 0;
+    for (double v : h) {
+        s += std::sin(v * kDeg);
+        c += std::cos(v * kDeg);
     }
-
-    if (data.empty()) return;
-
-    // Procesar SOLO el último dato
-    SensorData& d = data.back();
-
-    // ================= VALIDACIÓN / CORRECCIÓN =================
-    std::string errorDetail;
-    // Obtener hora absoluta del sistema con milis
-    auto now       = std::chrono::system_clock::now();
-    auto t_c       = std::chrono::system_clock::to_time_t(now);
-    auto millis    = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
-    std::stringstream horaAbs;
-    horaAbs << std::put_time(std::localtime(&t_c), "%H:%M:%S")
-            << "." << std::setw(3) << std::setfill('0') << millis.count();
-
-    std::stringstream fechaAbs;
-    fechaAbs << std::put_time(std::localtime(&t_c), "%Y-%m-%d");
-
-    if (!isValid(d, errorDetail)) {
-        FileHelper::appendErrorData(errorFile, d, errorDetail); 
+    const double mean = std::atan2(s, c) / kDeg;
+    double sq = 0;
+    for (double v : h) {
+        const double d = wrap180(v - mean);
+        sq += d * d;
     }
+    const double sigma = std::sqrt(sq / double(h.size()));
+    return sigma > 1e-4 && std::fabs(wrap180(x - mean)) > 3.0 * sigma;
+}
 
-    correctIfNeeded(d);
-    statisticalClean(d);
-    approximateZeroOrInvalids(d);
+} // namespace
+
+std::string DataCleaner::assess(SensorData& d)
+{
+    d.invalidMask = invalidFields(d);
+    d.suspectMask = suspectFields(d);
     updateHistory(d);
-
-    // ================= MANEJO DE SESIÓN =================
-    if (!sesionAbierta) {
-        // Guardar fecha/hora de inicio completas
-        fechaPrimeraISO  = fechaAbs.str();
-        horaPrimeraISO   = horaAbs.str();
-        fhSesion.iniciarSesionLimpios(fechaPrimeraISO, horaPrimeraISO);
-        primerRegistro   = true;
-        sesionAbierta    = true;
-    }
-
-    fhSesion.escribirLimpioDuranteSesion(static_cast<double>(d.secs), d, primerRegistro,
-                                         fechaPrimeraISO, horaPrimeraISO);
-    primerRegistro = false;
-    lastSecs = d.secs;
+    return errorDetail(d);
 }
 
-bool DataCleaner::isValid(const SensorData& d, std::string& errorDetail) {
-    bool valid = true;
-    if (d.latitude < -90 || d.latitude > 90) { valid = false; errorDetail += "Latitud "; }
-    if (d.longitude < -180 || d.longitude > 180) { valid = false; errorDetail += "Longitud "; }
-    if (d.satellites <= 0) { valid = false; errorDetail += "Satélites "; }
-    if (d.hdop <= 0 || d.hdop > 20) { valid = false; errorDetail += "HDOP "; }
-    return valid;
+void DataCleaner::reset()
+{
+    history_.clear();
 }
 
-void DataCleaner::correctIfNeeded(SensorData& d) {
-    if (d.latitude < -90 || d.latitude > 90) d.latitude = 0.0;
-    if (d.longitude < -180 || d.longitude > 180) d.longitude = 0.0;
-    if (d.satellites <= 0 || d.satellites > 100) d.satellites = 4;
-    if (d.hdop <= 0 || d.hdop > 20) d.hdop = 1.5;
-    if (std::abs(d.Roll)  > 360) d.Roll  = 0.0f;
-    if (std::abs(d.Pitch) > 360) d.Pitch = 0.0f;
-    if (std::abs(d.Yaw)   > 360) d.Yaw   = 0.0f;
-    if (std::abs(d.AltDiff) > 50000) d.AltDiff = 0.0f;
-    if (d.Servo1 < 0 || d.Servo1 > 180) d.Servo1 = 90.0f;
-    if (d.Servo2 < 0 || d.Servo2 > 180) d.Servo2 = 90.0f;
-    if (d.Servo3 < 0 || d.Servo3 > 180) d.Servo3 = 90.0f;
-    if (d.Servo4 < 0 || d.Servo4 > 180) d.Servo4 = 90.0f;
-    if (d.pressure <= 0 || d.pressure > 2000) d.pressure = 1013.25f;
-    if (d.temperature < -50 || d.temperature > 85) d.temperature = 25.0f;
-}
-
-void DataCleaner::approximateZeroOrInvalids(SensorData& d) {
-    auto isNearZero = [](float val) { return std::abs(val) < 0.001f; };
-    if (isNearZero(d.Roll))   d.Roll   = 0.0f;
-    if (isNearZero(d.Pitch))  d.Pitch  = 0.0f;
-    if (isNearZero(d.Yaw))    d.Yaw    = 0.0f;
-    if (isNearZero(d.Servo1)) d.Servo1 = 90.0f;
-    if (isNearZero(d.Servo2)) d.Servo2 = 90.0f;
-    if (isNearZero(d.Servo3)) d.Servo3 = 90.0f;
-    if (isNearZero(d.Servo4)) d.Servo4 = 90.0f;
-    if (d.pressure <= 0) d.pressure = 1013.25f;
-    if (d.temperature < -50 || d.temperature > 85) d.temperature = 25.0f;
-}
-
-void DataCleaner::statisticalClean(SensorData& d) {
-    auto cleanField = [&](const std::string& name, float& value) {
-        auto& history = historyBuffers[name];
-        if (history.size() >= 10) {
-            double mean = getMean(history);
-            double stdDev = getStdDev(history, mean);
-            if (stdDev > 0.0001 && std::abs(value - mean) > 3 * stdDev) {
-                value = static_cast<float>(mean);
-            }
-        }
+// Plausibilidad física. Mismos límites que la antigua corrección, salvo:
+//   - 0 satélites es una medición real (sin fix), no un error; un valor negativo
+//     es "sin dato";
+//   - un servo en 0° es una orden válida (DAT-05);
+//   - HDOP > 20 es posible (geometría pobre): se registra como error, no se invalida.
+// Los valores ausentes (NaN) no se evalúan.
+uint32_t DataCleaner::invalidFields(const SensorData& d)
+{
+    uint32_t m = 0;
+    const auto mark = [&](bool bad, SensorField f) {
+        if (bad)
+            m |= fieldBit(f);
     };
+    mark(outside(d.latitude, -90, 90), SensorField::Latitude);
+    mark(outside(d.longitude, -180, 180), SensorField::Longitude);
+    mark(d.satellites > 100, SensorField::Satellites);
+    mark(d.hdop <= 0, SensorField::Hdop);
+    mark(std::fabs(d.Roll) > 360, SensorField::Roll);
+    mark(std::fabs(d.Pitch) > 360, SensorField::Pitch);
+    mark(std::fabs(d.Yaw) > 360, SensorField::Yaw);
+    mark(std::fabs(d.AltDiff) > 50000, SensorField::AltDiff);
+    mark(outside(d.Servo1, 0, 180), SensorField::Servo1);
+    mark(outside(d.Servo2, 0, 180), SensorField::Servo2);
+    mark(outside(d.Servo3, 0, 180), SensorField::Servo3);
+    mark(outside(d.Servo4, 0, 180), SensorField::Servo4);
+    mark(d.pressure <= 0 || d.pressure > 2000, SensorField::Pressure);
+    mark(outside(d.temperature, -50, 85), SensorField::Temperature);
+    return m;
+}
 
-    auto cleanFieldDouble = [&](const std::string& name, double& value) {
-        auto& history = historyBuffers[name];
-        if (history.size() >= 10) {
-            double mean = getMean(history);
-            double stdDev = getStdDev(history, mean);
-            if (stdDev > 0.0001 && std::abs(value - mean) > 3 * stdDev) {
-                value = mean;
-            }
-        }
+// Reglas del registro errores_sensores.csv: idénticas a las anteriores a la Etapa 1.
+std::string DataCleaner::errorDetail(const SensorData& d)
+{
+    std::string detail;
+    if (outside(d.latitude, -90, 90)) detail += "Latitud ";
+    if (outside(d.longitude, -180, 180)) detail += "Longitud ";
+    if (d.satellites <= 0) detail += "Satélites ";
+    if (d.hdop <= 0 || d.hdop > 20) detail += "HDOP ";
+    return detail;
+}
+
+uint32_t DataCleaner::suspectFields(const SensorData& d) const
+{
+    uint32_t m = 0;
+    const auto check = [&](SensorField f, bool circular) {
+        const double x = d.numeric(f);
+        if (!std::isfinite(x))
+            return;
+        const auto it = history_.find(f);
+        if (it == history_.end() || it->second.size() < kMinHistory)
+            return;
+        if (circular ? circularOutlier(it->second, x) : linearOutlier(it->second, x))
+            m |= fieldBit(f);
     };
-
-    cleanFieldDouble("lat", d.latitude);
-    cleanFieldDouble("lon", d.longitude);
-    cleanField("roll", d.Roll);
-    cleanField("pitch", d.Pitch);
-    cleanField("yaw", d.Yaw);
-    cleanField("alt", d.AltDiff);
-    cleanField("press", d.pressure);
-    cleanField("temp", d.temperature);
+    for (SensorField f : kLinearFields)
+        check(f, false);
+    for (SensorField f : kAngleFields)
+        check(f, true);
+    return m;
 }
 
-void DataCleaner::updateHistory(const SensorData& d) {
-    auto add = [&](const std::string& name, double val) {
-        auto& h = historyBuffers[name];
-        h.push_back(val);
-        if (h.size() > maxHistorySize) h.pop_front();
+// El historial guarda los valores CRUDOS válidos (incluidos los sospechosos):
+// nunca un valor imputado, así que una tendencia real no se congela (DAT-01).
+void DataCleaner::updateHistory(const SensorData& d)
+{
+    const auto add = [&](SensorField f) {
+        const double x = d.numeric(f);
+        if (!std::isfinite(x))
+            return;
+        auto& h = history_[f];
+        h.push_back(x);
+        if (h.size() > kMaxHistory)
+            h.pop_front();
     };
-    add("lat", d.latitude);
-    add("lon", d.longitude);
-    add("roll", d.Roll);
-    add("pitch", d.Pitch);
-    add("yaw", d.Yaw);
-    add("alt", d.AltDiff);
-    add("press", d.pressure);
-    add("temp", d.temperature);
-}
-
-double DataCleaner::getMean(const std::deque<double>& history) {
-    if (history.empty()) return 0.0;
-    return std::accumulate(history.begin(), history.end(), 0.0) / history.size();
-}
-
-double DataCleaner::getStdDev(const std::deque<double>& history, double mean) {
-    if (history.size() < 2) return 0.0;
-    double sq_sum = std::accumulate(history.begin(), history.end(), 0.0,
-        [mean](double acc, double x) { return acc + (x - mean) * (x - mean); });
-    return std::sqrt(sq_sum / history.size());
-}
-
-void DataCleaner::reset() {
-    if (sesionAbierta) {
-        fhSesion.cerrarSesionLimpios();
-    }
-    sesionAbierta = false;
-    primerRegistro = false;
-    lastSecs = -1.0;
-    historyBuffers.clear();
+    for (SensorField f : kLinearFields)
+        add(f);
+    for (SensorField f : kAngleFields)
+        add(f);
 }

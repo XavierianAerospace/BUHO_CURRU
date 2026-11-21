@@ -5,6 +5,7 @@
 #include "VideoSubsystem.h"
 
 #include <QVBoxLayout>
+#include <cmath>
 #include <cstdlib>
 #include <QGridLayout>
 #include <QtDataVisualization/Q3DTheme>
@@ -135,7 +136,15 @@ Graph3DWindow::Graph3DWindow(SensorManager* manager, QWidget* parent)
         if (m_camera3) m_camera3->updateTelemetry(mockQual - 1.0f, 97.0f);
         if (m_camera4) m_camera4->updateTelemetry(mockQual - 3.0f, 95.8f);
 
-        QVector3D pos(d.longitude, xIndex3D, d.latitude);
+        // Sin posición válida (dato ausente o fuera de rango) no se dibuja ningún
+        // punto: antes se dibujaba en (0, 0).
+        const double lat = d.numeric(SensorField::Latitude);
+        const double lon = d.numeric(SensorField::Longitude);
+        if (!std::isfinite(lat) || !std::isfinite(lon)) {
+            xIndex3D++;
+            return;
+        }
+        QVector3D pos(lon, xIndex3D, lat);
         pointHistory.append(pos);
 
         const int N = 2;

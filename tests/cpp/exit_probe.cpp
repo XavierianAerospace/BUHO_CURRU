@@ -1,29 +1,34 @@
-// Proceso auxiliar de tst_session_exit.
+// Proceso auxiliar de tst_session_exit (DAT-03).
 //
-// Reproduce el ciclo de vida de producción: main.cpp crea SensorManager (que
-// contiene el DataCleaner) con `new` y nunca lo destruye, así que al salir de
-// la aplicación el ofstream del CSV de sesión no se cierra.
+// Reproduce el ciclo de vida de producción: main.cpp crea SensorManager con
+// `new` y nunca lo destruye. Se usa el SensorManager real con los dobles de
+// DataTopic y SerialReader (sin red ni puerto serie). Los datos van a
+// BUHO_DATA_DIR, que fija la prueba.
 //
-//   buho_exit_probe            -> como producción (sin cerrar)
-//   buho_exit_probe --close    -> control: reset() + delete antes de salir
+//   buho_exit_probe            -> 3 tramas y QCoreApplication::quit() (cierre normal)
+//   buho_exit_probe --crash    -> 3 tramas, 1,5 s de bucle de eventos y
+//                                 std::_Exit(3) sin ninguna limpieza (cierre forzado)
 #include "BuhoTestSupport.h"
+#include "SensorManager.h"
 
 #include <QCoreApplication>
+#include <QTimer>
 
+#include <cstdlib>
 #include <cstring>
 
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
-    const bool closeProperly = argc > 1 && std::strcmp(argv[1], "--close") == 0;
+    const bool crash = argc > 1 && std::strcmp(argv[1], "--crash") == 0;
 
-    auto* cleaner = new DataCleaner();
+    auto* manager = new SensorManager();   // como en main.cpp: nunca se destruye
     for (int i = 0; i < 3; ++i)
-        buho_test::cleanOne(*cleaner, buho_test::sample(i));
+        manager->processRawData(buho_test::frame17() + "\r\n");
 
-    if (closeProperly) {
-        cleaner->reset();
-        delete cleaner;
-    }
-    return 0;
+    if (crash)
+        QTimer::singleShot(1500, [] { std::_Exit(3); });
+    else
+        QTimer::singleShot(0, &app, &QCoreApplication::quit);
+    return app.exec();
 }

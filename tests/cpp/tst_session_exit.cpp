@@ -1,9 +1,11 @@
-// DAT-03: al cerrar la aplicación se pierde la sesión en curso.
+// DAT-03 — Etapa 1: cerrar la aplicación ya no pierde la sesión.
 //
-// Ejecuta buho_exit_probe en un proceso aparte y comprueba el CSV de sesión
-// después de que el proceso termina:
-//   - como en producción (objeto nunca destruido): el archivo queda en 0 bytes
-//   - control (reset + delete): encabezado + 3 filas
+// En la Etapa 0 esta prueba fijaba el defecto: al salir sin destruir los objetos
+// el CSV de sesión quedaba en 0 bytes. Ahora SensorManager cierra sus archivos en
+// aboutToQuit y los vacía cada segundo. Se ejecuta buho_exit_probe en un proceso
+// aparte y se revisan los archivos cuando ya terminó:
+//   - cierre normal (QCoreApplication::quit): archivos completos;
+//   - cierre forzado tras 1,5 s: lo vaciado por el temporizador está en disco.
 #include "BuhoTestSupport.h"
 
 #include <QProcess>
@@ -13,16 +15,21 @@ using namespace buho_test;
 
 namespace {
 
-QFileInfoList runProbe(const Workspace& ws, const QStringList& args)
+bool runProbe(const Workspace& ws, const QStringList& args, int expectedExitCode)
 {
     QProcess probe;
     probe.setWorkingDirectory(ws.work());
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert("BUHO_DATA_DIR", ws.dataDir());
+    probe.setProcessEnvironment(env);
     probe.start(QStringLiteral(BUHO_EXIT_PROBE), args);
-    if (!probe.waitForFinished(30000) || probe.exitStatus() != QProcess::NormalExit || probe.exitCode() != 0) {
-        qWarning() << "buho_exit_probe falló:" << probe.errorString() << probe.readAllStandardError();
-        return {};
+    if (!probe.waitForFinished(30000) || probe.exitStatus() != QProcess::NormalExit
+        || probe.exitCode() != expectedExitCode) {
+        qWarning() << "buho_exit_probe:" << probe.errorString() << probe.exitCode()
+                   << probe.readAllStandardError();
+        return false;
     }
-    return filesIn(ws.path("data"), "clean_session_*.csv");
+    return true;
 }
 
 } // namespace
@@ -32,22 +39,26 @@ class TestSessionExit : public QObject
     Q_OBJECT
 
 private slots:
-    void sessionIsLostWhenAppExitsWithoutClosing()
+    void normalQuitLeavesCompleteFiles()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        const QFileInfoList files = runProbe(ws, {});
-        QCOMPARE(files.size(), 1);
-        QCOMPARE(files.first().size(), qint64(0));
+        QVERIFY(runProbe(ws, {}, 0));
+        const QFileInfoList sessions = ws.sessions();
+        QCOMPARE(sessions.size(), 1);
+        const QString dir = sessions.first().absoluteFilePath();
+        QCOMPARE(readLines(dir + "/samples.csv").size(), 4);   // encabezado + 3
+        QCOMPARE(readLines(dir + "/raw.log").size(), 4);
     }
 
-    void sessionIsCompleteWhenClosedExplicitly()
+    void forcedExitKeepsWhatWasFlushed()
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        const QFileInfoList files = runProbe(ws, {"--close"});
-        QCOMPARE(files.size(), 1);
-        QCOMPARE(readLines(files.first().absoluteFilePath()).size(), 4);
+        QVERIFY(runProbe(ws, {"--crash"}, 3));
+        const QFileInfoList sessions = ws.sessions();
+        QCOMPARE(sessions.size(), 1);
+        QCOMPARE(readLines(sessions.first().absoluteFilePath() + "/samples.csv").size(), 4);
     }
 };
 

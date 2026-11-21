@@ -1,6 +1,6 @@
 #include "widget.h"
 #include "Graph3DWindow.h"
-#include "data/FileHelper.h"
+#include "data/SensorData.h"
 #include "data/RangeChecker.h"
 #include "data/DataTopic.h"
 #include "WindowManager.h"
@@ -507,21 +507,26 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
             }
         };
 
-        actualizarGrafica(seriesRoll, d.Roll, labelRoll, axisX_Roll, axisY_Roll, viewRoll);
-        actualizarGrafica(seriesPitch, d.Pitch, labelPitch, axisX_Pitch, axisY_Pitch, viewPitch);
-        actualizarGrafica(seriesYaw, d.Yaw, labelYaw, axisX_Yaw, axisY_Yaw, viewYaw);
-        actualizarGrafica(seriesSats, d.satellites, labelSats, axisX_Sats, axisY_Sats, viewSats);
-        actualizarGrafica(seriesLat, d.latitude, labelLat, axisX_Lat, axisY_Lat, viewLat);
-        actualizarGrafica(seriesLon, d.longitude, labelLon, axisX_Lon, axisY_Lon, viewLon);
-        actualizarGrafica(seriesAlt, d.AltDiff, labelAlt, axisX_Alt, axisY_Alt, viewAlt);
-        actualizarGrafica(seriesHdop, d.hdop, labelHdop, axisX_Hdop, axisY_Hdop, viewHdop);
-        actualizarGrafica(seriesPressure, d.pressure, labelPressure, axisX_Pressure, axisY_Pressure, viewPressure);
-        actualizarGrafica(seriesTemp, d.temperature, labelTemp, axisX_Temp, axisY_Temp, viewTemp);
+        // numeric() devuelve NaN si el dato falta o es inválido: no se grafica
+        // (actualizarGrafica ignora NaN) en lugar de dibujar un valor inventado.
+        actualizarGrafica(seriesRoll, d.numeric(SensorField::Roll), labelRoll, axisX_Roll, axisY_Roll, viewRoll);
+        actualizarGrafica(seriesPitch, d.numeric(SensorField::Pitch), labelPitch, axisX_Pitch, axisY_Pitch, viewPitch);
+        actualizarGrafica(seriesYaw, d.numeric(SensorField::Yaw), labelYaw, axisX_Yaw, axisY_Yaw, viewYaw);
+        actualizarGrafica(seriesSats, d.numeric(SensorField::Satellites), labelSats, axisX_Sats, axisY_Sats, viewSats);
+        actualizarGrafica(seriesLat, d.numeric(SensorField::Latitude), labelLat, axisX_Lat, axisY_Lat, viewLat);
+        actualizarGrafica(seriesLon, d.numeric(SensorField::Longitude), labelLon, axisX_Lon, axisY_Lon, viewLon);
+        actualizarGrafica(seriesAlt, d.numeric(SensorField::AltDiff), labelAlt, axisX_Alt, axisY_Alt, viewAlt);
+        actualizarGrafica(seriesHdop, d.numeric(SensorField::Hdop), labelHdop, axisX_Hdop, axisY_Hdop, viewHdop);
+        actualizarGrafica(seriesPressure, d.numeric(SensorField::Pressure), labelPressure, axisX_Pressure, axisY_Pressure, viewPressure);
+        actualizarGrafica(seriesTemp, d.numeric(SensorField::Temperature), labelTemp, axisX_Temp, axisY_Temp, viewTemp);
 
-        labelServos[0]->setText(QString::number(d.Servo1) + "°");
-        labelServos[1]->setText(QString::number(d.Servo2) + "°");
-        labelServos[2]->setText(QString::number(d.Servo3) + "°");
-        labelServos[3]->setText(QString::number(d.Servo4) + "°");
+        const auto textoServo = [](double v) {
+            return std::isfinite(v) ? QString::number(v) + "°" : QStringLiteral("—");
+        };
+        labelServos[0]->setText(textoServo(d.numeric(SensorField::Servo1)));
+        labelServos[1]->setText(textoServo(d.numeric(SensorField::Servo2)));
+        labelServos[2]->setText(textoServo(d.numeric(SensorField::Servo3)));
+        labelServos[3]->setText(textoServo(d.numeric(SensorField::Servo4)));
 
         labelStatus[0]->setText("Estable: 3");
         labelStatus[1]->setText("Inicializado");
@@ -546,8 +551,8 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
         }
 
         ++t;
-
-        procesarDatos(d);
+        // La grabación (REC) ya no pasa por esta ventana: WindowManager recibe las
+        // muestras de SensorManager con precisión completa (DAT-11).
     }, Qt::QueuedConnection);
 
     this->timer = new QTimer(this);
@@ -635,10 +640,6 @@ void Widget::resetCharts() {
 }
 
 void Widget::abrirVentana3DDesdeExterno() {}
-
-void Widget::procesarDatos(const SensorData& data) {
-    WindowManager::instance()->procesarDatos(data);
-}
 
 void Widget::abrirDialogoSerial() {
     auto leerPuertoActual = [this]() -> QString {

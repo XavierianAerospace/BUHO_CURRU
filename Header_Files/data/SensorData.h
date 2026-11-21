@@ -1,77 +1,180 @@
 #ifndef SENSORDATA_H
 #define SENSORDATA_H
 
-#include <string>
+#include <QMetaType>
 #include <QString>
 #include <QStringList>
 
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <string>
+#include <type_traits>
+
+// Campos de la trama, en el orden en que llegan por el puerto serie.
+enum class SensorField : int {
+    Latitude = 0, Longitude, Date, UtcTime, Secs, Satellites, Hdop,
+    Roll, Pitch, Yaw, Servo1, Servo2, Servo3, Servo4, AltDiff, Pressure, Temperature,
+    Count
+};
+
+constexpr uint32_t fieldBit(SensorField f) { return 1u << static_cast<int>(f); }
+
+// Una muestra de telemetría.
+//
+// Desde la Etapa 1 los valores recibidos NUNCA se sustituyen (DAT-01/04/05/06):
+//   - un valor ausente o desconocido es NaN (satélites: negativo); en texto, campo vacío;
+//   - un valor imposible se conserva y se marca en invalidMask;
+//   - un atípico estadístico se conserva y se marca en suspectMask.
 struct SensorData {
-    double latitude;
-    double longitude;
+    static constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+    static constexpr float kNaNf = std::numeric_limits<float>::quiet_NaN();
+
+    double latitude = kNaN;
+    double longitude = kNaN;
     std::string date;
     std::string utc_time;
-    float secs;
-    int satellites;
-    float hdop;
-    float Roll;
-    float Pitch;
-    float Yaw;
-    float Servo1;
-    float Servo2;
-    float Servo3;
-    float Servo4;
-    float AltDiff;
-    float pressure;
-    float temperature;
+    float secs = kNaNf;
+    int satellites = -1;          // < 0: sin dato
+    float hdop = kNaNf;
+    float Roll = kNaNf;
+    float Pitch = kNaNf;
+    float Yaw = kNaNf;
+    float Servo1 = kNaNf;
+    float Servo2 = kNaNf;
+    float Servo3 = kNaNf;
+    float Servo4 = kNaNf;
+    float AltDiff = kNaNf;
+    float pressure = kNaNf;       // opcional en la trama (15 campos: ausente)
+    float temperature = kNaNf;    // opcional en la trama
 
-    QString serialize() const {
+    // Calidad (máscaras de bits por SensorField).
+    uint32_t invalidMask = 0;   // valor fuera del rango físico: se guarda, no se publica
+    uint32_t suspectMask = 0;   // atípico estadístico: se guarda y se publica
+
+    // Recepción (DAT-07, DAT-09).
+    uint64_t seq = 0;           // secuencia de recepción dentro de la sesión
+    int64_t rxUtcMs = 0;        // hora UTC de recepción, ms desde 1970
+    int64_t rxMonoNs = 0;       // reloj monótono desde el inicio de la sesión
+
+    bool isInvalid(SensorField f) const { return (invalidMask & fieldBit(f)) != 0; }
+    bool isSuspect(SensorField f) const { return (suspectMask & fieldBit(f)) != 0; }
+
+    // Valor numérico utilizable, o NaN si falta o es inválido.
+    double numeric(SensorField f) const
+    {
+        if (isInvalid(f))
+            return kNaN;
+        switch (f) {
+        case SensorField::Latitude: return latitude;
+        case SensorField::Longitude: return longitude;
+        case SensorField::Secs: return secs;
+        case SensorField::Satellites: return satellites >= 0 ? double(satellites) : kNaN;
+        case SensorField::Hdop: return hdop;
+        case SensorField::Roll: return Roll;
+        case SensorField::Pitch: return Pitch;
+        case SensorField::Yaw: return Yaw;
+        case SensorField::Servo1: return Servo1;
+        case SensorField::Servo2: return Servo2;
+        case SensorField::Servo3: return Servo3;
+        case SensorField::Servo4: return Servo4;
+        case SensorField::AltDiff: return AltDiff;
+        case SensorField::Pressure: return pressure;
+        case SensorField::Temperature: return temperature;
+        case SensorField::Date:
+        case SensorField::UtcTime:
+        case SensorField::Count: break;
+        }
+        return kNaN;
+    }
+
+    // Nombre del campo en el formato v1 (samples.csv, columnas invalid/suspect).
+    static const char* fieldName(SensorField f)
+    {
+        static const char* const names[] = {
+            "lat", "lon", "gps_date", "gps_time", "t_rel_s", "sats", "hdop",
+            "roll", "pitch", "yaw", "servo1", "servo2", "servo3", "servo4",
+            "alt_rel_m", "press_hpa", "temp_c"};
+        const int i = static_cast<int>(f);
+        return (i >= 0 && i < static_cast<int>(SensorField::Count)) ? names[i] : "";
+    }
+
+    // Texto publicado por DataTopic (TCP 5000) y leído por las vistas: 17 campos,
+    // lat/lon con 8 decimales y el resto con 2. Un campo vacío significa
+    // "sin dato válido" (ausente o fuera de rango).
+    QString serialize() const
+    {
         QStringList fields;
-        fields << QString::number(latitude, 'f', 8);
-        fields << QString::number(longitude, 'f', 8);
+        const auto num = [&](SensorField f, int decimals) {
+            const double v = numeric(f);
+            fields << (std::isfinite(v) ? QString::number(v, 'f', decimals) : QString());
+        };
+        num(SensorField::Latitude, 8);
+        num(SensorField::Longitude, 8);
         fields << QString::fromStdString(date);
         fields << QString::fromStdString(utc_time);
-        fields << QString::number(secs, 'f', 2);
-        fields << QString::number(satellites);
-        fields << QString::number(hdop, 'f', 2);
-        fields << QString::number(Roll, 'f', 2);
-        fields << QString::number(Pitch, 'f', 2);
-        fields << QString::number(Yaw, 'f', 2);
-        fields << QString::number(Servo1, 'f', 2);
-        fields << QString::number(Servo2, 'f', 2);
-        fields << QString::number(Servo3, 'f', 2);
-        fields << QString::number(Servo4, 'f', 2);
-        fields << QString::number(AltDiff, 'f', 2);
-        fields << QString::number(pressure, 'f', 2);
-        fields << QString::number(temperature, 'f', 2);
+        num(SensorField::Secs, 2);
+        num(SensorField::Satellites, 0);
+        for (SensorField f : {SensorField::Hdop, SensorField::Roll, SensorField::Pitch, SensorField::Yaw,
+                              SensorField::Servo1, SensorField::Servo2, SensorField::Servo3,
+                              SensorField::Servo4, SensorField::AltDiff, SensorField::Pressure,
+                              SensorField::Temperature})
+            num(f, 2);
         return fields.join(",");
     }
 
-    static SensorData deserialize(const QString& line) {
-        QStringList v = line.split(',');
-        SensorData s{};
-        if (v.size() >= 15) {
-            s.latitude    = v[0].toDouble();
-            s.longitude   = v[1].toDouble();
-            s.date        = v[2].toStdString();
-            s.utc_time    = v[3].toStdString();
-            s.secs        = v[4].toFloat();
-            s.satellites  = v[5].toInt();
-            s.hdop        = v[6].toFloat();
-            s.Roll        = v[7].toFloat();
-            s.Pitch       = v[8].toFloat();
-            s.Yaw         = v[9].toFloat();
-            s.Servo1      = v[10].toFloat();
-            s.Servo2      = v[11].toFloat();
-            s.Servo3      = v[12].toFloat();
-            s.Servo4      = v[13].toFloat();
-            s.AltDiff     = v[14].toFloat();
+    // Lee el texto de serialize(). Un campo vacío queda "sin dato" (NaN; satélites
+    // negativos). *ok es false si faltan campos o alguno no es numérico; nunca se
+    // convierte un campo ilegible en 0.
+    static SensorData deserialize(const QString& line, bool* ok = nullptr)
+    {
+        const QStringList v = line.split(',');
+        SensorData s;
+        bool good = v.size() >= 15;
+        const auto field = [&](int i) { return i < v.size() ? v[i].trimmed() : QString(); };
+        const auto number = [&](int i, auto& target) {
+            const QString t = field(i);
+            if (t.isEmpty())
+                return;
+            bool okNum = false;
+            const double x = t.toDouble(&okNum);
+            if (!okNum || !std::isfinite(x)) {
+                good = false;
+                return;
+            }
+            target = static_cast<std::remove_reference_t<decltype(target)>>(x);
+        };
+        number(0, s.latitude);
+        number(1, s.longitude);
+        s.date = field(2).toStdString();
+        s.utc_time = field(3).toStdString();
+        number(4, s.secs);
+        {
+            const QString t = field(5);
+            bool okNum = false;
+            const int n = t.toInt(&okNum);
+            if (okNum)
+                s.satellites = n;
+            else if (!t.isEmpty())
+                good = false;
         }
-        if (v.size() >= 17) {
-            s.pressure    = v[15].toFloat();
-            s.temperature = v[16].toFloat();
-        }
+        number(6, s.hdop);
+        number(7, s.Roll);
+        number(8, s.Pitch);
+        number(9, s.Yaw);
+        number(10, s.Servo1);
+        number(11, s.Servo2);
+        number(12, s.Servo3);
+        number(13, s.Servo4);
+        number(14, s.AltDiff);
+        number(15, s.pressure);
+        number(16, s.temperature);
+        if (ok)
+            *ok = good;
         return s;
     }
 };
+
+Q_DECLARE_METATYPE(SensorData)
 
 #endif

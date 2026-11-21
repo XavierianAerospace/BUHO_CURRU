@@ -1,4 +1,4 @@
-// Utilidades compartidas por las pruebas de caracterización.
+// Utilidades compartidas por las pruebas.
 #pragma once
 
 #include "DataCleaner.h"
@@ -12,15 +12,13 @@
 #include <QStringList>
 #include <QTemporaryDir>
 
-#include <vector>
-
 namespace buho_test {
 
 // Muestra válida de referencia. La fecha/hora GPS es deliberadamente distinta
 // de la fecha del PC para poder distinguir cuál de las dos se persiste.
 inline SensorData sample(int i = 0)
 {
-    SensorData d{};
+    SensorData d;
     d.latitude = 4.62834567;
     d.longitude = -74.06412345;
     d.date = "2001-02-03";
@@ -35,40 +33,76 @@ inline SensorData sample(int i = 0)
     d.AltDiff = 0.0f;
     d.pressure = 752.0f;     // Bogotá, ~2600 m
     d.temperature = 18.0f;
+    d.seq = uint64_t(i + 1);
+    d.rxUtcMs = 1795000000000 + int64_t(i) * 200;   // 2026-11-18T...Z, fijo
+    d.rxMonoNs = int64_t(i) * 200000000;
     return d;
 }
 
-// Misma secuencia de llamada que SensorManager::processRawData (pasos 2-3).
-inline SensorData cleanOne(DataCleaner& cleaner, const SensorData& in)
+// Trama serie de 17 campos tal como la envía el firmware.
+inline QByteArray frame17()
 {
-    std::vector<SensorData> v = {in};
-    cleaner.clean(v);
-    return v.back();
+    return "4.62834567,-74.06412345,2001-02-03,04:05:06.000,1.00,9,0.90,1.50,-2.25,10.00,"
+           "45.00,45.00,45.00,45.00,123.45,752.00,18.00";
 }
 
-// El código de producción escribe en "../data" y "../Source_Py" relativos al
-// directorio de trabajo. Cada prueba trabaja en <tmp>/work y restaura el
-// directorio anterior al terminar.
+inline QByteArray firstFields(const QByteArray& line, int n)
+{
+    return line.split(',').mid(0, n).join(',');
+}
+
+// Evalúa una muestra como lo hace SensorManager y la devuelve con sus banderas.
+inline SensorData assessOne(DataCleaner& cleaner, SensorData d, std::string* detail = nullptr)
+{
+    const std::string err = cleaner.assess(d);
+    if (detail)
+        *detail = err;
+    return d;
+}
+
+// Directorio temporal propio. Los datos de la aplicación van a <tmp>/data
+// (BUHO_DATA_DIR); el directorio de trabajo pasa a <tmp>/work para detectar
+// cualquier escritura relativa residual. Se restaura todo al terminar.
 class Workspace
 {
 public:
-    Workspace() : m_previous(QDir::currentPath())
+    Workspace()
+        : m_previousCwd(QDir::currentPath()),
+          m_previousDataDir(qgetenv("BUHO_DATA_DIR")),
+          m_hadDataDir(qEnvironmentVariableIsSet("BUHO_DATA_DIR"))
     {
         m_ok = m_tmp.isValid() && QDir(m_tmp.path()).mkpath("work")
                && QDir::setCurrent(m_tmp.path() + "/work");
+        qputenv("BUHO_DATA_DIR", dataDir().toUtf8());
     }
-    ~Workspace() { QDir::setCurrent(m_previous); }
+    ~Workspace()
+    {
+        QDir::setCurrent(m_previousCwd);
+        if (m_hadDataDir)
+            qputenv("BUHO_DATA_DIR", m_previousDataDir);
+        else
+            qunsetenv("BUHO_DATA_DIR");
+    }
     Workspace(const Workspace&) = delete;
     Workspace& operator=(const Workspace&) = delete;
 
     bool isValid() const { return m_ok; }
     QString root() const { return m_tmp.path(); }
     QString work() const { return m_tmp.path() + "/work"; }
+    QString dataDir() const { return m_tmp.path() + "/data"; }
     QString path(const QString& relativeToRoot) const { return m_tmp.path() + "/" + relativeToRoot; }
+
+    // Carpetas de sesión creadas en <datos>/sessions.
+    QFileInfoList sessions() const
+    {
+        return QDir(dataDir() + "/sessions").entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    }
 
 private:
     QTemporaryDir m_tmp;
-    QString m_previous;
+    QString m_previousCwd;
+    QByteArray m_previousDataDir;
+    bool m_hadDataDir = false;
     bool m_ok = false;
 };
 
@@ -94,6 +128,14 @@ inline QStringList readLines(const QString& path)
 inline QFileInfoList filesIn(const QString& dir, const QString& nameFilter)
 {
     return QDir(dir).entryInfoList({nameFilter}, QDir::Files, QDir::Name);
+}
+
+// Columna `name` de una fila de samples.csv, usando el encabezado.
+inline QString column(const QStringList& csvLines, int row, const QString& name)
+{
+    const QStringList header = csvLines.value(0).split(',');
+    const int c = header.indexOf(name);
+    return c < 0 ? QString("<sin columna %1>").arg(name) : csvLines.value(row).split(',').value(c);
 }
 
 } // namespace buho_test

@@ -6,7 +6,7 @@
 #include <QPointer>
 #include <QProcess>
 #include "SensorManager.h"
-#include "data/FileHelper.h"
+#include "data/SessionWriter.h"
 
 class Widget;
 class Graph3DWindow;
@@ -27,11 +27,13 @@ public:
     Widget* widget() const;
     Graph3DWindow* graph3D() const;
 
-    // Recording logic
+    // Recording logic (REC). Graba cada muestra aceptada en vivo, con precisión
+    // completa y en el formato de samples.csv, haya o no ventanas abiertas (DAT-11).
     void iniciarGrabacion();
     void detenerGrabacion();
     bool isRecording() const { return m_recording; }
     QString tiempoGrabacionTexto() const;
+    QString archivoGrabacion() const { return m_recordingWriter.samplesPath(); }
 
     // Reception logic
     void setReceivingEnabled(bool enabled);
@@ -54,6 +56,7 @@ public:
 
     // External process tracking
     void setMapProcess(QProcess* process);
+    QProcess* mapProcess() const { return m_mapProcess; }
     bool isMapActive() const;
 
     // Serial Dialog
@@ -79,7 +82,7 @@ private:
     QPointer<Graph3DWindow> m_graph3D;
     QPointer<QProcess> m_mapProcess;
 
-    FileHelper* m_fileHelper = nullptr;
+    SessionWriter m_recordingWriter;
     QTimer* m_timerGrabacion = nullptr;
     QTime m_tiempoGrabacion;
     bool m_recording = false;

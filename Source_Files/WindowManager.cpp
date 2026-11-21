@@ -1,6 +1,8 @@
 #include "WindowManager.h"
 #include "widget.h"
 #include "Graph3DWindow.h"
+#include <QCoreApplication>
+#include <QDateTime>
 #include <QTimer>
 #include <QDebug>
 
@@ -14,18 +16,21 @@ WindowManager* WindowManager::instance() {
 }
 
 WindowManager::WindowManager(QObject* parent) : QObject(parent) {
-    m_fileHelper = new FileHelper();
     m_timerGrabacion = new QTimer(this);
 
     connect(m_timerGrabacion, &QTimer::timeout, this, [this]() {
         m_tiempoGrabacion = m_tiempoGrabacion.addSecs(1);
-        m_fileHelper->tiempoGrabado = m_tiempoGrabacion;
+        m_recordingWriter.flush();   // como máximo 1 s sin escribir en disco
         emit recordingTimerUpdated(m_tiempoGrabacion.toString("hh:mm:ss"));
     });
+
+    // Una grabación en curso se cierra completa al salir de la aplicación (DAT-03).
+    if (QCoreApplication* app = QCoreApplication::instance())
+        connect(app, &QCoreApplication::aboutToQuit, this, &WindowManager::detenerGrabacion);
 }
 
 WindowManager::~WindowManager() {
-    delete m_fileHelper;
+    m_recordingWriter.close();
 }
 
 void WindowManager::setSensorManager(SensorManager* manager) {
@@ -33,6 +38,13 @@ void WindowManager::setSensorManager(SensorManager* manager) {
     if (m_sensorManager) {
         connect(m_sensorManager, &SensorManager::serialReconfigured,
                 this, &WindowManager::serialConfigChanged);
+        // La grabación toma las muestras directamente de la adquisición: ya no
+        // depende de que la ventana 2D esté abierta (DAT-11).
+        connect(m_sensorManager, &SensorManager::sampleProcessed,
+                this, &WindowManager::procesarDatos);
+        // Estado de recepción real, también tras "Ver antiguos" (UI-04).
+        connect(m_sensorManager, &SensorManager::receivingEnabledChanged,
+                this, &WindowManager::receptionStatusChanged);
     }
 }
 
@@ -55,7 +67,11 @@ Graph3DWindow* WindowManager::graph3D() const {
 void WindowManager::iniciarGrabacion() {
     if (m_recording) return;
 
-    m_fileHelper->iniciarGrabacion();
+    QString error;
+    if (!m_recordingWriter.openRecording(QDateTime::currentDateTimeUtc(), &error)) {
+        qWarning() << "WindowManager: no se pudo iniciar la grabación:" << error;
+        return;
+    }
     m_tiempoGrabacion = QTime(0, 0, 0);
     m_timerGrabacion->start(1000);
     m_recording = true;
@@ -67,7 +83,7 @@ void WindowManager::iniciarGrabacion() {
 void WindowManager::detenerGrabacion() {
     if (!m_recording) return;
 
-    m_fileHelper->detenerGrabacion();
+    m_recordingWriter.close();
     m_timerGrabacion->stop();
     m_recording = false;
 
@@ -81,7 +97,8 @@ QString WindowManager::tiempoGrabacionTexto() const {
 void WindowManager::setReceivingEnabled(bool enabled) {
     if (m_sensorManager) {
         m_sensorManager->setReceivingEnabled(enabled);
-        emit receptionStatusChanged(enabled);
+        // Siempre se emite el estado real: el botón pulsado puede no coincidir.
+        emit receptionStatusChanged(m_sensorManager->isReceivingEnabled());
     }
 }
 
@@ -106,13 +123,17 @@ void WindowManager::requestReset() {
 
 void WindowManager::procesarDatos(const SensorData& data) {
     if (m_recording) {
-        m_fileHelper->escribirDuranteGrabacion(data);
+        m_recordingWriter.writeSample(data);
     }
 }
 
 void WindowManager::setModoArchivo(bool enabled, const QString& fileName) {
     m_modoArchivo = enabled;
     m_archivoActual = fileName;
+    if (!enabled && m_sensorManager) {
+        // Al salir del modo archivo la recepción vuelve al estado anterior (UI-04).
+        m_sensorManager->endReplay();
+    }
     emit modoArchivoChanged(enabled, fileName);
 }
 
