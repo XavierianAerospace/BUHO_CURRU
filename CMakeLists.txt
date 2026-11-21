@@ -170,3 +170,11 @@ install(TARGETS GUI_FRECCIA
     BUNDLE DESTINATION "${INSTALL_EXAMPLEDIR}"
     LIBRARY DESTINATION "${INSTALL_EXAMPLEDIR}"
 )
+
+# Pruebas de caracterización (Etapa 0): fijan el comportamiento actual,
+# incluidos los defectos medidos en la auditoría. No modifican la aplicación.
+option(BUHO_BUILD_TESTS "Compilar las pruebas de caracterización (tests/)" ON)
+if(BUHO_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
