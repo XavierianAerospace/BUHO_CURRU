@@ -80,6 +80,15 @@ buho_add_qtest(tst_parser
     SOURCES cpp/tst_parser.cpp
     LIBS buho_data_under_test)
 
+# DataTopic real: escucha en 127.0.0.1 con un puerto libre (BUHO_TOPIC_PORT=0).
+buho_add_qtest(tst_datatopic
+    SOURCES
+        cpp/tst_datatopic.cpp
+        ${BUHO_ROOT}/Source_Files/data/DataTopic.cpp
+        ${BUHO_ROOT}/Header_Files/data/DataTopic.h
+    LIBS Qt6::Network)
+target_include_directories(tst_datatopic PRIVATE ${BUHO_ROOT}/Header_Files/data)
+
 # SensorManager real + dobles de DataTopic y SerialReader (sin red ni puerto serie).
 set(BUHO_SENSORMANAGER_WITH_FAKES
     cpp/fakes/FakeDataTopic.cpp

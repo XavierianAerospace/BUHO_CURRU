@@ -34,3 +34,15 @@ void DataTopic::publish(const QString& data)
 void DataTopic::onNewConnection() {}
 
 void DataTopic::onClientDisconnected() {}
+
+QHostAddress DataTopic::configuredAddress() { return QHostAddress(QHostAddress::LocalHost); }
+
+quint16 DataTopic::configuredPort() { return 0; }
+
+bool DataTopic::isListening() const { return false; }
+
+QHostAddress DataTopic::serverAddress() const { return {}; }
+
+quint16 DataTopic::serverPort() const { return 0; }
+
+int DataTopic::clientCount() const { return 0; }
