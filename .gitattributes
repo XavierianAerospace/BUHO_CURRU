@@ -1,0 +1,24 @@
+# Normalización de fin de línea: el índice guarda LF; cada equipo usa su convención local.
+* text=auto
+
+# Scripts con fin de línea obligatorio
+*.sh   text eol=lf
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Datos tabulares: bytes exactos (los fixtures de pruebas dependen de ello)
+*.csv  -text
+
+# Binarios
+*.png     binary
+*.gif     binary
+*.jpg     binary
+*.jpeg    binary
+*.ico     binary
+*.stl     binary
+*.STL     binary
+*.mbtiles binary
+*.pdf     binary
+*.exe     binary
+*.dll     binary

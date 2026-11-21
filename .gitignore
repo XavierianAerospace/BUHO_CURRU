@@ -1,0 +1,43 @@
+# BUHO_CURRU — archivos que no se versionan (Etapa 0, hallazgos GIT-01, GIT-03, SEG-07)
+# Nota: ignorar un archivo NO lo borra del disco. Los artefactos que ya estaban
+# versionados se retiraron del índice con `git rm --cached` (siguen en el disco).
+
+# --- Compilación (CMake, Ninja, Qt Creator) ---
+/build/
+/out/
+/build-*/
+CMakeUserPresets.json
+CMakeLists.txt.user*
+*.pro.user*
+/.qtcreator/
+*.autosave
+
+# --- IDE y editores ---
+.idea/
+.vscode/
+*.pyproject.user
+*.code-workspace
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+# Salidas de PyInstaller junto a los .spec
+/Source_Py/build/
+/Source_Py/dist/
+# CSV que el visor heredado escribe junto a su propio código (DAT-12)
+/Source_Py/raw_telemetry_py.csv
+/Source_Py/processed_telemetry_py.csv
+
+# --- Registros ---
+*.log
+
+# --- Mapas (MBTiles de decenas de GB: se distribuyen aparte) ---
+*.mbtiles
+
+# --- Sistema operativo ---
+Thumbs.db
+desktop.ini
+.DS_Store
