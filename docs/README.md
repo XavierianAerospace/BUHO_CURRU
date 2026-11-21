@@ -1,7 +1,9 @@
 # Documentación de BUHO_CURRU
 
 Paquete documental del **Momento A — Auditoría y diseño** (línea base 2026-11-20: `develop @ 5b9843f`, `origin/main @ 2cceb50`).
-Lectura recomendada: primero el diagnóstico **AS-IS** (documentos 1–10), después la **propuesta TO-BE** (11–16), que requiere aprobación antes de modificar código.
+Lectura recomendada: primero el diagnóstico **AS-IS** (documentos 1–10), después la **propuesta TO-BE** (11–16).
+
+**Momento B en curso** (rama `feature/modernizacion`, sin fusionar). La Etapa 0 añadió [pruebas de caracterización](../tests/README.md), [herramientas de prueba](../tools/README.md), presets de CMake y CI. Resultados en [Test_Results §3](09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21) y estado de los hallazgos en el [registro](01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
 
 ## Diagnóstico AS-IS
 

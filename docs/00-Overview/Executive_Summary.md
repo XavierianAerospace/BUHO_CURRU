@@ -2,7 +2,7 @@
 
 **Proyecto:** BUHO_CURRU (binario `GUI_FRECCIA`, visor `FRECCIA_XAE`) — estación de tierra de telemetría para cohete/vehículo de XavierianAerospace.
 **Alcance:** ramas `develop` y `main` (remota y local), todo el árbol versionado, historial Git.
-**Fecha de la línea base:** 2026-11-20. **Estado:** Momento A (auditoría y diseño) completado; Momento B **pendiente de aprobación**.
+**Fecha de la línea base:** 2026-11-20. **Estado:** Momento A (auditoría y diseño) completado. Momento B: dirección aprobada el 2026-11-21; **Etapa 0 ejecutada en la rama `feature/modernizacion`**, sin fusionar en `develop` ni en `main` (ver §5).
 
 | Rama | Commit auditado | Nota |
 |---|---|---|
@@ -78,6 +78,16 @@ Arquitectura real: **monolito no modular + procesos independientes acoplados por
 3. **Licencia del proyecto** (recomendado GPLv3 por las dependencias Qt Charts/Data Visualization/PyQt6) o licencias comerciales.
 4. **Ramas:** publicar el merge local de `main` vía PR (o descartarlo) y crear el tag `baseline-2026-11` — no se ha hecho *push* ni modificado ninguna rama.
 5. Autorización para retirar del índice Git `build/` y archivos de IDE (`git rm --cached`, sin borrar archivos locales).
+
+**Estado al 2026-11-21:**
+
+| Decisión | Estado |
+|---|---|
+| 1. Dirección arquitectónica | Aprobada. La modernización avanza en `feature/modernizacion` y no se fusiona hasta revisarla completa |
+| 2. Estrategia del mapa | Pendiente. Se necesita antes de la PoC de la Etapa 2 |
+| 3. Licencia | Pendiente. Bloquea la distribución de binarios (Etapa 6) |
+| 4. Ramas | Tags de línea base creados en local, sin publicar. El PR de sincronización de `main` queda aplazado: no tocar las ramas principales |
+| 5. Retirar artefactos del índice | Hecho en la rama (2.216 archivos; siguen en disco) |
 
 ## 6. Limitaciones de esta auditoría
 

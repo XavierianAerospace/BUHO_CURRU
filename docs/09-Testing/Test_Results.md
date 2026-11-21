@@ -1,4 +1,8 @@
-# Resultados de pruebas — Auditoría AS-IS (2026-11-20)
+# Resultados de pruebas
+
+Secciones: [Auditoría AS-IS (2026-11-20)](#1-ejecutadas) · [Etapa 0: red de pruebas de caracterización (2026-11-21)](#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21)
+
+## Auditoría AS-IS (2026-11-20)
 
 Commit probado: `develop @ 5b9843f` (y `origin/main @ 2cceb50` para la compilación). Fuentes exportadas con `git archive` a un directorio temporal (sin `build/` versionado) para garantizar una compilación desde cero **sin modificar el repositorio**.
 
@@ -47,3 +51,22 @@ Reproducción: [`../01-Audit/evidence/README.md`](../01-Audit/evidence/README.md
 | Escritura del CSV del visor en `_MEI*` (DAT-12) | Requiere compilar el .exe con PyInstaller | Construir con `FRECCIA_XAE.spec` y ejecutar TC del visor |
 | Docker | No existe configuración (DKR-01) | TC-DIST-09 tras la Etapa 2/6 |
 | Instalación en equipo limpio | No hay instalador (BLD-01) | TC-DIST-02 |
+
+## 3. Etapa 0 — red de pruebas de caracterización (2026-11-21)
+
+Rama `feature/modernizacion` (desde `develop @ 5b9843f`), commit `81f155d`. Mismo equipo y kit que la auditoría, más pytest 9.2.0 en un entorno virtual aislado. Las pruebas están en [`tests/`](../../tests/README.md). Fijan el comportamiento **actual**: que pasen significa que el código se comporta como se midió en la auditoría, defectos incluidos. No significa que el código sea correcto.
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-25 | Compilación con `cmake --preset win-release` en un **clon limpio** de la rama | Éxito en 22,7 s, 0 avisos; `GUI_FRECCIA.exe` + 6 ejecutables de prueba | ✅ |
+| R-26 | Compilación con `cmake --preset win-debug` en el mismo clon | Éxito, 0 avisos | ✅ |
+| R-27 | Pruebas C++ (`ctest`, Qt Test): 6 suites, **72 casos** (incluye filas de datos) | 72/72 en Release y en Debug | ✅ |
+| R-28 | Pruebas Python (`pytest tests/python`): **28 casos** | 28/28 en 3,8–5,5 s | ✅ |
+| R-29 | Reproducción de E1–E10 y COD-02 en las pruebas | Mismos valores que R-04…R-20 (p. ej. yaw 2° → 309,98°, `lat=34567.0`, archivo de 0 bytes al salir, 1/120 muestras del ascenso) | ✅ |
+| R-30 | Sensibilidad (mutaciones en una copia del árbol): precisión 3→8 decimales, sin sustitución 3σ, aceptar tramas de 14 campos, parser del mapa con 3 campos | **4/4 detectadas**: 5 casos C++ fallan, una suite cae por acceso fuera de rango y 1 caso Python falla | ✅ |
+| R-31 | Preset `ci-windows` con las variables que exporta el workflow (simulado en local) | Configura, compila y pasa 6/6 | ✅ |
+| R-32 | Higiene del repositorio en el clon: `git ls-files build`, IDE, `*.pyc`, `*.log` | 0 archivos; el árbol sigue limpio tras compilar y probar | ✅ |
+| R-33 | Arranque de `GUI_FRECCIA.exe` (preset, `offscreen`, 5 s) | Proceso vivo, 38,6 MB; sin puertos en escucha (ventana de inicio) | ✅ |
+| R-34 | Workflow de GitHub Actions `ci-windows` | **No ejecutado**: requiere publicar la rama (sin `push` por decisión del usuario). Nombres de paquetes de Qt verificados en el repositorio público (`qt.qt6.673.win64_mingw`, módulos `qtcharts`/`qtdatavis3d`/`qtserialport`/`qt3d`; MinGW 11.2 = `tools_mingw90`) | Pendiente |
+
+No cubierto aún (ver [tests/README](../../tests/README.md#lo-que-todavía-no-cubren)): lectura serie real (`SerialReader`), servidor TCP real de `DataTopic` (abrirlo dispararía el aviso del Firewall en equipos de desarrollo), ventanas Qt y video. La sesión guiada de GUI con el equipo sigue pendiente.

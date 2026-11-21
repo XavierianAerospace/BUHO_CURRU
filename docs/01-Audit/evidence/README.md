@@ -1,6 +1,6 @@
 # Evidencias reproducibles de la auditoría
 
-Arnés usado para **medir** los hallazgos (no para corregirlos). Compila y ejecuta el código de producción **sin modificarlo**. En la Etapa 0 estas pruebas se convierten en pruebas de caracterización bajo `tests/`.
+Arnés usado para **medir** los hallazgos (no para corregirlos). Compila y ejecuta el código de producción **sin modificarlo**. En la Etapa 0 estas mediciones se convirtieron en pruebas de caracterización automáticas en [`tests/`](../../../tests/README.md), que se ejecutan con `ctest` y `pytest`. El arnés se conserva como registro de cómo se obtuvieron las cifras de la auditoría, incluidas las de rendimiento (P1, P2), que no son pruebas de aprobado/fallo.
 
 | Archivo | Qué demuestra | Hallazgos |
 |---|---|---|

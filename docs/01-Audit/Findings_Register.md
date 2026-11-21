@@ -34,6 +34,22 @@
 | Pruebas (PRU) | 0 | 1 | 1 | 0 | 0 | 2 |
 | **Total** | **3** | **32** | **47** | **19** | **4** | **105** |
 
+## Seguimiento de la modernización
+
+Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develop` ni en `main`: mientras no se fusione, estos hallazgos siguen abiertos en esas ramas. Los hallazgos que no aparecen en la tabla siguen abiertos. Evidencias en [Test_Results §3](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21).
+
+| Hallazgo | Etapa | Estado | Evidencia |
+|---|---|---|---|
+| GIT-01 | E0 | **Resuelto en la rama**: 2.216 artefactos fuera del índice (siguen en disco), `.gitignore` raíz, control en la CI | R-32 · commit `aacb195` |
+| GIT-03 | E0 | **Resuelto en la rama**: archivos de IDE ignorados y fuera del índice | `aacb195` |
+| SEG-07 | E0 | **Parcial**: binarios, IDE y logs fuera del índice. Siguen en el historial, que no se reescribe por regla del encargo | `aacb195` |
+| GIT-02 | E0 | **Parcial**: tags locales `baseline-2026-11-develop` y `baseline-2026-11-main`, sin publicar. La sincronización de `main` por PR queda pendiente: el usuario pidió no tocar las ramas principales hasta revisar todo | — |
+| PRU-01 | E0 | **Parcial**: 100 pruebas de caracterización (72 C++, 28 Python) pasan en local. La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34 |
+| PRU-02 | E0 | **Resuelto en la rama**: herramientas parametrizadas y probadas en `tools/` | `tests/python/test_tools.py` |
+| BLD-03 | E0 | **Parcial**: `CMakePresets.json` verificado en un clon limpio. Falta verlo en la CI de GitHub | R-25, R-26, R-31 |
+| DOC-01 | E0 | **Parcial**: README mínimo. El criterio de aceptación exige que lo valide un integrante nuevo instalando desde cero | `README.md` |
+| DEP-02 | E0 | **Parcial**: `requirements.txt` por componente con versiones observadas. Los bloqueos con hashes son de la Etapa 6 | `Source_Py/`, `Source_Files/PyWindow/`, `tools/`, `tests/python/` |
+
 ---
 
 ## Tabla principal

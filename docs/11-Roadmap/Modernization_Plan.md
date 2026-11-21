@@ -28,6 +28,16 @@ Total orientativo: **16–23,5 ps**. Las etapas 3–5 pueden solaparse parcialme
 | Resultado esperado | Repositorio limpio, reproducible, con red de pruebas |
 | Criterios de finalización | `git ls-files build` vacío; CI compila y ejecuta ≥ 20 pruebas; tags creados; README mínimo de compilación |
 
+**Estado (2026-11-21):** ejecutada en la rama `feature/modernizacion`, que no está fusionada. Resultados en [Test_Results §3](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21).
+
+| Criterio | Estado |
+|---|---|
+| `git ls-files build` vacío | ✅ en la rama |
+| CI compila y ejecuta ≥ 20 pruebas | ⚠️ 100 pruebas pasan en local, también con el preset de CI. El workflow no se ha ejecutado en GitHub porque requiere publicar la rama |
+| Tags creados | ⚠️ creados en local, sin publicar |
+| README mínimo de compilación | ✅ |
+| PR de sincronización de `main` (Doc 10 §4) | ⏸️ aplazado a petición del usuario: no tocar las ramas principales hasta revisar todo |
+
 ## Etapa 1 — Corrección de problemas críticos
 
 | Campo | Contenido |
