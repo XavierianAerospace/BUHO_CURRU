@@ -1,0 +1,84 @@
+# CI de la Etapa 0: compila la aplicación con el mismo kit que el equipo de
+# desarrollo (Qt 6.7.3 + MinGW 11.2, Release) y ejecuta las pruebas de
+# caracterización C++ y Python. No usa Docker: es el camino de `main`.
+name: ci-windows
+
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Repositorio sin artefactos versionados (GIT-01, GIT-03, SEG-07)
+        shell: pwsh
+        run: |
+          $bad = git ls-files build .qtcreator 'CMakeLists.txt.user*' '*.pyc' '*.log' '*.pyproject.user'
+          if ($bad) { $bad; throw "Hay artefactos de compilación o de IDE versionados" }
+
+      - name: Instalar Qt 6.7.3 MinGW, MinGW 11.2 y Ninja
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.7.3"
+          host: windows
+          target: desktop
+          arch: win64_mingw
+          modules: qtcharts qtdatavis3d qtserialport qt3d
+          # tools_mingw90 contiene qt.tools.win64_mingw900 = GCC 11.2 (carpeta mingw1120_64)
+          tools: tools_mingw90 tools_ninja
+          cache: true
+
+      - name: Exportar rutas del kit para el preset ci-windows
+        shell: pwsh
+        run: |
+          $qt = $env:QT_ROOT_DIR -replace '\\', '/'
+          $tools = (Join-Path (Split-Path (Split-Path $env:QT_ROOT_DIR)) 'Tools') -replace '\\', '/'
+          foreach ($p in "$qt/bin/qmake.exe", "$tools/mingw1120_64/bin/g++.exe", "$tools/Ninja/ninja.exe") {
+            if (-not (Test-Path $p)) { throw "No se encontró $p" }
+          }
+          "BUHO_CI_QT_DIR=$qt" >> $env:GITHUB_ENV
+          "BUHO_CI_QT_TOOLS=$tools" >> $env:GITHUB_ENV
+
+      - name: Configurar
+        run: cmake --preset ci-windows
+
+      - name: Compilar
+        run: cmake --build --preset ci-windows
+
+      - name: Pruebas C++ (Qt Test + CTest)
+        run: ctest --preset ci-windows
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Pruebas Python (pytest)
+        shell: pwsh
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m pip install --disable-pip-version-check -r tests/python/requirements.txt
+          python -m pytest tests/python --junitxml=out/build/ci-windows/test-results/pytest.xml
+
+      - name: Publicar resultados de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: out/build/ci-windows/test-results/
+          if-no-files-found: warn
