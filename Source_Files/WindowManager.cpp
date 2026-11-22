@@ -67,6 +67,9 @@ void WindowManager::setSensorManager(SensorManager* manager) {
             m_clock->reset();
             emit dataResetRequested();
         });
+        connect(m_sensorManager, &SensorManager::replayProgress, this, &WindowManager::replayProgress);
+        connect(m_sensorManager, &SensorManager::replayFinished, this, &WindowManager::replayFinished);
+        m_sensorManager->setReplaySpeed(m_replaySpeed);
     }
 }
 
@@ -194,7 +197,26 @@ void WindowManager::setModoArchivo(bool enabled, const QString& fileName) {
         // Al salir del modo archivo la recepción vuelve al estado anterior (UI-04).
         m_sensorManager->endReplay();
     }
+    m_replayPaused = false;
+    if (m_sensorManager)
+        m_sensorManager->setReplayPaused(false);
     emit modoArchivoChanged(enabled, fileName);
+    // El archivo empieza su propio eje de tiempo: las vistas se vacían antes de
+    // que llegue su primera muestra (está en cola detrás de esta llamada).
+    if (enabled)
+        emit dataResetRequested();
+}
+
+void WindowManager::setReplaySpeed(double factor) {
+    m_replaySpeed = factor < 0 ? 0.0 : factor;
+    if (m_sensorManager)
+        m_sensorManager->setReplaySpeed(m_replaySpeed);
+}
+
+void WindowManager::setReplayPaused(bool paused) {
+    m_replayPaused = paused;
+    if (m_sensorManager)
+        m_sensorManager->setReplayPaused(paused);
 }
 
 void WindowManager::abrirDialogoSerial(QWidget* parent) {

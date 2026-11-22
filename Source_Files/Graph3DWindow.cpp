@@ -120,6 +120,8 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
 
     // === Suscripción al bus de telemetría (Etapa 2, REN-04): muestra tipada ===
     connect(m_sensorManager->bus(), &TelemetryBus::samplePublished, this, [=](const SensorData& d) {
+        if (d.replayed != m_wm->modoArchivo())
+            return;   // solo la línea de tiempo actual (vivo o archivo)
 
         // UI-01: aquí se mostraba una "calidad" de imagen y de señal generada con
         // rand(), incluso sin video. No existe una medición real de esas métricas,

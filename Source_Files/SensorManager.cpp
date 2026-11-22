@@ -30,6 +30,15 @@ SensorManager::SensorManager(TelemetryBus* bus, QObject* parent)
                 emit linkStateChanged(state, detail);
             });
 
+    // Reproducción (REN-06): control de flujo. El lote se confirma cuando esta
+    // señal llega al hilo de la interfaz, es decir, después de que la interfaz
+    // procesó las muestras de ese lote (las dos colas son la misma, en orden).
+    connect(m_worker, &AcquisitionWorker::replayBatchPublished, this, [this](quint64 batch) {
+        postToWorker([this, batch] { m_worker->acknowledgeReplay(batch); });
+    });
+    connect(m_worker, &AcquisitionWorker::replayProgress, this, &SensorManager::replayProgress);
+    connect(m_worker, &AcquisitionWorker::replayFinished, this, &SensorManager::replayFinished);
+
     // main.cpp crea este objeto y lo destruye al final; además se cierra en
     // cuanto la aplicación empieza a salir, con el hilo de adquisición aún vivo (DAT-03).
     if (QCoreApplication* app = QCoreApplication::instance())
@@ -53,6 +62,19 @@ void SensorManager::runInWorker(F&& f) const
         return;
     }
     QMetaObject::invokeMethod(m_worker, std::forward<F>(f), Qt::BlockingQueuedConnection);
+}
+
+template <typename F>
+void SensorManager::postToWorker(F&& f)
+{
+    if (!m_worker)
+        return;
+    if (!m_started || QThread::currentThread() == m_worker->thread()) {
+        f();
+        return;
+    }
+    // Con m_worker como contexto: si el trabajador ya no existe, la orden se descarta.
+    QMetaObject::invokeMethod(m_worker, std::forward<F>(f), Qt::QueuedConnection);
 }
 
 void SensorManager::setSerialDefaults(const QString& portName, int baud)
@@ -80,14 +102,7 @@ void SensorManager::setSessionOperator(const QString& name)
 
 void SensorManager::logEvent(const QString& type, const QJsonObject& data)
 {
-    if (!m_worker)
-        return;
-    if (!m_started || QThread::currentThread() == m_worker->thread()) {
-        m_worker->logEvent(type, data);
-        return;
-    }
-    QMetaObject::invokeMethod(m_worker, [this, type, data] { m_worker->logEvent(type, data); },
-                              Qt::QueuedConnection);
+    postToWorker([this, type, data] { m_worker->logEvent(type, data); });
 }
 
 QString SensorManager::sessionId() const
@@ -102,6 +117,8 @@ void SensorManager::start()
     if (m_started || m_shutdown || !m_worker)
         return;
     qRegisterMetaType<SensorData>("SensorData");
+    // Con hilo propio, la reproducción espera a que la interfaz procese cada lote.
+    m_worker->setReplayFlowControl(true);
     m_started = true;
     m_worker->moveToThread(m_thread);
     connect(m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
@@ -191,6 +208,16 @@ bool SensorManager::loadFromCsv(const QString& path)
     if (ok)
         m_receiving = false;
     return ok;
+}
+
+void SensorManager::setReplaySpeed(double factor)
+{
+    postToWorker([this, factor] { m_worker->setReplaySpeed(factor); });
+}
+
+void SensorManager::setReplayPaused(bool paused)
+{
+    postToWorker([this, paused] { m_worker->setReplayPaused(paused); });
 }
 
 void SensorManager::endReplay()

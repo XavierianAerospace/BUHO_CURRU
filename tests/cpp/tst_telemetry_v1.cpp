@@ -43,6 +43,17 @@ SensorData degraded()
     return d;
 }
 
+// Fila reproducida de un archivo anterior a la Etapa 1: sin hora de recepción;
+// t_rx_mono_ns es el tiempo de reproducción (Etapa 3).
+SensorData legacyReplay()
+{
+    SensorData d = sample(3);
+    d.replayed = true;
+    d.rxUtcMs = 0;
+    d.rxMonoNs = 3 * 200000000LL;
+    return d;
+}
+
 QList<QByteArray> referenceMessages()
 {
     SensorData replay = sample(2);
@@ -56,6 +67,7 @@ QList<QByteArray> referenceMessages()
         TelemetryV1::telemetry(replay, kSession),
         TelemetryV1::heartbeat(kNow, kSession, 5.0, 120, 2, 3),
         TelemetryV1::heartbeat(kNow, QString(), 0.0, -1, 0, 0),
+        TelemetryV1::telemetry(legacyReplay(), kSession),
     };
 }
 
@@ -116,6 +128,16 @@ private slots:
         QVERIFY(f.value("servo").toArray().at(2).isNull());
         QCOMPARE(q.value("servo").toArray().at(2).toString(), QString("missing"));
         QVERIFY(m.value("t_gps").isNull());
+    }
+
+    // Etapa 3: sin hora de recepción, t_rx_utc es null (antes, 1970-01-01).
+    void unknownReceptionTimeIsNull()
+    {
+        const QJsonObject m = parse(TelemetryV1::telemetry(legacyReplay(), kSession));
+        QVERIFY(m.contains("t_rx_utc"));
+        QVERIFY(m.value("t_rx_utc").isNull());
+        QCOMPARE(m.value("t_rx_mono_ns").toDouble(), 600000000.0);
+        QCOMPARE(m.value("mode").toString(), QString("replay"));
     }
 
     void replayedSamplesSayReplay()

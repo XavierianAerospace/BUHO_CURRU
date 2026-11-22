@@ -53,7 +53,7 @@
         "session": {"type": "string"},
         "seq": {"type": "integer", "minimum": 1, "description": "Línea recibida dentro de la sesión; un hueco indica líneas descartadas (raw.log)."},
         "mode": {"enum": ["live", "replay"]},
-        "t_rx_utc": {"$ref": "#/$defs/utc"},
+        "t_rx_utc": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}], "description": "Hora UTC de recepción en el PC. null si no se conoce: reproducción de un archivo de formato anterior a la Etapa 1, sin tiempos (entonces t_rx_mono_ns es el tiempo de reproducción, a 5 Hz)."},
         "t_rx_mono_ns": {"type": "integer", "minimum": 0},
         "t_gps": {"oneOf": [{"type": "string"}, {"type": "null"}], "description": "Fecha y hora del GPS tal como llegan en la trama (AAAA-MM-DDThh:mm:ss[.zzz]Z)."},
         "fields": {

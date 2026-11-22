@@ -103,7 +103,9 @@ QJsonObject telemetryObject(const SensorData& s, const QString& session)
         {"session", session},
         {"seq", double(s.seq)},
         {"mode", s.replayed ? "replay" : "live"},
-        {"t_rx_utc", isoUtc(s.rxUtcMs)},
+        // Sin hora de recepción (reproducción de un formato anterior a la Etapa 1):
+        // null, nunca 1970-01-01 (Etapa 3).
+        {"t_rx_utc", s.rxUtcMs != 0 ? QJsonValue(isoUtc(s.rxUtcMs)) : QJsonValue(QJsonValue::Null)},
         {"t_rx_mono_ns", double(s.rxMonoNs)},
         {"t_gps", gpsTime(s)},
         {"fields", fields},

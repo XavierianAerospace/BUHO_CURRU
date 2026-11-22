@@ -6,6 +6,7 @@
 #include "core/quality/DataCleaner.h"
 #include "infrastructure/storage/SessionWriter.h"
 
+#include <deque>
 #include <vector>
 #include <QElapsedTimer>
 #include <QJsonObject>
@@ -13,6 +14,7 @@
 #include <QString>
 
 class QTimer;
+class ReplaySource;
 class TelemetryBus;
 
 // Adquisición: puerto serie -> parser estricto -> calidad -> persistencia -> publicación.
@@ -38,8 +40,11 @@ public:
     // Entrada cruda desde SerialReader (una línea, con su terminador).
     void processRawData(const QByteArray& line);
 
-    // Histórico de muestras de la sesión (o del archivo reproducido).
-    const std::vector<SensorData>& getVectorData() const { return vectorData; }
+    // Últimas muestras de la sesión o del archivo reproducido (diagnóstico y
+    // pruebas). DAT-19: antes crecía sin límite y nadie lo leía; ahora guarda como
+    // mucho kHistoryLimit muestras (unos 2 MB).
+    static constexpr size_t kHistoryLimit = 10000;
+    std::vector<SensorData> getVectorData() const { return {m_history.begin(), m_history.end()}; }
 
     quint64 acceptedLines() const { return m_accepted; }
     quint64 discardedLines() const { return m_discarded; }
@@ -84,9 +89,20 @@ public slots:
 
     // "Ver antiguos": reproduce un CSV (formato v1 o anterior). Si el archivo no
     // se puede leer devuelve false sin cambiar el estado de recepción.
+    // REN-06 (Etapa 3): ya no publica el archivo entero de golpe; lo reproduce
+    // ReplaySource con su reloj, sin cargarlo en memoria. Esta función solo abre
+    // el archivo y empieza: las muestras llegan después.
     bool loadFromCsv(const QString& path);
-    // Fin de la reproducción: restaura el estado de recepción previo.
+    // Fin de la reproducción: la detiene y restaura el estado de recepción previo.
     void endReplay();
+    // Velocidad (1 = tiempo real; 0 = lo más rápido que acepte la interfaz) y pausa.
+    void setReplaySpeed(double factor);
+    void setReplayPaused(bool paused);
+    // Control de flujo: con él, cada lote espera a acknowledgeReplay() (lo
+    // activa SensorManager cuando hay hilo propio).
+    void setReplayFlowControl(bool enabled);
+    void acknowledgeReplay(quint64 batch);
+    ReplaySource* replaySource() const { return m_replay; }
 
     // Cierre ordenado: detiene reintentos y puerto, vacía y cierra los archivos.
     void shutdown();
@@ -106,19 +122,27 @@ signals:
     void linkStateChanged(int state, const QString& detail);
     // "Reiniciar" terminado: llega a la interfaz después de cualquier muestra previa.
     void sessionCleared();
+    // Reproducción: lote publicado (para el control de flujo), progreso y fin.
+    void replayBatchPublished(quint64 batch);
+    void replayProgress(qint64 rows, double seconds, int percent);
+    void replayFinished(qint64 rows);
 
 private:
     void openSessionIfNeeded(const QDateTime& nowUtc);
     void closeSession(const char* reason);
     void logRaw(const char* status, const QByteArray& payload);
     void openPort();
+    void stopReplay(bool completed);
+    void remember(const SensorData& sample);
     void scheduleReconnect(const QString& reason);
     void setLink(LinkState state, const QString& detail);
     void onLinkError(const QString& message, bool fatal);
 
     TelemetryBus* m_bus = nullptr;
     SerialReader* m_serialReader = nullptr;
-    std::vector<SensorData> vectorData;
+    std::deque<SensorData> m_history;
+    ReplaySource* m_replay = nullptr;
+    QElapsedTimer m_replayProgressClock;
     DataCleaner cleaner;
     SessionWriter m_session;
     QTimer* m_flushTimer = nullptr;

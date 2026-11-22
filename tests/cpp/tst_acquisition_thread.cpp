@@ -10,11 +10,14 @@
 #include "BuhoTestSupport.h"
 #include "FakeProbes.h"
 #include "SensorManager.h"
+#include "infrastructure/storage/SessionWriter.h"
+#include "infrastructure/storage/TelemetryCsv.h"
 
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QSignalSpy>
 #include <QThread>
+#include <QTimer>
 #include <QtTest>
 
 #include <atomic>
@@ -69,6 +72,71 @@ qint64 maxGapMs(const std::vector<SensorData>& samples)
     for (size_t i = 1; i < samples.size(); ++i)
         gap = qMax(gap, (samples[i].rxMonoNs - samples[i - 1].rxMonoNs) / 1000000);
     return gap;
+}
+
+// «Interfaz» de prueba: cada muestra le cuesta `workUs` (como dibujar las
+// gráficas). Un hilo aparte le envía cada 5 ms un evento, como haría un clic del
+// usuario, y se mide cuánto espera hasta atenderse: con una cola de miles de
+// muestras delante, espera a que se procesen todas (la interfaz «congelada»).
+class SlowInterface
+{
+public:
+    SlowInterface(TelemetryBus* bus, int workUs) : m_workUs(workUs)
+    {
+        QObject::connect(bus, &TelemetryBus::samplePublished, &m_context, [this](const SensorData&) {
+            ++received;
+            QElapsedTimer t;
+            t.start();
+            while (t.nsecsElapsed() < m_workUs * 1000LL) {
+            }
+        });
+        m_clock.start();
+        m_probe = QThread::create([this] {
+            while (!m_stop) {
+                const qint64 sent = m_clock.nsecsElapsed();
+                QMetaObject::invokeMethod(&m_context, [this, sent] {
+                    maxLatencyMs = qMax(maxLatencyMs, (m_clock.nsecsElapsed() - sent) / 1000000);
+                }, Qt::QueuedConnection);
+                QThread::msleep(5);
+            }
+        });
+        m_probe->start();
+    }
+    ~SlowInterface()
+    {
+        m_stop = true;
+        m_probe->wait();
+        delete m_probe;
+    }
+    // Atiende los eventos de sondeo pendientes.
+    void settle() { QTest::qWait(50); }
+
+    qint64 received = 0;
+    qint64 maxLatencyMs = 0;
+
+private:
+    int m_workUs;
+    QObject m_context;
+    QElapsedTimer m_clock;
+    QThread* m_probe = nullptr;
+    std::atomic<bool> m_stop{false};
+};
+
+// Una hora de datos a 10 Hz en formato samples-v1 (36.000 filas).
+QString writeOneHour(const Workspace& ws)
+{
+    SessionWriter w;
+    if (!w.openRecording(QDateTime::fromString("2026-11-21T15:30:12.345Z", Qt::ISODateWithMs)))
+        return QString();
+    for (int i = 0; i < 36000; ++i) {
+        SensorData d = sample(i);
+        d.rxMonoNs = int64_t(i) * 100000000;
+        d.rxUtcMs = 1795000000000 + int64_t(i) * 100;
+        w.writeSample(d);
+    }
+    w.close();
+    Q_UNUSED(ws);
+    return w.samplesPath();
 }
 
 bool consecutiveFromOne(const std::vector<SensorData>& samples)
@@ -244,8 +312,10 @@ private slots:
 
         manager.setReceivingEnabled(false);
         QCOMPARE(manager.isReceivingEnabled(), false);
+        QSignalSpy replayDone(&manager, &SensorManager::replayFinished);
         QVERIFY(manager.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
         QVERIFY(manager.isReplaying());
+        QVERIFY(replayDone.wait(10000));   // asíncrona y con control de flujo (REN-06)
         QCOMPARE(manager.getVectorData().size(), size_t(1888));
         manager.endReplay();
         QVERIFY(!manager.isReplaying());
@@ -292,6 +362,54 @@ private slots:
         manager.shutdown();   // idempotente
         QCOMPARE(readLines(dir + "/samples.csv").size(), 4);
         QCOMPARE(ws.sessions().size(), 1);
+    }
+
+    // Criterio de REN-06: reproducir 1 h de datos sin congelar la interfaz. La
+    // «interfaz» gasta 100 µs por muestra; a «Máx», con control de flujo, un
+    // evento suyo nunca espera más de 150 ms. Control: las mismas 36.000 muestras
+    // publicadas de golpe, como hacía «Ver antiguos» antes: el evento espera a
+    // que se procesen todas (unos 3,6 s).
+    void oneHourReplayDoesNotFreezeTheInterface()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        const QString file = writeOneHour(ws);
+        QVERIFY(!file.isEmpty());
+        {
+            TelemetryBus bus;
+            SensorManager manager(&bus);
+            manager.start();
+            SlowInterface ui(&bus, 100);
+            QSignalSpy done(&manager, &SensorManager::replayFinished);
+            QElapsedTimer t;
+            t.start();
+            QVERIFY(manager.loadFromCsv(file));
+            QVERIFY(done.wait(60000));
+            QTRY_COMPARE(ui.received, qint64(36000));
+            ui.settle();
+            qInfo("1 h de datos (36.000 filas) a «Máx» en %lld ms; mayor espera de un evento de la interfaz: %lld ms",
+                  t.elapsed(), ui.maxLatencyMs);
+            QVERIFY2(ui.maxLatencyMs < 150, qPrintable(QString::number(ui.maxLatencyMs)));
+            manager.shutdown();
+        }
+        {
+            // Control: todo de golpe desde el hilo de adquisición.
+            TelemetryBus bus;
+            SensorManager manager(&bus);
+            manager.start();
+            SlowInterface ui(&bus, 100);
+            const TelemetryCsv::ReadResult rows = TelemetryCsv::readFile(file);
+            QCOMPARE(int(rows.rows.size()), 36000);
+            QMetaObject::invokeMethod(manager.acquisitionThread()->eventDispatcher(), [&bus, &rows] {
+                for (const SensorData& s : rows.rows)
+                    bus.publish(s);
+            }, Qt::BlockingQueuedConnection);
+            QTRY_COMPARE_WITH_TIMEOUT(ui.received, qint64(36000), 60000);
+            ui.settle();
+            qInfo("control (todo de golpe): mayor espera de un evento de la interfaz %lld ms", ui.maxLatencyMs);
+            QVERIFY2(ui.maxLatencyMs >= 1000, qPrintable(QString::number(ui.maxLatencyMs)));
+            manager.shutdown();
+        }
     }
 };
 

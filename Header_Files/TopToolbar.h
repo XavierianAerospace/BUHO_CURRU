@@ -4,6 +4,7 @@
 #include <QWidget>
 #include <QPushButton>
 #include <QLabel>
+#include <QComboBox>
 #include <QAction>
 #include <QTime>
 
@@ -40,6 +41,11 @@ private:
     QPushButton* btnRecord;
     QPushButton* btnStop;
     QPushButton* btnVerAntiguos;
+    // Reproducción (REN-06): solo visibles en modo archivo.
+    QComboBox* comboVelocidad;
+    double m_replaySeconds = 0.0;
+    QPushButton* btnPausa;
+    void updateReplayProgress(qint64 rows, double seconds, int percent, bool finished);
     QLabel* labelTiempo;
     QPushButton* btnRxOn;
     QPushButton* btnRxOff;

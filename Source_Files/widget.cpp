@@ -260,6 +260,11 @@ void Widget::connectSession()
 
 void Widget::onSample(const SensorData& sample)
 {
+    // Solo la línea de tiempo actual: en modo archivo, las muestras reproducidas;
+    // en vivo, las recibidas. Una muestra que quedó en cola al cambiar de modo no
+    // se mezcla con la otra (DAT-13, DAT-16).
+    if (sample.replayed != m_wm->modoArchivo())
+        return;
     const DashboardViewModel::SampleUpdate update = m_model.onSample(sample);
     for (const DashboardViewModel::ChartUpdate& c : update.charts)
         m_panels[c.chart]->addPoint(c, windowSec);

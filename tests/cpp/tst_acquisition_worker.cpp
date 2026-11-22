@@ -19,6 +19,8 @@
 #include "FakeProbes.h"
 #include "AcquisitionWorker.h"
 #include "core/config/AppConfig.h"
+#include "infrastructure/storage/ReplaySource.h"
+#include "infrastructure/storage/SessionWriter.h"
 #include "infrastructure/storage/TelemetryCsv.h"
 
 #include <QElapsedTimer>
@@ -53,6 +55,24 @@ QList<int> states(const QSignalSpy& spy)
     for (const QList<QVariant>& args : spy)
         out << args.value(0).toInt();
     return out;
+}
+
+// samples-v1 con `rows` filas separadas `periodMs` en el reloj de recepción.
+QString writeTimedFile(const Workspace& ws, int rows, int periodMs)
+{
+    SessionWriter w;
+    if (!w.openRecording(QDateTime::fromString("2026-11-21T15:30:12.345Z", Qt::ISODateWithMs)))
+        return QString();
+    for (int i = 0; i < rows; ++i) {
+        SensorData d = sample(i);
+        d.rxMonoNs = int64_t(i) * periodMs * 1000000;
+        d.rxUtcMs = 1795000000000 + int64_t(i) * periodMs;
+        d.Roll = float(i);
+        w.writeSample(d);
+    }
+    w.close();
+    Q_UNUSED(ws);
+    return w.samplesPath();
 }
 
 QString defaultPort()
@@ -228,7 +248,7 @@ private slots:
         worker.shutdown();
 
         QCOMPARE(worker.getVectorData().size(), size_t(1));
-        const SensorData& s = worker.getVectorData().back();
+        const SensorData s = worker.getVectorData().back();   // copia: getVectorData() devuelve una copia (DAT-19)
         QCOMPARE(s.latitude, 4.62834567);
         QCOMPARE(s.seq, uint64_t(1));
         QCOMPARE(s.invalidMask, 0u);
@@ -316,7 +336,7 @@ private slots:
         worker.processRawData(frame + "\n");
         worker.shutdown();
 
-        const SensorData& s = worker.getVectorData().back();
+        const SensorData s = worker.getVectorData().back();   // copia: getVectorData() devuelve una copia (DAT-19)
         QCOMPARE(s.latitude, 95.5);
         QVERIFY(s.isInvalid(SensorField::Latitude));
         QVERIFY(published.lines.value(0).startsWith(",-74.06412345,"));
@@ -453,8 +473,13 @@ private slots:
         BusRecorder published(&bus);
         AcquisitionWorker worker(&bus);
         QSignalSpy rx(&worker, &AcquisitionWorker::receivingEnabledChanged);
+        QSignalSpy finished(&worker, &AcquisitionWorker::replayFinished);
         QVERIFY(worker.loadFromCsv(samples));
+        // REN-06: la reproducción es asíncrona (reloj propio); llega enseguida a «Máx».
+        QTRY_COMPARE(finished.count(), 1);
+        QCOMPARE(finished.first().first().toLongLong(), qint64(3));
         QCOMPARE(worker.getVectorData().size(), size_t(3));
+        QVERIFY(worker.getVectorData()[0].replayed);
         QCOMPARE(worker.getVectorData()[0].latitude, 4.62834567);
         QCOMPARE(QString::fromStdString(worker.getVectorData()[0].date), QString("2001-02-03"));
         QCOMPARE(published.lines.size(), 3);
@@ -486,8 +511,126 @@ private slots:
         BusRecorder published(&bus);
         AcquisitionWorker worker(&bus);
         QVERIFY(worker.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
+        QTRY_COMPARE(published.lines.size(), 1888);
         QCOMPARE(worker.getVectorData().size(), size_t(1888));
-        QCOMPARE(published.lines.size(), 1888);
+        // Sin tiempos en el archivo: 5 Hz sintetizados para el eje y el reloj.
+        QCOMPARE(published.samples[10].rxMonoNs, 10 * ReplaySource::kNominalPeriodNs);
+        QCOMPARE(published.samples[10].rxUtcMs, int64_t(0));
+        QVERIFY(published.samples[10].replayed);
+    }
+
+    // REN-06: el reloj de reproducción sigue los tiempos de recepción del archivo
+    // y la velocidad elegida.
+    void replayFollowsItsClockAndSpeed_data()
+    {
+        QTest::addColumn<double>("speed");
+        QTest::addColumn<int>("minMs");
+        QTest::addColumn<int>("maxMs");
+        QTest::newRow("1x: 1 s de datos") << 1.0 << 900 << 2500;
+        QTest::newRow("10x: 1 s de datos") << 10.0 << 70 << 600;
+    }
+    void replayFollowsItsClockAndSpeed()
+    {
+        QFETCH(double, speed);
+        QFETCH(int, minMs);
+        QFETCH(int, maxMs);
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        const QString file = writeTimedFile(ws, 11, 100);   // 0 a 1 s
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        AcquisitionWorker worker(&bus);
+        worker.setReplaySpeed(speed);
+        QSignalSpy finished(&worker, &AcquisitionWorker::replayFinished);
+        QElapsedTimer t;
+        t.start();
+        QVERIFY(worker.loadFromCsv(file));
+        QVERIFY(finished.wait(5000));
+        const qint64 elapsed = t.elapsed();
+        qInfo("%gx: 1 s de datos reproducido en %lld ms", speed, elapsed);
+        QVERIFY2(elapsed >= minMs && elapsed <= maxMs, qPrintable(QString::number(elapsed)));
+        QCOMPARE(published.samples.size(), size_t(11));
+        QCOMPARE(published.samples.back().rxMonoNs, int64_t(1000000000));   // tiempos originales
+    }
+
+    // La pausa detiene el reloj: al seguir no se publica de golpe lo atrasado.
+    void replayPauseStopsTheClock()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        const QString file = writeTimedFile(ws, 21, 100);   // 2 s
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        AcquisitionWorker worker(&bus);
+        worker.setReplaySpeed(1.0);
+        QVERIFY(worker.loadFromCsv(file));
+        QTRY_VERIFY(published.samples.size() >= 3);
+        worker.setReplayPaused(true);
+        const size_t atPause = published.samples.size();
+        QTest::qWait(400);
+        QCOMPARE(published.samples.size(), atPause);
+        worker.setReplayPaused(false);
+        QTest::qWait(150);
+        QVERIFY2(published.samples.size() <= atPause + 3, qPrintable(QString::number(published.samples.size())));
+        QTRY_COMPARE_WITH_TIMEOUT(published.samples.size(), size_t(21), 5000);
+    }
+
+    // Control de flujo: sin confirmación de la interfaz no sale el siguiente lote.
+    void replayFlowControlWaitsForTheInterface()
+    {
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        AcquisitionWorker worker(&bus);
+        worker.setReplayFlowControl(true);
+        QSignalSpy batches(&worker, &AcquisitionWorker::replayBatchPublished);
+        QVERIFY(worker.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
+        QVERIFY(batches.wait(2000));
+        QTest::qWait(100);
+        QCOMPARE(batches.count(), 1);
+        QCOMPARE(published.samples.size(), size_t(ReplaySource::kBatchRows));
+        worker.acknowledgeReplay(batches.first().first().toULongLong());
+        QTRY_COMPARE(batches.count(), 2);
+        QCOMPARE(published.samples.size(), size_t(2 * ReplaySource::kBatchRows));
+        worker.endReplay();
+    }
+
+    // Con una sesión abierta, la reproducción queda en sus eventos.
+    void replayIsLoggedInTheSession()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        AcquisitionWorker worker(&bus);
+        worker.processRawData(frame17() + "\n");
+        const QString dir = worker.sessionDirectory();
+        QSignalSpy finished(&worker, &AcquisitionWorker::replayFinished);
+        QVERIFY(worker.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
+        QVERIFY(finished.wait(5000));
+        worker.endReplay();
+        worker.shutdown();
+        QStringList types;
+        for (const QJsonObject& e : readJsonLines(dir + "/events.jsonl"))
+            types << e.value("type").toString();
+        QVERIFY2(types.contains("replay_started") && types.contains("replay_finished"), qPrintable(types.join(',')));
+    }
+
+    // DAT-19: el historial está acotado; se descartan las muestras más antiguas.
+    void historyIsBounded()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        AcquisitionWorker worker(&bus);
+        const QByteArray frame = frame17() + "\n";
+        const int total = int(AcquisitionWorker::kHistoryLimit) + 500;
+        for (int i = 0; i < total; ++i)
+            worker.processRawData(frame);
+        const std::vector<SensorData> history = worker.getVectorData();
+        QCOMPARE(history.size(), AcquisitionWorker::kHistoryLimit);
+        QCOMPARE(history.front().seq, uint64_t(501));
+        QCOMPARE(history.back().seq, uint64_t(total));
+        worker.shutdown();
     }
 
     // UI-04 invertida: un archivo ilegible no cambia el estado de recepción.

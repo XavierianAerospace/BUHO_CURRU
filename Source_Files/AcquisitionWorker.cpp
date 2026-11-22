@@ -3,6 +3,7 @@
 #include "core/telemetry/TelemetryParser.h"
 #include "core/quality/SamplePipeline.h"
 #include "core/bus/TelemetryBus.h"
+#include "infrastructure/storage/ReplaySource.h"
 
 #include <QDateTime>
 #include <QDebug>
@@ -33,6 +34,29 @@ AcquisitionWorker::AcquisitionWorker(TelemetryBus* bus, QObject* parent) : QObje
         ++m_discarded;
     });
     connect(m_serialReader, &SerialReader::linkError, this, &AcquisitionWorker::onLinkError);
+
+    // Reproducción de archivos guardados (REN-06): en este mismo hilo.
+    m_replay = new ReplaySource(this);
+    connect(m_replay, &ReplaySource::sampleReady, this, [this](const SensorData& s) {
+        remember(s);
+        if (m_bus)
+            m_bus->publish(s);
+    });
+    connect(m_replay, &ReplaySource::batchPublished, this, [this](quint64 batch) {
+        emit replayBatchPublished(batch);
+        if (!m_replayProgressClock.isValid() || m_replayProgressClock.elapsed() >= 250) {
+            m_replayProgressClock.start();
+            emit replayProgress(m_replay->rowsPublished(), m_replay->positionSeconds(), m_replay->percent());
+        }
+    });
+    connect(m_replay, &ReplaySource::finished, this, [this](qint64 rows) {
+        if (m_replay->skippedLines() > 0)
+            qWarning() << "AcquisitionWorker: filas ilegibles omitidas en" << m_replay->path() << ":"
+                       << m_replay->skippedLines();
+        logEvent(QStringLiteral("replay_finished"), {{"rows", rows}, {"completed", true}});
+        emit replayProgress(rows, m_replay->positionSeconds(), 100);
+        emit replayFinished(rows);
+    });
 
     m_reconnectTimer = new QTimer(this);
     m_reconnectTimer->setSingleShot(true);
@@ -193,7 +217,7 @@ void AcquisitionWorker::processRawData(const QByteArray& line) {
     m_session.writeSample(sample);
 
     // 3. Historial, grabación (REC) y publicación en el bus (vistas y TCP).
-    vectorData.push_back(sample);
+    remember(sample);
     emit sampleProcessed(sample);
     if (m_bus)
         m_bus->publish(sample);
@@ -207,7 +231,8 @@ void AcquisitionWorker::logRaw(const char* status, const QByteArray& payload) {
 
 void AcquisitionWorker::clearData() {
     closeSession("reset");
-    vectorData.clear();
+    stopReplay(false);
+    m_history.clear();
     cleaner.reset();
     m_seq = 0;
     // Sin registro en ceros (DAT-10): el reinicio se comunica a las vistas con
@@ -223,11 +248,19 @@ void AcquisitionWorker::setReceivingEnabled(bool enabled) {
     emit receivingEnabledChanged(enabled);
 }
 
+void AcquisitionWorker::remember(const SensorData& sample)
+{
+    m_history.push_back(sample);
+    while (m_history.size() > kHistoryLimit)
+        m_history.pop_front();
+}
+
 bool AcquisitionWorker::loadFromCsv(const QString& path)
 {
-    const TelemetryCsv::ReadResult file = TelemetryCsv::readFile(path);
-    if (file.rows.empty()) {
-        m_lastError = file.error;
+    QString error;
+    stopReplay(false);
+    if (!m_replay->open(path, &error)) {
+        m_lastError = error;
         return false;
     }
 
@@ -238,27 +271,50 @@ bool AcquisitionWorker::loadFromCsv(const QString& path)
         m_replaying = true;
     }
     setReceivingEnabled(false);
-
-    vectorData.clear();
-    for (SensorData s : file.rows) {
-        s.replayed = true;   // contrato v1: mode = "replay"
-        vectorData.push_back(s);
-        if (m_bus)
-            m_bus->publish(s);
-    }
-    if (file.skippedLines > 0)
-        qWarning() << "AcquisitionWorker: filas ilegibles omitidas en" << path << ":" << file.skippedLines;
+    m_history.clear();
+    m_replayProgressClock.invalidate();
+    logEvent(QStringLiteral("replay_started"),
+             {{"file", QFileInfo(path).fileName()}, {"format", TelemetryCsv::formatId(m_replay->format())},
+              {"speed", m_replay->speed()}});
+    m_replay->start();
     return true;
+}
+
+void AcquisitionWorker::stopReplay(bool completed)
+{
+    if (!m_replay || !m_replay->isActive())
+        return;
+    const qint64 rows = m_replay->rowsPublished();
+    m_replay->stop();
+    logEvent(QStringLiteral("replay_finished"), {{"rows", rows}, {"completed", completed}});
+}
+
+void AcquisitionWorker::setReplaySpeed(double factor) {
+    m_replay->setSpeed(factor);
+}
+
+void AcquisitionWorker::setReplayPaused(bool paused) {
+    m_replay->setPaused(paused);
+}
+
+void AcquisitionWorker::setReplayFlowControl(bool enabled) {
+    m_replay->setFlowControl(enabled);
+}
+
+void AcquisitionWorker::acknowledgeReplay(quint64 batch) {
+    m_replay->acknowledge(batch);
 }
 
 void AcquisitionWorker::endReplay() {
     if (!m_replaying)
         return;
+    stopReplay(false);
     m_replaying = false;
     setReceivingEnabled(m_receivingBeforeReplay);
 }
 
 void AcquisitionWorker::shutdown() {
+    stopReplay(false);
     m_reconnectTimer->stop();
     m_serialReader->stop();
     setLink(Closed, QString());

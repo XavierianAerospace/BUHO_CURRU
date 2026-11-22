@@ -78,10 +78,17 @@ public:
     // Data handling
     void procesarDatos(const SensorData& data);
 
-    // Mode logic
+    // Mode logic. Al entrar en modo archivo las vistas se vacían: la reproducción
+    // empieza su propio eje de tiempo (DAT-13).
     void setModoArchivo(bool enabled, const QString& fileName = "");
     bool modoArchivo() const { return m_modoArchivo; }
     QString archivoActual() const { return m_archivoActual; }
+
+    // Reproducción (REN-06): velocidad (0 = lo más rápido posible) y pausa.
+    void setReplaySpeed(double factor);
+    double replaySpeed() const { return m_replaySpeed; }
+    void setReplayPaused(bool paused);
+    bool isReplayPaused() const { return m_replayPaused; }
 
     // Serial Dialog (desde cualquier ventana). La elección aceptada se guarda en
     // el archivo de configuración del usuario para el próximo arranque (COM-05).
@@ -94,6 +101,8 @@ signals:
     void receptionStatusChanged(bool enabled);
     void dataResetRequested();
     void modoArchivoChanged(bool enabled, const QString& fileName);
+    void replayProgress(qint64 rows, double seconds, int percent);
+    void replayFinished(qint64 rows);
 
 private:
     AppConfig m_defaultConfig;
@@ -111,6 +120,8 @@ private:
     bool m_recording = false;
     bool m_modoArchivo = false;
     QString m_archivoActual;
+    double m_replaySpeed = 0.0;
+    bool m_replayPaused = false;
     QString m_sessionTimer = "00:00:00";
 };
 

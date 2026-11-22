@@ -72,8 +72,13 @@ public slots:
     void clearData();
     void setReceivingEnabled(bool enabled);
     bool isReceivingEnabled() const { return m_receiving; }
+    // "Ver antiguos": abre el archivo y empieza a reproducirlo (REN-06). Las
+    // muestras llegan después por el bus, a la velocidad elegida.
     bool loadFromCsv(const QString& path);
     void endReplay();
+    // 1 = tiempo real; 0 = lo más rápido que acepte la interfaz. Sin esperar al hilo.
+    void setReplaySpeed(double factor);
+    void setReplayPaused(bool paused);
     // Cierre ordenado: vacía y cierra los archivos y detiene el hilo. Se llama
     // en aboutToQuit y en el destructor (idempotente).
     void shutdown();
@@ -84,12 +89,17 @@ signals:
     void sampleProcessed(const SensorData& sample);
     void linkStateChanged(int state, const QString& detail);
     void sessionCleared();
+    void replayProgress(qint64 rows, double seconds, int percent);
+    void replayFinished(qint64 rows);
 
 private:
     // Ejecuta `f` en el hilo de adquisición y espera su resultado. Tras
     // shutdown() con hilo no hace nada (las consultas devuelven valores vacíos).
     template <typename F>
     void runInWorker(F&& f) const;
+    // Como runInWorker, pero sin esperar el resultado.
+    template <typename F>
+    void postToWorker(F&& f);
 
     TelemetryBus* m_bus = nullptr;
     // En el montón: si el hilo no termina a tiempo se abandona en lugar de

@@ -260,8 +260,52 @@ private slots:
         SensorManager manager(&bus);
         WindowManager windows;
         windows.setSensorManager(&manager);
+        QSignalSpy done(&manager, &SensorManager::replayFinished);
         QVERIFY(manager.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
+        QVERIFY(done.wait(10000));   // asíncrona desde la Etapa 3 (REN-06)
         QVERIFY(!windows.sessionClock()->isRunning());
+    }
+
+    // REN-06 con la ventana 2D real: en modo archivo aparecen la velocidad y la
+    // pausa, las gráficas empiezan vacías (el archivo tiene su propio eje de
+    // tiempo) y se llenan con la reproducción; una muestra en vivo que llegue
+    // mientras tanto no se mezcla con el archivo, ni una del archivo con el vivo.
+    void replayFillsTheDashboardWithoutMixingLiveSamples()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        WindowManager windows;
+        windows.setSensorManager(&manager);
+        Widget dashboard(&windows);
+        dashboard.show();
+        manager.processRawData(frame17() + "\n");
+        QTRY_COMPARE(pointsOf(dashboard, "Roll"), 1);
+        QComboBox* speed = dashboard.findChild<QComboBox*>();
+        QVERIFY(speed);
+        QVERIFY(!speed->isVisible());
+        QCOMPARE(speed->currentText(), QString::fromUtf8("Máx"));
+
+        QSignalSpy done(&manager, &SensorManager::replayFinished);
+        QVERIFY(manager.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
+        windows.setModoArchivo(true, "raw_telemetry.csv");
+        QCOMPARE(pointsOf(dashboard, "Roll"), 0);
+        QVERIFY(speed->isVisible());
+        bus.publish(sample());   // en vivo, durante el archivo: no se grafica
+        QVERIFY(done.wait(30000));
+        QTRY_COMPARE(pointsOf(dashboard, "Roll"), 1888);
+
+        windows.requestReset();
+        windows.setModoArchivo(false);
+        SensorData old = sample();
+        old.replayed = true;
+        bus.publish(old);        // del archivo, ya en vivo: tampoco
+        QTRY_COMPARE(pointsOf(dashboard, "Roll"), 0);
+        QTest::qWait(50);
+        QCOMPARE(pointsOf(dashboard, "Roll"), 0);
+        QVERIFY(!speed->isVisible());
+        manager.shutdown();
     }
 
     // REN-04: la ventana 2D muestra la muestra tipada del bus; un dato inválido no

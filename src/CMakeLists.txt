@@ -55,6 +55,8 @@ add_library(buho_storage STATIC
     infrastructure/storage/TelemetryCsv.cpp
     infrastructure/storage/SessionTools.h
     infrastructure/storage/SessionTools.cpp
+    infrastructure/storage/ReplaySource.h
+    infrastructure/storage/ReplaySource.cpp
 )
 target_link_libraries(buho_storage PUBLIC buho_core Qt6::Core)
 buho_enable_warnings(buho_storage)

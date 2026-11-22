@@ -12,6 +12,9 @@
 #include <QMessageBox>
 #include <QCoreApplication>
 #include <QTimer>
+#include <QTime>
+
+#include <utility>
 
 TopToolbar::TopToolbar(WindowManager* windows, QWidget* parent) : QWidget(parent), m_wm(windows) {
     setupUI();
@@ -60,9 +63,30 @@ void TopToolbar::setupUI() {
         "QPushButton:hover { background-color: #444; }"
     );
 
+    // Velocidad y pausa de la reproducción (REN-06). «Máx» es lo más rápido que
+    // acepte la interfaz: el archivo entero aparece enseguida, como antes, pero
+    // sin congelar la ventana.
+    comboVelocidad = new QComboBox();
+    comboVelocidad->setToolTip("Velocidad de reproducción");
+    for (const auto& item : {std::pair<const char*, double>{"Máx", 0.0}, {"0,5×", 0.5}, {"1×", 1.0},
+                             {"2×", 2.0}, {"5×", 5.0}, {"10×", 10.0}})
+        comboVelocidad->addItem(QString::fromUtf8(item.first), item.second);
+    comboVelocidad->setStyleSheet("QComboBox { color: white; background-color: #222; padding: 4px 8px; font-size: 13px; border-radius: 6px; }");
+    btnPausa = new QPushButton("Pausa");
+    btnPausa->setCheckable(true);
+    btnPausa->setStyleSheet(
+        "QPushButton { color: white; background-color: transparent; border: none; padding: 6px 10px; font-size: 13px; border-radius: 8px; }"
+        "QPushButton:hover { background-color: #444; }"
+        "QPushButton:checked { background-color: #ffaa00; color: black; }"
+    );
+    comboVelocidad->setVisible(false);
+    btnPausa->setVisible(false);
+
     layout->addWidget(btnRecord);
     layout->addWidget(btnStop);
     layout->addWidget(btnVerAntiguos);
+    layout->addWidget(comboVelocidad);
+    layout->addWidget(btnPausa);
     layout->addStretch();
 
     labelTiempo = new QLabel("Tiempo: 00:00:00");
@@ -155,6 +179,19 @@ void TopToolbar::setupConnections() {
     });
     connect(wm, &WindowManager::receptionStatusChanged, this, &TopToolbar::updateReceptionStatus);
     connect(wm, &WindowManager::modoArchivoChanged, this, &TopToolbar::updateModoArchivo);
+    connect(wm, &WindowManager::replayProgress, this, [this](qint64 rows, double seconds, int percent) {
+        updateReplayProgress(rows, seconds, percent, false);
+    });
+    connect(wm, &WindowManager::replayFinished, this, [this](qint64 rows) {
+        updateReplayProgress(rows, -1, 100, true);
+    });
+    connect(comboVelocidad, &QComboBox::currentIndexChanged, this, [this](int index) {
+        m_wm->setReplaySpeed(comboVelocidad->itemData(index).toDouble());
+    });
+    connect(btnPausa, &QPushButton::toggled, this, [this](bool paused) {
+        btnPausa->setText(paused ? "Seguir" : "Pausa");
+        m_wm->setReplayPaused(paused);
+    });
 
     connect(btnRecord, &QPushButton::clicked, this, &TopToolbar::onBtnRecordClicked);
     connect(btnStop, &QPushButton::clicked, this, &TopToolbar::onBtnStopClicked);
@@ -204,7 +241,13 @@ void TopToolbar::updateReceptionStatus(bool enabled) {
 }
 
 void TopToolbar::updateModoArchivo(bool enabled, const QString& fileName) {
+    comboVelocidad->setVisible(enabled);
+    btnPausa->setVisible(enabled);
     if (enabled) {
+        const int index = comboVelocidad->findData(m_wm->replaySpeed());
+        if (index >= 0)
+            comboVelocidad->setCurrentIndex(index);
+        btnPausa->setChecked(m_wm->isReplayPaused());
         btnRxOn->setEnabled(false);
         btnRxOff->setEnabled(false);
         btnRecord->setEnabled(false);
@@ -217,6 +260,17 @@ void TopToolbar::updateModoArchivo(bool enabled, const QString& fileName) {
         btnStop->setEnabled(false);
         labelTiempo->setText("Tiempo: " + m_wm->sessionTimerTexto());
     }
+}
+
+// "Archivo: sesion.csv · 01:23 (45 %)"; al terminar, "(fin)".
+void TopToolbar::updateReplayProgress(qint64 rows, double seconds, int percent, bool finished) {
+    if (!m_wm->modoArchivo())
+        return;
+    if (seconds >= 0)
+        m_replaySeconds = seconds;
+    const QString position = QTime(0, 0).addMSecs(qint64(m_replaySeconds * 1000.0)).toString("HH:mm:ss");
+    const QString state = finished ? QString("fin, %1 filas").arg(rows) : QString("%1 %").arg(percent);
+    labelTiempo->setText(QString("Archivo: %1 · %2 (%3)").arg(m_wm->archivoActual(), position, state));
 }
 
 void TopToolbar::onBtnRecordClicked() {
