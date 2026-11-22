@@ -38,7 +38,7 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 **Decisión:** Internamente, `TelemetrySample` registrado como metatipo y distribuido por `TelemetryBus` (señales encoladas, colas acotadas). Externamente, JSON v1 (WebSocket o JSONL/TCP) en 127.0.0.1 con `v`, `session`, `seq`, `t_rx_*`, `mode`, `quality`, mensajes `hello`/`heartbeat`.
 **Justificación:** JSON es legible y trivial en Python/JS; el volumen (~decenas de Hz) no justifica binario; MQTT añadiría un broker.
 **Consecuencias:** + pruebas de contrato en ambos lenguajes; − los clientes actuales deben migrar (se mantiene un adaptador CSV legacy durante una versión).
-**Implementación (Etapa 2, sin fusionar):** solo el bus interno: `TelemetryBus` publica `SensorData` tipado y con precisión completa; las vistas y `DataTopic` se suscriben y ningún consumidor C++ reparsea el texto (REN-04). El contrato externo v1 (COM-03) no se ha iniciado: TCP 5000 sigue con el CSV de la Etapa 1.
+**Implementación (Etapa 2, sin fusionar):** bus interno: `TelemetryBus` publica `SensorData` tipado y con precisión completa; las vistas y `DataTopic` se suscriben y ningún consumidor C++ reparsea el texto (REN-04). Contrato externo v1 (COM-03): JSON por línea sobre TCP en `topic.v1Port`, con esquema y pruebas de contrato en C++ y Python (ICD §5, con sus diferencias). TCP 5000 sigue con el CSV de la Etapa 1 hasta que los visores pasen a v1.
 
 ## ADR-0004
 
@@ -61,6 +61,7 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 **Decisión:** Transición (b) → (c). Pre-renderizar con TileServer-GL **en Docker/CI** un MBTiles **raster** del área de operación (p. ej. Colombia z0–14) y servirlo: primero con el sidecar (reutilizando `backend/mbtiles_server.py`), luego desde C++. (a) se descarta.
 **Justificación:** Node con módulos nativos de renderizado es frágil de distribuir; un MBTiles raster regional es órdenes de magnitud menor que el planetario vectorial (tamaño exacto a medir en la PoC).
 **Consecuencias:** + elimina Node del runtime; − proceso de generación de teselas en el pipeline; − si se requiere cobertura global se necesitará más espacio.
+**Implementación (Etapa 2, sin fusionar):** para la PoC el usuario eligió (2026-11-22) el sidecar actual sin Docker. La app lanza y supervisa `Source_Files/PyWindow/main.py` (Flask + pywebview + TileServer-GL con el MBTiles vectorial), con la telemetría real y puertos dinámicos. Probado con `--headless` (Test_Results R-73). La fase de teselas raster y el mapa embebido no se han iniciado; la decisión final sigue en estado Propuesto.
 
 ## ADR-0006
 
@@ -79,6 +80,7 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 **Contexto:** `QProcess` sin padre ni parada (COM-10); `ffmpeg`/`node` posiblemente huérfanos (COM-07/12, hipótesis).
 **Decisión:** Supervisor en `buho_infra`: arranque bajo demanda, *health check* (puerto/heartbeat), reinicio con *backoff*, logs a archivo, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` en Windows (procesos hijos mueren con la app incluso si esta falla), puertos asignados por el SO y pasados por argumento.
 **Consecuencias:** + 0 procesos residuales (criterio verificable); − código específico de Windows aislado tras una interfaz.
+**Implementación (Etapa 2, sin fusionar):** `ProcessSupervisor` (biblioteca `buho_process`): arranque sin bloquear, reinicio con espera creciente, parada con gracia y muerte del árbol, registro en `<datos>/logs`. La aplicación entra en un Job Object con `KILL_ON_JOB_CLOSE` y cada proceso supervisado en el suyo, con una búsqueda adicional por proceso padre para los hijos que escapan del Job Object (medido con el Python de Microsoft Store). Puertos dinámicos para los servidores del mapa, por variables de entorno. Sin *health check* por puerto: la salud es que el proceso siga vivo.
 
 ## ADR-0008
 
@@ -87,6 +89,7 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 **Contexto:** Puertos, rutas, umbrales y timeouts dispersos y compilados (COD-07, COM-09, DAT-17).
 **Decisión:** `config/defaults.json` (+ JSON Schema) → perfil (`desktop`/`docker`) → archivo de usuario (`%APPDATA%\BUHO_CURRU\config.json`) → variables `BUHO_*` → argumentos CLI. Rutas de datos con `QStandardPaths`. El mismo archivo lo leen C++ y Python.
 **Consecuencias:** + documentación generada desde la configuración (evita DOC-02); − migración de constantes.
+**Implementación (Etapa 2, sin fusionar):** `AppConfig` (`src/core/config`). Capas: `config/defaults.json` compilado en el núcleo, perfil, `%APPDATA%\BUHO_CURRU\config.json` (o `BUHO_CONFIG`), variables `BUHO_*` y `--set clave=valor`. Esquema en `config/config.schema.json`, con una prueba que exige que coincida con los valores por defecto y con las validaciones del código. Los visores Python leen el mismo archivo. Diferencias: el mecanismo de perfiles existe, pero no se publica ninguno todavía, y la documentación aún no se genera desde la configuración.
 
 ## ADR-0009
 

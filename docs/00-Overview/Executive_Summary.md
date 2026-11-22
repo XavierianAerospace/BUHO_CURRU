@@ -2,7 +2,7 @@
 
 **Proyecto:** BUHO_CURRU (binario `GUI_FRECCIA`, visor `FRECCIA_XAE`) — estación de tierra de telemetría para cohete/vehículo de XavierianAerospace.
 **Alcance:** ramas `develop` y `main` (remota y local), todo el árbol versionado, historial Git.
-**Fecha de la línea base:** 2026-11-20. **Estado:** Momento A (auditoría y diseño) completado. Momento B: dirección aprobada el 2026-11-21; **Etapas 0 y 1 ejecutadas y Etapa 2 ejecutada en parte en la rama `feature/modernizacion`**, sin fusionar en `develop` ni en `main` (ver §5 y [Test_Results §3–§5](../09-Testing/Test_Results.md)).
+**Fecha de la línea base:** 2026-11-20. **Estado:** Momento A (auditoría y diseño) completado. Momento B: dirección aprobada el 2026-11-21; **Etapas 0, 1 y 2 ejecutadas en la rama `feature/modernizacion`** (la 2, con pendientes de hardware y de validación con el equipo), sin fusionar en `develop` ni en `main` (ver §5 y [Test_Results §3–§5](../09-Testing/Test_Results.md)).
 
 | Rama | Commit auditado | Nota |
 |---|---|---|
@@ -84,7 +84,7 @@ Arquitectura real: **monolito no modular + procesos independientes acoplados por
 | Decisión | Estado |
 |---|---|
 | 1. Dirección arquitectónica | Aprobada. La modernización avanza en `feature/modernizacion` y no se fusiona hasta revisarla completa |
-| 2. Estrategia del mapa | Pendiente. Se necesita antes de la PoC de la Etapa 2 |
+| 2. Estrategia del mapa | Para la PoC de la Etapa 2, el usuario eligió el sidecar actual sin Docker (2026-11-22). La estrategia final de ADR-0005 (teselas raster y mapa embebido) sigue pendiente |
 | 3. Licencia | Pendiente. Bloquea la distribución de binarios (Etapa 6) |
 | 4. Ramas | Tags de línea base creados en local, sin publicar. El PR de sincronización de `main` queda aplazado: no tocar las ramas principales |
 | 5. Retirar artefactos del índice | Hecho en la rama (2.216 archivos; siguen en disco) |

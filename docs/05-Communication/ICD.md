@@ -4,6 +4,7 @@
 |---|---|---|
 | 0.1 (AS-IS) | Reconstruido desde el código de `develop @ 5b9843f` | §1–§4 describen lo que **existe hoy**. §5 es una **propuesta** (TO-BE) sujeta a aprobación. |
 | 0.2 (Etapa 1) | Implementado en la rama `feature/modernizacion` (sin fusionar) | Cambios en IF-SER, IF-TCP e IF-FILE: [§2.1](#21-cambios-de-la-etapa-1-if-ser) y [§3.1](#31-cambios-de-la-etapa-1-if-tcp). El resto de §1–§4 sigue vigente. |
+| 0.4 (Etapa 2, segunda parte) | Implementado en la misma rama (sin fusionar) | Contrato v1 ([§5](#5-contrato-v1)), visores lanzados y supervisados por la app, puertos configurables ([`config/config.schema.json`](../../config/config.schema.json)). |
 | 0.3 (Etapa 2) | Implementado en la misma rama (sin fusionar) | Enlace serie en hilo propio, con estados, reintento y límite de línea ([§2.2](#22-cambios-de-la-etapa-2-if-ser)); memoria acotada por cliente TCP ([§3.2](#32-cambios-de-la-etapa-2-if-tcp)); señales internas ([IF-SIG desde la Etapa 2](#if-sig--señales-internas-desde-la-etapa-2)). |
 
 > Donde el código no permite conocer la especificación del emisor (firmware, transmisores de video), el campo se marca **[PENDIENTE: validar con el equipo de aviónica]**.
@@ -183,9 +184,13 @@ Ver [Data_Dictionary §3](../04-Data/Data_Dictionary.md#3-formatos-de-archivo-as
 
 Las órdenes de la interfaz (`setSerial`, «Reiniciar», recepción, «Ver antiguos», consultas) se ejecutan en el hilo de adquisición y la interfaz espera su resultado (`Qt::BlockingQueuedConnection`). El hilo de adquisición nunca espera a la interfaz, de modo que no hay bloqueo mutuo.
 
-## 5. Propuesta de contrato v1 (TO-BE)
+<a id="5-propuesta-de-contrato-v1-to-be"></a>
 
-> **PROPUESTA** — no implementada. Se formaliza en la Etapa 3 con JSON Schema y pruebas de contrato.
+## 5. Contrato v1
+
+> **Implementado en la rama (Etapa 2, `371cd66`).** JSON por línea sobre TCP en `topic.v1Port` (5010 por defecto), en la dirección `topic.bind` (127.0.0.1). Código: [`TelemetryV1.cpp`](../../src/core/telemetry/TelemetryV1.cpp). Esquema: [`schemas/telemetry-v1.schema.json`](schemas/telemetry-v1.schema.json). Consumidor de referencia: `tools/telemetry_subscriber.py --v1`. Pruebas de contrato en C++ y Python ([Test_Results R-78](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22)). El CSV del puerto 5000 no cambia y los visores actuales siguen usándolo.
+>
+> **Diferencias con la propuesta original (tabla siguiente):** sin WebSocket ni modo LAN con token. Calidad `ok`, `missing`, `out_of_range` o `suspect`: las líneas ilegibles no se publican, y `rate_exceeded`/`no_fix` llegan con las reglas de la Etapa 3. No hay `raw` ni los mensajes `session_stopped`, `reset` y `error`: una sesión nueva se anuncia con `session_started`. La contrapresión es la de `DataTopic`: más de 1 MB pendiente descarta mensajes de ese cliente y el `heartbeat` lleva la cuenta de descartados. `t_gps` repite la fecha y la hora del GPS tal como llegan en la trama.
 
 | Elemento | Especificación |
 |---|---|

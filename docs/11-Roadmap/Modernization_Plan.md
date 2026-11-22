@@ -81,18 +81,18 @@ Total orientativo: **16–23,5 ps**. Las etapas 3–5 pueden solaparse parcialme
 | Resultado esperado | Núcleo testeable sin GUI; GUI libre de E/S |
 | Criterios de finalización | Test de dependencias: `core` no incluye QtWidgets/QtNetwork/FFmpeg; 0 singletons; ninguna función nueva > 80 líneas; GUI p95 < 16 ms con simulador a 50 Hz |
 
-**Estado (2026-11-22):** ejecutada **en parte** en la rama `feature/modernizacion`, que no está fusionada. Commits `8cc66ae` (núcleo), `7a71938` (bus), `f32721e` (raíz de composición), `93cb058` (hilo de adquisición), `cf335a0` (diálogo serie) y `366de9f` (comprobaciones de arquitectura). Resultados en [Test_Results §5](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22) y estado por hallazgo en el [registro](../01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
+**Estado (2026-11-22):** ejecutada en la rama `feature/modernizacion`, que no está fusionada, con lo pendiente que se indica abajo. Primera parte: `8cc66ae` (núcleo), `7a71938` (bus), `f32721e` (raíz de composición), `93cb058` (hilo de adquisición), `cf335a0` (diálogo serie), `366de9f` (comprobaciones de arquitectura). Segunda parte: `e65eb1d` (configuración), `e3ae3dd` (procesos y mapa offline), `ea5136b` (ventana principal), `a813e85` y `66a7eee` (ventana 2D), `70eef82` (seguridad y duplicados), `371cd66` (contrato v1) y `d46f085` (tiempo de cuadro). Resultados en [Test_Results §5](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22) y estado por hallazgo en el [registro](../01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
 
 | Criterio | Estado |
 |---|---|
 | Test de dependencias del núcleo | ✅ `core_dependencies` en CTest; detecta un núcleo con violaciones (R-54) |
 | 0 singletons | ✅ `no_singletons` en CTest (R-55) |
 | Ninguna función nueva > 80 líneas | ✅ 0 de 179, con un conteo heurístico (R-67). Las 5 funciones largas ya existían; partir la ventana 2D es COD-01, pendiente |
-| GUI p95 < 16 ms con el simulador a 50 Hz | ⏸️ no medido (R-69). Sí se midió que un bloqueo de 500 ms de la interfaz no retrasa ni pierde muestras a 200 Hz (R-56) |
+| GUI p95 < 16 ms con el simulador a 50 Hz | ⚠️ aproximación offscreen: redibujado completo p95 4,8–4,9 ms (R-81). Falta en el equipo real. Además, un bloqueo de 500 ms de la interfaz no retrasa ni pierde muestras a 200 Hz (R-56) |
 | Unitarias del núcleo (≥ 80 % de líneas en `core`) | ✅ 97,7 % (R-66) |
-| Contrato v1 | ⏸️ no iniciado (COM-03) |
+| Contrato v1 | ✅ publicado y con pruebas de contrato en C++ y Python (R-78). Los visores actuales aún no lo consumen |
 | Integración serie, replay y simulador | ⚠️ replay y enlace serie con el doble ✅; el simulador por un puerto virtual necesita com0com (TC-INT-01) |
-| Apagado sin procesos residuales | ⚠️ la adquisición (con su hilo) y el video se detienen en orden; la de adquisición está probada en un proceso aparte. Sin `ProcessSupervisor` (COM-10) y sin medir procesos huérfanos (TC-DIST-04) |
+| Apagado sin procesos residuales | ✅ supervisor y Job Object, también con la aplicación muriendo de golpe (R-72); el mapa real deja 0 procesos al detenerse (R-73). ⚠️ No medido con ffmpeg y cámaras reales, ni con el Python de Microsoft Store tras un cierre anómalo |
 
 | Cambio previsto | Estado en la rama |
 |---|---|
@@ -102,14 +102,15 @@ Total orientativo: **16–23,5 ps**. Las etapas 3–5 pueden solaparse parcialme
 | `TelemetryBus` | ✅ |
 | Grabación, cronómetro y diálogo serie independientes de las vistas | ✅ `WindowManager`, `SessionClock`, `SerialConfigDialog`; sin renombrar a `AcquisitionService`/`SessionService` |
 | Eliminar singletons | ✅ |
-| Retirar código muerto verificado | ⚠️ parcial (COD-06, COD-09) |
-| `ProcessSupervisor` (Job Object) | ⏸️ pendiente (COM-10) |
-| `AppConfig` con perfiles | ⏸️ pendiente (COM-06, COM-09, ADR-0008): el puerto sigue siendo `COM3` por defecto |
-| Shell `QMainWindow` | ⏸️ pendiente |
-| PoC del mapa (ADR-0005) | ⏸️ necesita la decisión sobre ADR-0005 |
-| PoC Docker (ADR-0009) | ⏸️ necesita permiso para descargar imágenes |
+| Retirar código muerto verificado | ✅ COD-06, COD-09 y los duplicados sin uso de ARQ-05 |
+| `ProcessSupervisor` (Job Object) | ✅ (COM-07, COM-10, COM-12) |
+| `AppConfig` con perfiles | ✅ por capas y con esquema; el puerto elegido se recuerda. El mecanismo de perfiles existe, pero no se publica ninguno: el perfil `docker` llega con la PoC de Docker |
+| Shell `QMainWindow` | ✅ opcional (`ui.shell`), sin rediseño visual |
+| División de la ventana 2D (COD-01) | ✅ sin cambios visibles (golden master) |
+| PoC del mapa (ADR-0005) | ✅ en la forma que eligió el usuario (2026-11-22): el mapa offline actual, lanzado y supervisado por la app, sin Docker. La fase de teselas raster y el mapa embebido no se han iniciado |
+| PoC Docker (ADR-0009) | ⏸️ aplazada por decisión del usuario (2026-11-22) |
 
-Hallazgos de la etapa aún abiertos: ARQ-03, ARQ-05, COD-01, COD-04, COD-05, COD-07, COM-03, COM-06, COM-09, COM-10, SEG-04 y SEG-05, más lo pendiente de COD-06, COD-10 y COM-05.
+Hallazgos de la etapa que quedan abiertos o parciales: ARQ-03 (resto de ADR-0005), ARQ-05 (dos visores Python y dos `.spec`), COD-04 (los visores Python siguen con su parser de CSV), COD-07 (QSS y tokens, Etapa 4), COD-10 (QObjects con lógica en cabeceras), COM-05 (validación con hardware) y SEG-04 (abrir el visor para confirmarlo).
 
 ## Etapa 3 — Modernización de datos
 
