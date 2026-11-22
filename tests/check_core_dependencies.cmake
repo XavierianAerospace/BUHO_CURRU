@@ -8,6 +8,8 @@
 # (<QtWidgets/QWidget>) sí compilarían: esta comprobación los detecta.
 #
 # Uso: cmake -DCORE_DIR=<ruta a src/core> -P check_core_dependencies.cmake
+cmake_minimum_required(VERSION 3.21)   # políticas actuales
+
 if(NOT CORE_DIR OR NOT IS_DIRECTORY "${CORE_DIR}")
     message(FATAL_ERROR "CORE_DIR no válido: '${CORE_DIR}'")
 endif()

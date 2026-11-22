@@ -5,6 +5,8 @@
 # Las piezas se crean en la raíz de composición (main.cpp) y se inyectan.
 #
 # Uso: cmake -DSOURCE_DIRS="<dir1>;<dir2>" -P check_no_singletons.cmake
+cmake_minimum_required(VERSION 3.21)   # políticas actuales (p. ej. CMP0007)
+
 if(NOT SOURCE_DIRS)
     message(FATAL_ERROR "Falta SOURCE_DIRS")
 endif()
@@ -15,6 +17,11 @@ foreach(dir IN LISTS SOURCE_DIRS)
     list(APPEND files ${found})
 endforeach()
 list(FILTER files EXCLUDE REGEX "/PyWindow/")
+list(LENGTH files count)
+if(count EQUAL 0)
+    # Una ruta mal escrita no debe dar la comprobación por superada.
+    message(FATAL_ERROR "No hay archivos en SOURCE_DIRS: ${SOURCE_DIRS}")
+endif()
 
 set(violations "")
 foreach(file IN LISTS files)
@@ -28,5 +35,4 @@ if(violations)
     list(JOIN violations "\n" text)
     message(FATAL_ERROR "Quedan singletons:\n${text}")
 endif()
-list(LENGTH files count)
 message(STATUS "Sin singletons en ${count} archivos")
