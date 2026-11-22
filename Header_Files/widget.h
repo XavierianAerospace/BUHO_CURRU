@@ -74,6 +74,7 @@ public:
     }
 
     bool isPanning() const { return m_isPanning; }
+    int alertLevel() const { return m_alertLevel; }   // 0 normal, 1 aviso, 2 crítico
     bool autoFollow() const { return m_autoFollow; }
     void setAutoFollow(bool f) { m_autoFollow = f; }
 

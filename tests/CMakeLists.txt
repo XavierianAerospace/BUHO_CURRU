@@ -156,6 +156,17 @@ target_include_directories(tst_app_services PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 set_tests_properties(tst_app_services PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 target_compile_definitions(tst_app_services PRIVATE BUHO_SOURCE_ROOT="${BUHO_ROOT}")
 
+# Golden master de la ventana 2D (COD-01): referencia en fixtures/dashboard_snapshot.txt.
+buho_add_qtest(tst_dashboard_snapshot
+    SOURCES
+        cpp/tst_dashboard_snapshot.cpp
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_dashboard_snapshot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+set_tests_properties(tst_dashboard_snapshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Mapa offline REAL en modo --headless (opcional: BUHO_MAP_SMOKE=1). Sin esa
 # variable se omite, como en la CI.
 buho_add_qtest(tst_offline_map_smoke
