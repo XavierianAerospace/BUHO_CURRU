@@ -98,6 +98,7 @@ add_library(buho_app STATIC
   Source_Files/TopToolbar.cpp
   Source_Files/SerialConfigDialog.cpp
   Source_Files/ExternalViewers.cpp
+  Source_Files/MainShell.cpp
   Source_Files/CameraWidget.cpp
   Source_Files/VideoManager.cpp
   Source_Files/VideoDecoder.cpp
@@ -112,6 +113,7 @@ add_library(buho_app STATIC
   Header_Files/TopToolbar.h
   Header_Files/SerialConfigDialog.h
   Header_Files/ExternalViewers.h
+  Header_Files/MainShell.h
   Header_Files/CameraWidget.h
   Header_Files/VideoManager.h
   Header_Files/VideoDecoder.h

@@ -261,30 +261,14 @@ void TopToolbar::onBtnResetClicked() {
     m_wm->setModoArchivo(false);
 }
 
+// Ventana propia o pestaña de la ventana principal (ui.shell): lo decide
+// WindowManager.
 void TopToolbar::onAction2DTriggered() {
-    Widget* w = m_wm->widget();
-    if (w) {
-        w->show();
-        w->raise();
-        w->activateWindow();
-    } else if (m_wm->sensorManager()) {
-        w = new Widget(m_wm);
-        w->resize(1280, 720);
-        w->show();
-    }
+    m_wm->openView(WindowManager::View::Dashboard2D);
 }
 
 void TopToolbar::onAction3DTriggered() {
-    Graph3DWindow* g = m_wm->graph3D();
-    if (g) {
-        g->show();
-        g->raise();
-        g->activateWindow();
-    } else if (m_wm->sensorManager()) {
-        g = new Graph3DWindow(m_wm);
-        g->resize(1280, 720);
-        g->show();
-    }
+    m_wm->openView(WindowManager::View::Graphs3D);
 }
 
 void TopToolbar::onActionConfigComTriggered() {

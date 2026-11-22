@@ -1,9 +1,8 @@
-#include "widget.h"
-#include "Graph3DWindow.h"
 #include "InicioWindow.h"
 #include "WindowManager.h"
 #include "VideoSubsystem.h"
 #include "ExternalViewers.h"
+#include "MainShell.h"
 #include "core/bus/TelemetryBus.h"
 #include "core/config/AppConfig.h"
 #include "infrastructure/process/ProcessSupervisor.h"
@@ -112,16 +111,21 @@ int main(int argc, char *argv[]) {
                                                sel.mapa, host, puerto, config.mapMbtiles(), DataPaths::logsDir())))
             ++externos;
 
-        if (sel.abrir2D) {
-            auto* w = new Widget(windows);
-            w->resize(1280, 720);
-            w->show();
-        }
-
-        if (sel.abrir3D) {
-            auto* g3d = new Graph3DWindow(windows);
-            g3d->resize(1280, 720);
-            g3d->show();
+        if (config.shellEnabled() && (sel.abrir2D || sel.abrir3D)) {
+            // Ventana principal en prueba (ui.shell): las mismas vistas, en pestañas.
+            auto* shell = new MainShell(windows, procesos);
+            windows->setShell(shell);
+            if (sel.abrir3D)
+                shell->showView(WindowManager::View::Graphs3D);
+            if (sel.abrir2D)
+                shell->showView(WindowManager::View::Dashboard2D);
+            shell->resize(1280, 760);
+            shell->show();
+        } else {
+            if (sel.abrir2D)
+                windows->openView(WindowManager::View::Dashboard2D);
+            if (sel.abrir3D)
+                windows->openView(WindowManager::View::Graphs3D);
         }
 
         if (!sel.abrir2D && !sel.abrir3D) {

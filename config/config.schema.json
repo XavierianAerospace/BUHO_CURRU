@@ -4,7 +4,7 @@
   "description": "Esquema de config/defaults.json, que debe cumplirlo completo. Los perfiles y el archivo del usuario (%APPDATA%\\BUHO_CURRU\\config.json o BUHO_CONFIG) son parciales: solo contienen las claves que cambian, con estos mismos tipos y límites. La aplicación ignora con un aviso cualquier clave desconocida, de otro tipo o fuera de rango.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "serial", "topic", "video", "viewer", "map", "data", "alerts", "session"],
+  "required": ["version", "serial", "topic", "video", "viewer", "map", "data", "alerts", "session", "ui"],
   "properties": {
     "version": {
       "description": "Versión del formato. Un archivo con otra versión se ignora entero.",
@@ -144,6 +144,17 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 3600
+        }
+      }
+    },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shell"],
+      "properties": {
+        "shell": {
+          "description": "Ventana principal con las vistas 2D y 3D en pestañas y barra de estado (Etapa 2, en prueba). false: ventanas separadas, como hasta ahora.",
+          "type": "boolean"
         }
       }
     }

@@ -80,6 +80,7 @@ public:
     std::pair<double, double> pressureWarn() const;
     std::pair<double, double> pressureCrit() const;
     int signalTimeoutMs() const;
+    bool shellEnabled() const;
 
 private:
     void merge(QJsonObject& target, const QJsonObject& defaults, const QJsonObject& layerValues,

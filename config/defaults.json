@@ -31,5 +31,8 @@
   },
   "session": {
     "signalTimeoutS": 30
+  },
+  "ui": {
+    "shell": false
   }
 }

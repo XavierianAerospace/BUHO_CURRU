@@ -1,6 +1,7 @@
 #include "WindowManager.h"
 #include "widget.h"
 #include "Graph3DWindow.h"
+#include "MainShell.h"
 #include "SerialConfigDialog.h"
 #include "core/session/SessionClock.h"
 #include <QApplication>
@@ -68,6 +69,37 @@ void WindowManager::setSensorManager(SensorManager* manager) {
             emit dataResetRequested();
         });
     }
+}
+
+void WindowManager::setShell(MainShell* shell) {
+    m_shell = shell;
+}
+
+MainShell* WindowManager::shell() const {
+    return m_shell;
+}
+
+void WindowManager::openView(View view) {
+    if (m_shell) {
+        m_shell->showView(view);
+        m_shell->raise();
+        m_shell->activateWindow();
+        return;
+    }
+    QWidget* window = (view == View::Dashboard2D) ? static_cast<QWidget*>(widget())
+                                                  : static_cast<QWidget*>(graph3D());
+    if (!window) {
+        if (!m_sensorManager)
+            return;   // las vistas necesitan la adquisición en marcha
+        if (view == View::Dashboard2D)
+            window = new Widget(this);
+        else
+            window = new Graph3DWindow(this);
+        window->resize(1280, 720);
+    }
+    window->show();
+    window->raise();
+    window->activateWindow();
 }
 
 void WindowManager::registerWidget(Widget* w) {

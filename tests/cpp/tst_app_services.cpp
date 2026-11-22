@@ -10,6 +10,7 @@
 #include "FakeProbes.h"
 #include "ExternalViewers.h"
 #include "InicioWindow.h"
+#include "MainShell.h"
 #include "SensorManager.h"
 #include "WindowManager.h"
 #include "widget.h"
@@ -393,6 +394,73 @@ private slots:
         AppConfig missing;
         missing.applyObject("prueba", QJsonObject{{"map", QJsonObject{{"python", "buho-no-existe-python"}}}}, &warnings);
         QVERIFY(ExternalViewers::findOfflineMap(missing).problem.contains("map.python"));
+    }
+
+    // Sin ventana principal (ui.shell = false, por defecto) cada vista es una
+    // ventana propia, como siempre; la acción 2D de la barra la trae al frente.
+    void withoutShellViewsAreSeparateWindows()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        WindowManager windows;
+        QVERIFY(!windows.config()->shellEnabled());
+        windows.openView(WindowManager::View::Dashboard2D);
+        QVERIFY(!windows.widget());   // sin adquisición no hay vista
+        windows.setSensorManager(&manager);
+        windows.openView(WindowManager::View::Dashboard2D);
+        QPointer<Widget> dashboard = windows.widget();
+        QVERIFY(dashboard && dashboard->isWindow() && dashboard->isVisible());
+        windows.openView(WindowManager::View::Dashboard2D);
+        QCOMPARE(windows.widget(), dashboard.data());   // la misma, no una segunda
+        delete dashboard.data();
+        manager.shutdown();
+    }
+
+    // Con ui.shell la vista va en una pestaña de la ventana principal, con su
+    // barra de estado: enlace serie, cronómetro, grabación y visores externos.
+    void shellHostsTheViewsAndShowsTheState()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        serialOpenSucceeds() = true;
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        WindowManager windows;
+        windows.setSensorManager(&manager);
+        manager.start();
+        QTRY_COMPARE(manager.linkState(), int(SensorManager::Open));
+
+        ProcessSupervisor processes;
+        MainShell shell(&windows, &processes);
+        windows.setShell(&shell);
+        windows.openView(WindowManager::View::Dashboard2D);
+        windows.openView(WindowManager::View::Dashboard2D);
+        QCOMPARE(shell.viewCount(), 1);
+        QVERIFY(windows.widget() && !windows.widget()->isWindow());   // dentro de la pestaña
+        QVERIFY2(shell.statusText().contains("COM: " + manager.currentPort() + " abierto"), qPrintable(shell.statusText()));
+
+        windows.iniciarGrabacion();
+        QVERIFY(shell.statusText().contains("REC: "));
+        QVERIFY(!shell.statusText().contains("REC: no"));
+        windows.detenerGrabacion();
+        QVERIFY(shell.statusText().contains("REC: no"));
+
+        ProcessSupervisor::Spec spec;
+        spec.name = "visor";
+        spec.program = QCoreApplication::applicationFilePath();   // termina enseguida
+        spec.arguments = {"-functions"};
+        spec.environment.insert("QT_QPA_PLATFORM", "offscreen");
+        QSignalSpy finished(&processes, &ProcessSupervisor::finished);
+        processes.start(spec);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 10000);
+        QVERIFY2(shell.statusText().contains("visor: detenido"), qPrintable(shell.statusText()));
+
+        serialOpenSucceeds() = false;
+        emit lastSerialReader()->linkError("dispositivo desconectado", true);
+        QTRY_VERIFY(shell.statusText().contains("reconectando"));
+        manager.shutdown();
     }
 
     // La ventana de inicio ya no lanza procesos: entrega la selección validada.

@@ -10,6 +10,7 @@
 
 class Widget;
 class Graph3DWindow;
+class MainShell;
 class QTimer;
 class SessionClock;
 class VideoSubsystem;
@@ -41,6 +42,13 @@ public:
     VideoSubsystem* videoSubsystem() const { return m_video; }
 
     SessionClock* sessionClock() const { return m_clock; }
+
+    enum class View { Dashboard2D, Graphs3D };
+    // Abre (o trae al frente) una vista: como pestaña de la ventana principal si
+    // existe (ui.shell) o como ventana propia, como hasta ahora.
+    void openView(View view);
+    void setShell(MainShell* shell);
+    MainShell* shell() const;
 
     void registerWidget(Widget* w);
     void registerGraph3D(Graph3DWindow* g);
@@ -96,6 +104,7 @@ private:
     SessionClock* m_clock = nullptr;
     QPointer<Widget> m_widget;
     QPointer<Graph3DWindow> m_graph3D;
+    QPointer<MainShell> m_shell;
 
     SessionWriter m_recordingWriter;
     QTimer* m_timerGrabacion = nullptr;
