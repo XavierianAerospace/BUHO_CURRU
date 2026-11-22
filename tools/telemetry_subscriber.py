@@ -4,7 +4,8 @@ Se conecta al publicador (DataTopic de la aplicación C++, por defecto
 127.0.0.1:5000), reensambla las líneas aunque lleguen partidas entre lecturas
 TCP y las imprime. Termina con código 0 si recibió al menos una línea.
 
-El original (verify_topic.py, en la raíz) se conserva sin cambios.
+El original (verify_topic.py, en la raíz) se retiró en la Etapa 2 (ARQ-05); queda en
+la etiqueta local archive/legacy-2026-11.
 
 Ejemplos:
     python tools/telemetry_subscriber.py

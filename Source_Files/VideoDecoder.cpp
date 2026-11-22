@@ -113,18 +113,6 @@ void VideoDecoder::decodePacket(AVPacket* packet) {
 #endif
 }
 
-void VideoDecoder::decodeRawPacket(const QByteArray& data) {
-    if (data.isEmpty()) return;
-
-    static int packetCounter = 0;
-    if (++packetCounter % 10 == 0) {
-        static int frameCounter = 0;
-        QImage mockFrame(640, 480, QImage::Format_RGB888);
-        mockFrame.fill(QColor::fromHsv((frameCounter++) % 360, 200, 150));
-        emit frameDecoded(mockFrame);
-    }
-}
-
 void VideoDecoder::cleanup() {
 #ifdef HAS_FFMPEG
     if (m_swsCtx) sws_freeContext(m_swsCtx);

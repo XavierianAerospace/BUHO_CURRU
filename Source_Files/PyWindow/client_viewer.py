@@ -1,22 +1,14 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 #  FRECCIA_XAE — client_viewer.py
-#  Las env vars de WebEngine van ANTES de cualquier import de Qt.
 #  NO se pone QT_OPENGL=software porque rompe pyqtgraph OpenGL.
-#  En su lugar se usa AA_ShareOpenGLContexts para que ambos compartan contexto.
+#  En su lugar se usa AA_ShareOpenGLContexts para que los contextos se compartan.
+#
+#  Etapa 2 (SEG-05): este visor ya no usa WebEngine. Se retiraron las variables
+#  que desactivaban el sandbox de Chromium y forzaban WebGL inseguro, y las
+#  importaciones de WebEngine que no se usaban.
 # ═══════════════════════════════════════════════════════════════════════════════
 import sys
 import os
-
-# ── Solo flags de Chromium/WebEngine, NO tocar QT_OPENGL ─────────────────────
-os.environ.setdefault(
-    "QTWEBENGINE_CHROMIUM_FLAGS",
-    "--disable-gpu-compositing "
-    "--enable-webgl "
-    "--enable-unsafe-webgl "
-    "--ignore-gpu-blocklist"
-)
-os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
-# ─────────────────────────────────────────────────────────────────────────────
 
 import socket
 import threading
@@ -33,10 +25,8 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QFileDialog, QSplitter, QFrame
 )
-from PyQt6.QtCore  import pyqtSignal, QObject, QUrl, QTimer
+from PyQt6.QtCore  import pyqtSignal, QObject, QTimer
 from PyQt6.QtGui   import QCloseEvent, QIcon
-from PyQt6.QtWebEngineWidgets import QWebEngineView
-from PyQt6.QtWebEngineCore    import QWebEngineProfile, QWebEngineSettings
 
 import numpy as np
 import pyqtgraph.opengl as gl
@@ -46,12 +36,12 @@ _npstl   = None
 try:
     import trimesh as _trimesh
 except Exception:
-    pass
+    pass   # lector de STL opcional: se usa otro
 try:
     from stl import mesh as _npstl_mesh
     _npstl = _npstl_mesh
 except Exception:
-    pass
+    pass   # lector de STL opcional: se usa otro
 
 # ── Configuración backend ─────────────────────────────────────────────────────
 FLASK_HOST = os.environ.get("FRECCIA_FLASK_HOST", "127.0.0.1")
@@ -280,7 +270,7 @@ class SensorClientWindow(QWidget):
             try:
                 self.view3d.removeItem(self.mesh_item)
             except Exception:
-                pass
+                pass   # aún no estaba en la escena: no hay nada que quitar
             self.mesh_item = gl.GLMeshItem(
                 meshdata=md, smooth=True, shader="shaded",
                 drawEdges=True, edgeColor=(.2,.2,.2,1))
@@ -297,16 +287,16 @@ class SensorClientWindow(QWidget):
                 tm = _trimesh.load(path, force="mesh")
                 return (np.array(tm.vertices, dtype=float),
                         np.array(tm.faces, dtype=int))
-            except Exception:
-                pass
+            except Exception as exc:   # se prueba el siguiente lector
+                print(f"STL: trimesh no pudo leer {path}: {exc!r}")
         if _npstl is not None:
             try:
                 m = _npstl.Mesh.from_file(path)
                 flat = m.vectors.reshape(-1, 3)
                 v, inv = np.unique(flat, axis=0, return_inverse=True)
                 return v.astype(float), inv.reshape(-1, 3).astype(int)
-            except Exception:
-                pass
+            except Exception as exc:   # se prueba el siguiente lector
+                print(f"STL: numpy-stl no pudo leer {path}: {exc!r}")
         pts, tris = [], []
         with open(path, "r", errors="ignore") as f:
             for ln in f:
@@ -334,23 +324,8 @@ class SensorClientWindow(QWidget):
         self.current_alt = alt
         self.lbl_coords.setText(
             f"Lat: {lat:.6f}   Lon: {lon:.6f}   Alt: {alt:.1f} m")
-        import json
-        payload = json.dumps({
-            "latitude": lat, "longitude": lon, "altitude": alt,
-            "roll": self.current_roll,
-            "pitch": self.current_pitch,
-            "yaw": self.current_yaw,
-        })
-        js = (
-            f"if(window.updateTelemetryFromPython){{"
-            f"window.updateTelemetryFromPython({payload});"
-            f"}}else if(window.updatePosition){{"
-            f"window.updatePosition({lat},{lon},{alt});}}"
-        )
-        try:
-            self.webview.page().runJavaScript(js)
-        except Exception:
-            pass
+        # Etapa 2 (COD-05): aquí se enviaba la posición a self.webview, que este
+        # visor ya no tiene; el AttributeError se silenciaba en cada mensaje.
 
     def on_attitude_update(self, roll: float, pitch: float, yaw: float):
         self.current_roll  = roll
@@ -366,8 +341,11 @@ class SensorClientWindow(QWidget):
             self.mesh_item.rotate(yaw,   0, 0, 1, local=True)
             self.mesh_item.rotate(pitch, 0, 1, 0, local=True)
             self.mesh_item.rotate(roll,  1, 0, 0, local=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            # COD-05: antes se silenciaba. Se informa una vez (llega a cada mensaje).
+            if not getattr(self, "_attitude_error_reported", False):
+                self._attitude_error_reported = True
+                print(f"Actitud: no se pudo aplicar la rotación: {exc!r}")
 
     # ── TCP worker ────────────────────────────────────────────────────────────
     def _tcp_worker(self, host: str, port: int):
@@ -428,7 +406,7 @@ if __name__ == "__main__":
                 app.setWindowIcon(QIcon(str(p)))
                 break
     except Exception:
-        pass
+        pass   # el icono es cosmético: sin él la ventana funciona igual
 
     host = "127.0.0.1"
     port = 5000

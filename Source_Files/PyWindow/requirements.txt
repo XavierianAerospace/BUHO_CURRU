@@ -12,5 +12,5 @@ pywebview==6.2.1
 #   - un archivo .mbtiles (ver README_MAPA.md)
 #
 # client_viewer.py de esta carpeta (visor alternativo, la app C++ no lo lanza)
-# usa además PyQt6, PyQt6-WebEngine, pyqtgraph, numpy y PyOpenGL: ver
+# usa además PyQt6, pyqtgraph, numpy y PyOpenGL (ya no WebEngine, Etapa 2): ver
 # Source_Py/requirements.txt.

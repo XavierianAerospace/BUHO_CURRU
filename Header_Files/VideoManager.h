@@ -26,7 +26,6 @@ public slots:
 signals:
     void packetReceived(AVPacket* packet);
     void codecParametersDetected(AVCodecParameters* params);
-    void rawPacketReceived(const QByteArray& data);
     void frameReceived(const QImage& frame);
     void connectionStatusChanged(bool connected);
 

@@ -6,7 +6,8 @@ Sustituye a la aplicación C++ para probar los visores Python: escucha en
 la misma trama de 15 campos que el original, avanzando lat/lon 0,0001° y la
 altitud 0,1 m por trama.
 
-El original se conserva sin cambios.
+El original se retiró en la Etapa 2 (ARQ-05); queda en la etiqueta local
+archive/legacy-2026-11.
 
 Ejemplos:
     python tools/mock_telemetry_server.py

@@ -19,7 +19,6 @@ public:
 
 public slots:
     void decodePacket(AVPacket* packet);
-    void decodeRawPacket(const QByteArray& data);
     void initDecoder(AVCodecParameters* params);
 
 signals:

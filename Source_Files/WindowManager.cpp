@@ -49,8 +49,6 @@ void WindowManager::setConfig(AppConfig* config) {
 void WindowManager::setSensorManager(SensorManager* manager) {
     m_sensorManager = manager;
     if (m_sensorManager) {
-        connect(m_sensorManager, &SensorManager::serialReconfigured,
-                this, &WindowManager::serialConfigChanged);
         // La grabación toma las muestras directamente de la adquisición: ya no
         // depende de que la ventana 2D esté abierta (DAT-11).
         connect(m_sensorManager, &SensorManager::sampleProcessed,

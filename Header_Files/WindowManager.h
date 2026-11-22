@@ -94,7 +94,6 @@ signals:
     void receptionStatusChanged(bool enabled);
     void dataResetRequested();
     void modoArchivoChanged(bool enabled, const QString& fileName);
-    void serialConfigChanged(const QString& port, int baud, bool ok);
 
 private:
     AppConfig m_defaultConfig;

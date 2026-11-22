@@ -354,9 +354,12 @@ def parse_telemetry_line(raw_line):
             payload["pressure"] = float(parts[15])
             payload["temperature"] = float(parts[16])
         except (TypeError, ValueError):
-            pass
+            pass   # campo vacío = sin dato (contrato TCP de la Etapa 1): no se envía
 
     return payload
+
+
+_JS_ERROR_REPORTED = False
 
 
 def push_telemetry_to_window(window, payload):
@@ -371,9 +374,14 @@ def push_telemetry_to_window(window, payload):
 
     try:
         window.evaluate_js(script)
-    except Exception:
-        # pywebview may still be loading; ignore until the next telemetry frame.
-        pass
+    except Exception as exc:
+        # pywebview puede estar cargando todavía: se ignora hasta la siguiente
+        # trama. COD-05: se informa la primera vez, para que un fallo permanente
+        # no quede oculto.
+        global _JS_ERROR_REPORTED
+        if not _JS_ERROR_REPORTED:
+            _JS_ERROR_REPORTED = True
+            print(f"Mapa: no se pudo enviar la telemetría a la página: {exc!r}")
 
 
 def tcp_worker(window):

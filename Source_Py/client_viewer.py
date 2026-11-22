@@ -288,17 +288,18 @@ class SensorClientWindow(QWidget):
             profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.DiskHttpCache)
             profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies)
             
-            # Configurar settings para permitir recursos externos
+            # Etapa 2 (SEG-04): solo lo que necesita el mapa. La página es un HTML
+            # local que carga teselas HTTPS (y Leaflet desde la CDN si faltan los
+            # archivos locales): eso exige LocalContentCanAccessRemoteUrls. No usa
+            # contenido HTTP, ventanas emergentes ni el portapapeles, y ya no se
+            # suplanta el agente de usuario.
             settings = self.webview.settings()
             settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.AllowRunningInsecureContent, True)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.AllowWindowActivationFromJavaScript, True)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, True)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanAccessClipboard, True)
-            
-            # Configurar user agent estándar para evitar bloqueos
-            profile.setHttpUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
-            
+            settings.setAttribute(QWebEngineSettings.WebAttribute.AllowRunningInsecureContent, False)
+            settings.setAttribute(QWebEngineSettings.WebAttribute.AllowWindowActivationFromJavaScript, False)
+            settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, False)
+            settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanAccessClipboard, False)
+
             print("DEBUG: WebView configurado con permisos mejorados")
             
         except Exception as e:
@@ -957,10 +958,14 @@ class SensorClientWindow(QWidget):
         except Exception as e:
             print(f"DEBUG: Error buscando Leaflet en Map/assets: {e}")
         
-        # Fallback a CDN
+        # Fallback a CDN, con integridad (SRI, Etapa 2, SEG-04): si el archivo
+        # servido no es exactamente Leaflet 1.9.4, el navegador no lo ejecuta. Los
+        # hashes coinciden con Source_Py/Map/assets/leaflet.{css,js} del repositorio.
         print("DEBUG: Usando CDN para Leaflet")
-        css_tag = '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />'
-        js_tag = '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>'
+        css_tag = ('<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" '
+                   'integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />')
+        js_tag = ('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" '
+                  'integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>')
         return css_tag, js_tag
 
     # ... (el resto de los métodos se mantienen igual)
@@ -1148,7 +1153,7 @@ class SensorClientWindow(QWidget):
             try:
                 self.view3d.removeItem(self.mesh_item)
             except Exception:
-                pass
+                pass   # aún no estaba en la escena: no hay nada que quitar
             
             self.mesh_item = gl.GLMeshItem(meshdata=meshdata, smooth=True, shader='shaded', 
                                           drawEdges=True, edgeColor=(0.2,0.2,0.2,1))
@@ -1166,8 +1171,8 @@ class SensorClientWindow(QWidget):
                 verts = np.array(tm.vertices, dtype=float)
                 faces = np.array(tm.faces, dtype=int)
                 return verts, faces
-            except Exception:
-                pass
+            except Exception as exc:   # COD-05: se informa y se prueba el siguiente lector
+                print(f"STL: trimesh no pudo leer {path}: {exc!r}")
         if _npstl is not None:
             try:
                 stl_mesh = _npstl.Mesh.from_file(path)
@@ -1175,8 +1180,8 @@ class SensorClientWindow(QWidget):
                 verts, inv = np.unique(all_triangles, axis=0, return_inverse=True)
                 faces = inv.reshape(-1, 3)
                 return verts.astype(float), faces.astype(int)
-            except Exception:
-                pass
+            except Exception as exc:   # COD-05: se informa y se prueba el siguiente lector
+                print(f"STL: numpy-stl no pudo leer {path}: {exc!r}")
         try:
             faces_tris = []
             with open(path, 'r', errors='ignore') as f:
@@ -1306,8 +1311,8 @@ class SensorClientWindow(QWidget):
         try:
             if hasattr(self, "_fallback_html_file") and os.path.exists(self._fallback_html_file):
                 os.remove(self._fallback_html_file)
-        except Exception:
-            pass
+        except Exception as exc:   # un HTML temporal que no se pudo borrar no impide cerrar
+            print(f"No se pudo borrar el HTML temporal del mapa: {exc!r}")
         super().closeEvent(ev)
 
 if __name__ == "__main__":

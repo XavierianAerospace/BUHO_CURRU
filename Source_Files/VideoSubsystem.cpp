@@ -43,7 +43,6 @@ void VideoSubsystem::start(int camId, quint16 port) {
     connect(vc->thread, &QThread::started, vc->manager, &VideoManager::start);
     connect(vc->manager, &VideoManager::packetReceived, vc->decoder, &VideoDecoder::decodePacket);
     connect(vc->manager, &VideoManager::codecParametersDetected, vc->decoder, &VideoDecoder::initDecoder);
-    connect(vc->manager, &VideoManager::rawPacketReceived, vc->decoder, &VideoDecoder::decodeRawPacket);
     connect(vc->manager, &VideoManager::frameReceived, this, [=](const QImage& frame) {
         emit frameReady(camId, frame);
     });

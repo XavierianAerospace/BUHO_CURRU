@@ -112,7 +112,7 @@ La CI de GitHub ([`.github/workflows/ci-windows.yml`](.github/workflows/ci-windo
 | `tools/` | Herramientas de prueba |
 | `config/` | Valores por defecto y esquema de la configuración |
 | `docs/` | Auditoría, arquitectura objetivo, plan de modernización |
-| `Others/` | Utilidades anteriores (sin cambios) |
+| `Others/` | Notas sobre puertos serie virtuales (socat, COM) |
 
 El prototipo «Atenea» (`src/*.cpp`, `include/`, `data/gps_log.csv`), que no se compilaba, se retiró en la Etapa 2 (COD-09); queda archivado en la etiqueta `archive/legacy-2026-11`.
 

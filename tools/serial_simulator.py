@@ -6,7 +6,8 @@ con 17 campos terminados en CRLF. Novedades: puerto, velocidad, intervalo,
 número de tramas y semilla configurables; modo --stdout sin puerto serie; y
 --fields 15 para emular un firmware sin presión ni temperatura.
 
-El original (Others/simulador_serial.py) se conserva sin cambios.
+El original (Others/simulador_serial.py) se retiró en la Etapa 2 (ARQ-05); queda en
+la etiqueta local archive/legacy-2026-11.
 
 Ejemplos:
     python tools/serial_simulator.py --port COM5

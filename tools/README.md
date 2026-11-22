@@ -1,6 +1,6 @@
 # Herramientas de prueba (PRU-02)
 
-Versiones parametrizadas de las herramientas manuales que ya había en el repositorio. **Los originales se conservan sin cambios**; estas copias añaden opciones de línea de comandos, valores por defecto seguros (`127.0.0.1`) y pruebas (`tests/python/test_tools.py`).
+Versiones parametrizadas de las herramientas manuales que ya había en el repositorio. Los originales se retiraron en la Etapa 2 (ARQ-05: un componente por función) y quedan en la etiqueta local `archive/legacy-2026-11`; estas copias añaden opciones de línea de comandos, valores por defecto seguros (`127.0.0.1`) y pruebas (`tests/python/test_tools.py`).
 
 | Herramienta | Original | Qué hace |
 |---|---|---|
