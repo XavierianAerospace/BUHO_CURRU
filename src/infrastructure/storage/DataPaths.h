@@ -20,6 +20,7 @@ QString dataRoot();
 QString sessionsDir();      // <raíz>/sessions/<inicio UTC>/{raw.log, samples.csv}
 QString recordingsDir();    // <raíz>/recordings/rec_<inicio UTC>.csv
 QString errorLogPath();     // <raíz>/errores_sensores.csv (acumulativo, como antes)
+QString logsDir();          // <raíz>/logs (salida de los procesos externos, Etapa 2)
 
 } // namespace DataPaths
 

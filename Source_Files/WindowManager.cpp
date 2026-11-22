@@ -17,7 +17,8 @@ WindowManager::WindowManager(QObject* parent) : QObject(parent) {
     });
     connect(m_clock, &SessionClock::signalLostChanged, this, [this](bool lost) {
         if (lost) {
-            qWarning() << "No se han recibido datos en 30 segundos. Deteniendo el contador.";
+            qWarning().noquote() << QString("No se han recibido datos en %1 s. Deteniendo el contador.")
+                                        .arg(m_clock->signalTimeoutMs() / 1000);
             setSessionTimerText("Señal perdida. Cronómetro detenido.");
         }
     });
@@ -158,10 +159,6 @@ void WindowManager::setModoArchivo(bool enabled, const QString& fileName) {
         m_sensorManager->endReplay();
     }
     emit modoArchivoChanged(enabled, fileName);
-}
-
-void WindowManager::setMapProcess(QProcess* process) {
-    m_mapProcess = process;
 }
 
 void WindowManager::abrirDialogoSerial(QWidget* parent) {

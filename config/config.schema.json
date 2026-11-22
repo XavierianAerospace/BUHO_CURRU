@@ -4,7 +4,7 @@
   "description": "Esquema de config/defaults.json, que debe cumplirlo completo. Los perfiles y el archivo del usuario (%APPDATA%\\BUHO_CURRU\\config.json o BUHO_CONFIG) son parciales: solo contienen las claves que cambian, con estos mismos tipos y límites. La aplicación ignora con un aviso cualquier clave desconocida, de otro tipo o fuera de rango.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "serial", "topic", "video", "viewer", "data", "alerts", "session"],
+  "required": ["version", "serial", "topic", "video", "viewer", "map", "data", "alerts", "session"],
   "properties": {
     "version": {
       "description": "Versión del formato. Un archivo con otra versión se ignora entero.",
@@ -70,6 +70,25 @@
       "properties": {
         "path": {
           "description": "Ruta del visor FRECCIA_XAE.exe. Vacío: junto al ejecutable y en Source_Py/dist. Variable: BUHO_VIEWER_PATH.",
+          "type": "string"
+        }
+      }
+    },
+    "map": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["python", "script", "mbtiles"],
+      "properties": {
+        "python": {
+          "description": "Intérprete de Python para el mapa offline. Vacío: python del PATH.",
+          "type": "string"
+        },
+        "script": {
+          "description": "Ruta de PyWindow/main.py. Vacío: junto al ejecutable o en el árbol de fuentes.",
+          "type": "string"
+        },
+        "mbtiles": {
+          "description": "Archivo .mbtiles del mapa. Vacío: lo busca el propio mapa (carpeta maps/ y Escritorio). Variable del mapa: FRECCIA_MBTILES_PATH.",
           "type": "string"
         }
       }

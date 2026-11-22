@@ -73,6 +73,9 @@ public:
     QList<quint16> videoPorts() const;
     QString ffmpegPath() const;
     QString viewerPath() const;
+    QString mapPython() const;
+    QString mapScript() const;
+    QString mapMbtiles() const;
     QString dataDir() const;
     std::pair<double, double> pressureWarn() const;
     std::pair<double, double> pressureCrit() const;

@@ -1,0 +1,161 @@
+#include "ExternalViewers.h"
+#include "core/config/AppConfig.h"
+
+#include <QCoreApplication>
+#include <QDebug>
+#include <QDir>
+#include <QFileInfo>
+#include <QHostAddress>
+#include <QStandardPaths>
+#include <QTcpServer>
+
+#include <memory>
+#include <vector>
+
+namespace ExternalViewers {
+
+QString findLegacyViewer(const AppConfig& config)
+{
+#ifdef Q_OS_WIN
+    const QString nombre = QStringLiteral("FRECCIA_XAE.exe");
+#else
+    const QString nombre = QStringLiteral("FRECCIA_XAE");
+#endif
+    const QDir appDir(QCoreApplication::applicationDirPath());
+    QStringList candidatos;
+    if (!config.viewerPath().isEmpty())
+        candidatos << config.viewerPath();
+    candidatos << appDir.filePath(nombre)
+               << appDir.filePath("Source_Py/dist/" + nombre)
+               << QDir::current().filePath("Source_Py/dist/" + nombre);
+#ifdef BUHO_SOURCE_DIR
+    candidatos << QStringLiteral(BUHO_SOURCE_DIR "/Source_Py/dist/") + nombre;
+#endif
+    for (const QString& c : std::as_const(candidatos)) {
+        if (QFileInfo(c).isFile())
+            return QFileInfo(c).absoluteFilePath();
+    }
+    qDebug() << "[ERROR] No se encontró el visor. Rutas probadas:" << candidatos;
+    return {};
+}
+
+OfflineMap findOfflineMap(const AppConfig& config)
+{
+    OfflineMap map;
+    const QString python = config.mapPython();
+    if (python.isEmpty())
+        map.python = QStandardPaths::findExecutable(QStringLiteral("python"));
+    else if (QFileInfo(python).isFile())
+        map.python = QFileInfo(python).absoluteFilePath();
+    else
+        map.python = QStandardPaths::findExecutable(python);
+
+    QStringList scripts;
+    if (!config.mapScript().isEmpty())
+        scripts << config.mapScript();
+    scripts << QDir(QCoreApplication::applicationDirPath()).filePath("PyWindow/main.py");
+#ifdef BUHO_SOURCE_DIR
+    scripts << QStringLiteral(BUHO_SOURCE_DIR "/Source_Files/PyWindow/main.py");
+#endif
+    for (const QString& s : std::as_const(scripts)) {
+        if (QFileInfo(s).isFile()) {
+            map.script = QFileInfo(s).absoluteFilePath();
+            break;
+        }
+    }
+
+    if (QDir::fromNativeSeparators(map.python).contains(QStringLiteral("/WindowsApps/"), Qt::CaseInsensitive))
+        qWarning().noquote() << "Mapa offline: el Python de Microsoft Store lanza a sus hijos (TileServer-GL) "
+                                "fuera del Job Object de la aplicación. Al detener el mapa se terminan igual; "
+                                "si la aplicación se cerrara de forma anómala podrían quedar vivos. Para evitarlo, "
+                                "use un Python de python.org (clave map.python):" << map.python;
+
+    if (map.python.isEmpty())
+        map.problem = QStringLiteral("No se encontró Python (%1). Instálelo o indique su ruta en la clave "
+                                     "map.python de la configuración.")
+                          .arg(python.isEmpty() ? QStringLiteral("python en el PATH") : python);
+    else if (map.script.isEmpty())
+        map.problem = QStringLiteral("No se encontró el mapa offline (PyWindow/main.py). Rutas probadas: %1. "
+                                     "Indique su ruta en la clave map.script de la configuración.")
+                          .arg(scripts.join(QStringLiteral("; ")));
+    return map;
+}
+
+QString clientHost(const QString& bindAddress)
+{
+    const QHostAddress address(bindAddress.trimmed());
+    if (address.isNull() || address == QHostAddress(QHostAddress::AnyIPv4)
+        || address == QHostAddress(QHostAddress::AnyIPv6) || address == QHostAddress(QHostAddress::Any))
+        return QStringLiteral("127.0.0.1");
+    return address.toString();
+}
+
+namespace {
+
+// `count` puertos distintos, reservados a la vez y liberados al devolverlos.
+QList<quint16> freeLocalPorts(int count)
+{
+    std::vector<std::unique_ptr<QTcpServer>> servers;
+    QList<quint16> ports;
+    for (int i = 0; i < count; ++i) {
+        auto server = std::make_unique<QTcpServer>();
+        ports << (server->listen(QHostAddress::LocalHost, 0) ? server->serverPort() : quint16(0));
+        servers.push_back(std::move(server));
+    }
+    return ports;
+}
+
+} // namespace
+
+quint16 freeLocalPort()
+{
+    return freeLocalPorts(1).value(0);
+}
+
+ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& host, quint16 topicPort,
+                                         const QString& logsDir)
+{
+    ProcessSupervisor::Spec spec;
+    spec.name = QStringLiteral("visor");
+    spec.program = program;
+    // client_viewer.py acepta [host] [puerto]. Se conserva el directorio de
+    // trabajo de la aplicación: el visor busca su modelo STL relativo a él (ARQ-04).
+    spec.arguments = {host, QString::number(topicPort)};
+    spec.environment.insert(QStringLiteral("BUHO_TOPIC_PORT"), QString::number(topicPort));
+    spec.restart = ProcessSupervisor::RestartPolicy::OnFailure;
+    spec.maxRestarts = 3;
+    spec.stopGraceMs = 3000;
+    spec.logFile = logsDir + QStringLiteral("/visor.log");
+    return spec;
+}
+
+ProcessSupervisor::Spec offlineMapSpec(const OfflineMap& map, const QString& host, quint16 topicPort,
+                                       const QString& mbtiles, const QString& logsDir,
+                                       quint16 flaskPort, quint16 tilePort)
+{
+    const QList<quint16> free = freeLocalPorts(2);
+    ProcessSupervisor::Spec spec;
+    spec.name = QStringLiteral("mapa");
+    spec.program = map.python;
+    spec.arguments = {map.script};
+    spec.workingDirectory = QFileInfo(map.script).absolutePath();   // importa backend/ desde ahí
+    QProcessEnvironment& env = spec.environment;
+    env.insert(QStringLiteral("FRECCIA_TCP_HOST"), host);
+    env.insert(QStringLiteral("FRECCIA_TCP_PORT"), QString::number(topicPort));
+    env.insert(QStringLiteral("BUHO_TOPIC_PORT"), QString::number(topicPort));
+    // Puertos internos del mapa elegidos por el sistema (ADR-0007): un servidor
+    // anterior que siguiera vivo no choca con el nuevo.
+    env.insert(QStringLiteral("FRECCIA_FLASK_PORT"), QString::number(flaskPort ? flaskPort : free.value(0)));
+    env.insert(QStringLiteral("FRECCIA_TILESERVER_PORT"), QString::number(tilePort ? tilePort : free.value(1)));
+    env.insert(QStringLiteral("PYTHONUNBUFFERED"), QStringLiteral("1"));   // el registro, al momento
+    env.insert(QStringLiteral("PYTHONIOENCODING"), QStringLiteral("utf-8"));
+    if (!mbtiles.isEmpty())
+        env.insert(QStringLiteral("FRECCIA_MBTILES_PATH"), mbtiles);
+    spec.restart = ProcessSupervisor::RestartPolicy::OnFailure;
+    spec.maxRestarts = 2;
+    spec.stopGraceMs = 5000;   // cierra la ventana y detiene TileServer-GL
+    spec.logFile = logsDir + QStringLiteral("/mapa.log");
+    return spec;
+}
+
+} // namespace ExternalViewers

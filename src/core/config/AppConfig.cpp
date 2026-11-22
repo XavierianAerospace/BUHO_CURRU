@@ -419,6 +419,12 @@ QString AppConfig::ffmpegPath() const { return value(QStringLiteral("video.ffmpe
 
 QString AppConfig::viewerPath() const { return value(QStringLiteral("viewer.path")).toString().trimmed(); }
 
+QString AppConfig::mapPython() const { return value(QStringLiteral("map.python")).toString().trimmed(); }
+
+QString AppConfig::mapScript() const { return value(QStringLiteral("map.script")).toString().trimmed(); }
+
+QString AppConfig::mapMbtiles() const { return value(QStringLiteral("map.mbtiles")).toString().trimmed(); }
+
 QString AppConfig::dataDir() const { return value(QStringLiteral("data.dir")).toString().trimmed(); }
 
 std::pair<double, double> AppConfig::pressureWarn() const

@@ -31,4 +31,6 @@ QString recordingsDir() { return dataRoot() + "/recordings"; }
 
 QString errorLogPath() { return dataRoot() + "/errores_sensores.csv"; }
 
+QString logsDir() { return dataRoot() + "/logs"; }
+
 } // namespace DataPaths

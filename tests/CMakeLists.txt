@@ -73,6 +73,17 @@ buho_add_qtest(tst_lineframer
     SOURCES cpp/tst_lineframer.cpp
     LIBS buho_core)
 
+# Supervisor de procesos externos (ADR-0007) con un proceso auxiliar real.
+add_executable(buho_process_probe cpp/process_probe.cpp)
+target_link_libraries(buho_process_probe PRIVATE buho_process)
+buho_enable_warnings(buho_process_probe)
+
+buho_add_qtest(tst_process_supervisor
+    SOURCES cpp/tst_process_supervisor.cpp
+    LIBS buho_process)
+add_dependencies(tst_process_supervisor buho_process_probe)
+target_compile_definitions(tst_process_supervisor PRIVATE BUHO_PROCESS_PROBE="$<TARGET_FILE:buho_process_probe>")
+
 # Configuración por capas (ADR-0008); compara el esquema y defaults.json del repo.
 buho_add_qtest(tst_appconfig
     SOURCES cpp/tst_appconfig.cpp
@@ -143,3 +154,11 @@ buho_add_qtest(tst_app_services
     LIBS buho_app)
 target_include_directories(tst_app_services PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
 set_tests_properties(tst_app_services PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+target_compile_definitions(tst_app_services PRIVATE BUHO_SOURCE_ROOT="${BUHO_ROOT}")
+
+# Mapa offline REAL en modo --headless (opcional: BUHO_MAP_SMOKE=1). Sin esa
+# variable se omite, como en la CI.
+buho_add_qtest(tst_offline_map_smoke
+    SOURCES cpp/tst_offline_map_smoke.cpp
+    LIBS buho_app)
+set_tests_properties(tst_offline_map_smoke PROPERTIES LABELS "integration")

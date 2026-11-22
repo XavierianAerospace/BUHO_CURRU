@@ -67,3 +67,12 @@ add_library(buho_publish STATIC
 )
 target_link_libraries(buho_publish PUBLIC buho_core Qt6::Network)
 buho_enable_warnings(buho_publish)
+
+# Procesos externos supervisados (ADR-0007): visor y mapa offline.
+add_library(buho_process STATIC
+    infrastructure/process/ProcessSupervisor.h
+    infrastructure/process/ProcessSupervisor.cpp
+)
+target_include_directories(buho_process PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(buho_process PUBLIC Qt6::Core)
+buho_enable_warnings(buho_process)

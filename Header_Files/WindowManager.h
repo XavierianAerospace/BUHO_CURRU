@@ -4,7 +4,6 @@
 #include <QObject>
 #include <QTime>
 #include <QPointer>
-#include <QProcess>
 #include "SensorManager.h"
 #include "core/config/AppConfig.h"
 #include "infrastructure/storage/SessionWriter.h"
@@ -76,10 +75,6 @@ public:
     bool modoArchivo() const { return m_modoArchivo; }
     QString archivoActual() const { return m_archivoActual; }
 
-    // External process tracking
-    void setMapProcess(QProcess* process);
-    QProcess* mapProcess() const { return m_mapProcess; }
-
     // Serial Dialog (desde cualquier ventana). La elección aceptada se guarda en
     // el archivo de configuración del usuario para el próximo arranque (COM-05).
     void abrirDialogoSerial(QWidget* parent = nullptr);
@@ -101,7 +96,6 @@ private:
     SessionClock* m_clock = nullptr;
     QPointer<Widget> m_widget;
     QPointer<Graph3DWindow> m_graph3D;
-    QPointer<QProcess> m_mapProcess;
 
     SessionWriter m_recordingWriter;
     QTimer* m_timerGrabacion = nullptr;

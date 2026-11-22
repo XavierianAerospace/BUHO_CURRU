@@ -8,13 +8,17 @@
 // abierta. Aquí se prueban sin ninguna ventana.
 #include "BuhoTestSupport.h"
 #include "FakeProbes.h"
+#include "ExternalViewers.h"
+#include "InicioWindow.h"
 #include "SensorManager.h"
 #include "WindowManager.h"
 #include "widget.h"
 #include "core/session/SessionClock.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QPushButton>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QDialog>
@@ -62,6 +66,15 @@ int pointsOf(const QWidget& root, const QString& seriesObjectName)
                 if (auto* line = qobject_cast<QLineSeries*>(s))
                     return int(line->count());
     return -1;
+}
+
+bool hasCheckBoxNamed(const QWidget& root, const QString& text)
+{
+    const auto boxes = root.findChildren<QCheckBox*>();
+    for (const QCheckBox* b : boxes)
+        if (b->text() == text)
+            return true;
+    return false;
 }
 
 bool hasLabelStartingWith(const QWidget& root, const QString& prefix)
@@ -305,6 +318,119 @@ private slots:
         emit lastSerialReader()->linkError("dispositivo desconectado", true);
         QTRY_VERIFY(hasLabel(dashboard, " " + port + " (reconectando)"));
         manager.shutdown();
+    }
+
+    // ARQ-03, COM-10: qué reciben los visores externos al lanzarse supervisados.
+    void legacyViewerGetsTheRealTelemetryAddress()
+    {
+        const ProcessSupervisor::Spec spec =
+            ExternalViewers::legacyViewerSpec("D:/visor/FRECCIA_XAE.exe", "127.0.0.1", 5055, "D:/datos/logs");
+        QCOMPARE(spec.name, QString("visor"));
+        QCOMPARE(spec.program, QString("D:/visor/FRECCIA_XAE.exe"));
+        QCOMPARE(spec.arguments, (QStringList{"127.0.0.1", "5055"}));   // client_viewer.py [host] [puerto]
+        QCOMPARE(spec.environment.value("BUHO_TOPIC_PORT"), QString("5055"));
+        QVERIFY(spec.workingDirectory.isEmpty());   // busca su STL relativo al de la app
+        QCOMPARE(int(spec.restart), int(ProcessSupervisor::RestartPolicy::OnFailure));
+        QCOMPARE(spec.logFile, QString("D:/datos/logs/visor.log"));
+    }
+
+    void offlineMapGetsPortsTelemetryAndTiles()
+    {
+        ExternalViewers::OfflineMap map;
+        map.python = "C:/Python/python.exe";
+        map.script = QStringLiteral(BUHO_SOURCE_ROOT "/Source_Files/PyWindow/main.py");
+        const ProcessSupervisor::Spec spec =
+            ExternalViewers::offlineMapSpec(map, "127.0.0.1", 5055, "D:/mapas/colombia.mbtiles", "D:/datos/logs");
+        QCOMPARE(spec.name, QString("mapa"));
+        QCOMPARE(spec.program, QString("C:/Python/python.exe"));
+        QCOMPARE(spec.arguments, (QStringList{map.script}));
+        QCOMPARE(spec.workingDirectory, QFileInfo(map.script).absolutePath());
+        const QProcessEnvironment& env = spec.environment;
+        QCOMPARE(env.value("FRECCIA_TCP_HOST"), QString("127.0.0.1"));
+        QCOMPARE(env.value("FRECCIA_TCP_PORT"), QString("5055"));
+        QCOMPARE(env.value("BUHO_TOPIC_PORT"), QString("5055"));
+        QCOMPARE(env.value("FRECCIA_MBTILES_PATH"), QString("D:/mapas/colombia.mbtiles"));
+        const int flask = env.value("FRECCIA_FLASK_PORT").toInt();
+        const int tiles = env.value("FRECCIA_TILESERVER_PORT").toInt();
+        QVERIFY(flask > 0 && tiles > 0 && flask != tiles);   // puertos dinámicos (ADR-0007)
+        QCOMPARE(env.value("PYTHONUNBUFFERED"), QString("1"));
+        QCOMPARE(spec.logFile, QString("D:/datos/logs/mapa.log"));
+
+        // Sin .mbtiles configurado lo busca el propio mapa.
+        const ProcessSupervisor::Spec withoutTiles =
+            ExternalViewers::offlineMapSpec(map, "127.0.0.1", 5055, QString(), "D:/datos/logs", 6001, 6002);
+        QVERIFY(!withoutTiles.environment.contains("FRECCIA_MBTILES_PATH"));
+        QCOMPARE(withoutTiles.environment.value("FRECCIA_FLASK_PORT"), QString("6001"));
+        QCOMPARE(withoutTiles.environment.value("FRECCIA_TILESERVER_PORT"), QString("6002"));
+    }
+
+    void viewersConnectToTheListeningAddress()
+    {
+        QCOMPARE(ExternalViewers::clientHost("127.0.0.1"), QString("127.0.0.1"));
+        QCOMPARE(ExternalViewers::clientHost("0.0.0.0"), QString("127.0.0.1"));
+        QCOMPARE(ExternalViewers::clientHost("::"), QString("127.0.0.1"));
+        QCOMPARE(ExternalViewers::clientHost("no-es-una-ip"), QString("127.0.0.1"));
+        QCOMPARE(ExternalViewers::clientHost("192.168.10.20"), QString("192.168.10.20"));
+    }
+
+    void viewersAreFoundFromTheConfiguration()
+    {
+        const QString existing = QCoreApplication::applicationFilePath();   // cualquier archivo que exista
+        AppConfig config;
+        QStringList warnings;
+        config.applyObject("prueba", QJsonObject{
+            {"viewer", QJsonObject{{"path", existing}}},
+            {"map", QJsonObject{{"python", existing},
+                                {"script", QStringLiteral(BUHO_SOURCE_ROOT "/Source_Files/PyWindow/main.py")}}},
+        }, &warnings);
+        QVERIFY(warnings.isEmpty());
+        QCOMPARE(ExternalViewers::findLegacyViewer(config), QFileInfo(existing).absoluteFilePath());
+        const ExternalViewers::OfflineMap map = ExternalViewers::findOfflineMap(config);
+        QVERIFY2(map.problem.isEmpty(), qPrintable(map.problem));
+        QCOMPARE(map.python, QFileInfo(existing).absoluteFilePath());
+        QVERIFY(map.script.endsWith("PyWindow/main.py"));
+
+        AppConfig missing;
+        missing.applyObject("prueba", QJsonObject{{"map", QJsonObject{{"python", "buho-no-existe-python"}}}}, &warnings);
+        QVERIFY(ExternalViewers::findOfflineMap(missing).problem.contains("map.python"));
+    }
+
+    // La ventana de inicio ya no lanza procesos: entrega la selección validada.
+    void startWindowHandsOverTheSelection()
+    {
+        const QString existing = QCoreApplication::applicationFilePath();
+        AppConfig config;
+        QStringList warnings;
+        config.applyObject("prueba", QJsonObject{{"viewer", QJsonObject{{"path", existing}}}}, &warnings);
+        WindowManager windows;
+        windows.setConfig(&config);
+        InicioWindow inicio(&windows);
+        std::vector<InicioWindow::Seleccion> received;
+        connect(&inicio, &InicioWindow::iniciar, this,
+                [&received](const InicioWindow::Seleccion& s) { received.push_back(s); });
+
+        QCheckBox* box2D = nullptr;
+        QCheckBox* boxViewer = nullptr;
+        for (QCheckBox* box : inicio.findChildren<QCheckBox*>()) {
+            if (box->text().contains("2D")) box2D = box;
+            if (box->text().contains("Angulo")) boxViewer = box;
+        }
+        QVERIFY(box2D && boxViewer);
+        QVERIFY(hasCheckBoxNamed(inicio, "Mapa offline 3D (Cesium)"));
+        QPushButton* start = nullptr;
+        for (QPushButton* b : inicio.findChildren<QPushButton*>())
+            if (b->text().startsWith("Iniciar")) start = b;
+        QVERIFY(start && !start->isEnabled());
+
+        box2D->setChecked(true);
+        boxViewer->setChecked(true);
+        QVERIFY(start->isEnabled());
+        start->click();
+        QCOMPARE(received.size(), size_t(1));
+        QVERIFY(received[0].abrir2D);
+        QVERIFY(!received[0].abrir3D);
+        QCOMPARE(received[0].visor, QFileInfo(existing).absoluteFilePath());
+        QVERIFY(received[0].mapa.script.isEmpty());
     }
 };
 

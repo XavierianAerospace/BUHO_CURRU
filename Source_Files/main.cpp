@@ -3,29 +3,43 @@
 #include "InicioWindow.h"
 #include "WindowManager.h"
 #include "VideoSubsystem.h"
+#include "ExternalViewers.h"
 #include "core/bus/TelemetryBus.h"
 #include "core/config/AppConfig.h"
+#include "infrastructure/process/ProcessSupervisor.h"
 #include "infrastructure/publish/DataTopic.h"
 #include "infrastructure/storage/DataPaths.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDebug>
-#include <QProcess>
+#include <QMessageBox>
 #include <QTimer>
+
+#include <memory>
 
 // Raíz de composición (Etapa 2, ADR-0001; ARQ-07).
 //
 // Aquí se crea cada pieza con propietario explícito (la aplicación) y se inyecta
-// en quien la usa: no quedan singletons. Al salir de la aplicación se destruyen en
-// orden de creación: el coordinador cierra la grabación, SensorManager vacía y
-// cierra la sesión (también en aboutToQuit) y VideoSubsystem detiene los canales
-// de video y sus procesos ffmpeg.
+// en quien la usa: no quedan singletons. Al salir (aboutToQuit) el coordinador
+// cierra la grabación, SensorManager vacía y cierra la sesión y espera a su hilo,
+// y ProcessSupervisor detiene los visores externos; al destruirse,
+// VideoSubsystem detiene los canales de video y sus procesos ffmpeg. Si la
+// aplicación termina de forma anómala, el Job Object de Windows mata igualmente
+// a todos sus procesos hijos (ADR-0007).
 int main(int argc, char *argv[]) {
     QApplication a(argc, argv);
     // Nombre usado por QStandardPaths: los datos van a %LOCALAPPDATA%\BUHO_CURRU
     // (o a BUHO_DATA_DIR), no a rutas relativas al directorio de trabajo (ARQ-04).
     QCoreApplication::setApplicationName("BUHO_CURRU");
+
+#ifdef Q_OS_WIN
+    // COM-07/10/12: visor, mapa, node y ffmpeg mueren con la aplicación.
+    QString jobError;
+    if (!ProcessSupervisor::installKillOnCloseJob(&jobError))
+        qWarning().noquote() << "Sin Job Object; los procesos externos podrían sobrevivir a un cierre forzado:"
+                             << jobError;
+#endif
 
     // Configuración (Etapa 2, ADR-0008): valores por defecto -> perfil -> archivo
     // del usuario -> variables de entorno -> argumentos.
@@ -57,15 +71,26 @@ int main(int argc, char *argv[]) {
     auto* windows = new WindowManager(&a);
     windows->setConfig(&config);
 
+    // Visores externos supervisados (ADR-0007): sin bloquear la interfaz, con
+    // reinicio si fallan, registro en <datos>/logs y parada al salir.
+    auto* procesos = new ProcessSupervisor(&a);
+    QObject::connect(&a, &QCoreApplication::aboutToQuit, procesos, &ProcessSupervisor::stopAll);
+    QObject::connect(procesos, &ProcessSupervisor::finished, &a, [procesos](const QString& nombre, int, bool fallo) {
+        if (fallo)   // antes un visor que no arrancaba solo quedaba en el registro
+            QMessageBox::warning(nullptr, "Visor externo",
+                                 QString("El proceso «%1» terminó con error: %2\n\nRegistro: %3/%1.log")
+                                     .arg(nombre, procesos->lastError(nombre), DataPaths::logsDir()));
+    });
+
     InicioWindow inicio(windows);
     inicio.resize(300, 150);
     inicio.show();
 
-    QObject::connect(&inicio, &InicioWindow::iniciar, [&](bool abrir2D, bool abrir3D) {
+    QObject::connect(&inicio, &InicioWindow::iniciar, [&](const InicioWindow::Seleccion& sel) {
         // El bus lleva las muestras tipadas a las vistas y al publicador TCP de
         // los visores Python (127.0.0.1:5000, SEG-01).
         auto* bus = new TelemetryBus(&a);
-        new DataTopic(bus, config.topicBind(), config.topicPort(), &a);
+        auto* topic = new DataTopic(bus, config.topicBind(), config.topicPort(), &a);
         auto* manager = new SensorManager(bus, &a);
         manager->setSerialDefaults(config.serialPort(), config.serialBaud());
         windows->setSensorManager(manager);
@@ -75,28 +100,44 @@ int main(int argc, char *argv[]) {
         video->setFfmpegPath(config.ffmpegPath());
         windows->setVideoSubsystem(video);
 
-        if (abrir2D) {
+        // Los visores se lanzan cuando la telemetría ya escucha y reciben su
+        // dirección y su puerto reales.
+        const QString host = ExternalViewers::clientHost(config.topicBind());
+        const quint16 puerto = topic->isListening() ? topic->serverPort() : config.topicPort();
+        int externos = 0;
+        if (!sel.visor.isEmpty() && procesos->start(ExternalViewers::legacyViewerSpec(
+                                        sel.visor, host, puerto, DataPaths::logsDir())))
+            ++externos;
+        if (!sel.mapa.script.isEmpty() && procesos->start(ExternalViewers::offlineMapSpec(
+                                               sel.mapa, host, puerto, config.mapMbtiles(), DataPaths::logsDir())))
+            ++externos;
+
+        if (sel.abrir2D) {
             auto* w = new Widget(windows);
             w->resize(1280, 720);
             w->show();
         }
 
-        if (abrir3D) {
+        if (sel.abrir3D) {
             auto* g3d = new Graph3DWindow(windows);
             g3d->resize(1280, 720);
             g3d->show();
         }
 
-        if (!abrir2D && !abrir3D) {
+        if (!sel.abrir2D && !sel.abrir3D) {
             // "Solo mapa" (UI-03): no queda ninguna ventana Qt abierta y antes la
             // aplicación se cerraba, dejando el visor sin datos. Ahora sigue
-            // adquiriendo y publicando, y termina cuando se cierra el visor.
+            // adquiriendo y publicando, y termina cuando se cierran todos los
+            // visores externos (o agotan sus reinicios).
             QApplication::setQuitOnLastWindowClosed(false);
-            QProcess* visor = windows->mapProcess();
-            if (visor && visor->state() != QProcess::NotRunning) {
-                QObject::connect(visor, &QProcess::finished, &a, &QCoreApplication::quit);
-            } else {
+            if (externos == 0) {
                 QTimer::singleShot(0, &a, &QCoreApplication::quit);
+            } else {
+                auto pendientes = std::make_shared<int>(externos);
+                QObject::connect(procesos, &ProcessSupervisor::finished, &a, [pendientes, &a](const QString&, int, bool) {
+                    if (--*pendientes == 0)
+                        a.quit();
+                });
             }
         }
     });

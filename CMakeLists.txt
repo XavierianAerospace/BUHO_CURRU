@@ -97,6 +97,7 @@ add_library(buho_app STATIC
   Source_Files/WindowManager.cpp
   Source_Files/TopToolbar.cpp
   Source_Files/SerialConfigDialog.cpp
+  Source_Files/ExternalViewers.cpp
   Source_Files/CameraWidget.cpp
   Source_Files/VideoManager.cpp
   Source_Files/VideoDecoder.cpp
@@ -110,6 +111,7 @@ add_library(buho_app STATIC
   Header_Files/WindowManager.h
   Header_Files/TopToolbar.h
   Header_Files/SerialConfigDialog.h
+  Header_Files/ExternalViewers.h
   Header_Files/CameraWidget.h
   Header_Files/VideoManager.h
   Header_Files/VideoDecoder.h
@@ -161,6 +163,7 @@ set_target_properties(GUI_FRECCIA PROPERTIES
 target_link_libraries(buho_app PUBLIC
     buho_core
     buho_storage
+    buho_process
     Qt::Charts
     Qt::Core
     Qt::Gui
