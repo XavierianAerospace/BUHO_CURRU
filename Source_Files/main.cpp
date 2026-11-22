@@ -26,22 +26,12 @@
 // VideoSubsystem detiene los canales de video y sus procesos ffmpeg. Si la
 // aplicación termina de forma anómala, el Job Object de Windows mata igualmente
 // a todos sus procesos hijos (ADR-0007).
-int main(int argc, char *argv[]) {
-    QApplication a(argc, argv);
-    // Nombre usado por QStandardPaths: los datos van a %LOCALAPPDATA%\BUHO_CURRU
-    // (o a BUHO_DATA_DIR), no a rutas relativas al directorio de trabajo (ARQ-04).
-    QCoreApplication::setApplicationName("BUHO_CURRU");
+namespace {
 
-#ifdef Q_OS_WIN
-    // COM-07/10/12: visor, mapa, node y ffmpeg mueren con la aplicación.
-    QString jobError;
-    if (!ProcessSupervisor::installKillOnCloseJob(&jobError))
-        qWarning().noquote() << "Sin Job Object; los procesos externos podrían sobrevivir a un cierre forzado:"
-                             << jobError;
-#endif
-
-    // Configuración (Etapa 2, ADR-0008): valores por defecto -> perfil -> archivo
-    // del usuario -> variables de entorno -> argumentos.
+// Configuración (Etapa 2, ADR-0008): valores por defecto -> perfil -> archivo del
+// usuario -> variables de entorno -> argumentos.
+AppConfig cargarConfiguracion()
+{
     QCommandLineParser cli;
     cli.setApplicationDescription("Estación de tierra de telemetría BUHO_CURRU");
     const QCommandLineOption ayuda = cli.addHelpOption();
@@ -60,18 +50,16 @@ int main(int argc, char *argv[]) {
     request.profileDirs = {QCoreApplication::applicationDirPath() + "/config/profiles"};
     request.assignments = cli.values(clave);
     QStringList avisos;
-    // Vive hasta que main() termina, después del bucle de eventos y del cierre
-    // ordenado (aboutToQuit); los destructores posteriores ya no la usan.
     AppConfig config = AppConfig::load(request, &avisos);
     for (const QString& aviso : std::as_const(avisos))
         qWarning().noquote() << "Configuración:" << aviso;
-    DataPaths::setRootDir(config.dataDir());
+    return config;
+}
 
-    auto* windows = new WindowManager(&a);
-    windows->setConfig(&config);
-
-    // Visores externos supervisados (ADR-0007): sin bloquear la interfaz, con
-    // reinicio si fallan, registro en <datos>/logs y parada al salir.
+// Visores externos supervisados (ADR-0007): sin bloquear la interfaz, con
+// reinicio si fallan, registro en <datos>/logs y parada al salir.
+ProcessSupervisor* crearSupervisor(QApplication& a)
+{
     auto* procesos = new ProcessSupervisor(&a);
     QObject::connect(&a, &QCoreApplication::aboutToQuit, procesos, &ProcessSupervisor::stopAll);
     QObject::connect(procesos, &ProcessSupervisor::finished, &a, [procesos](const QString& nombre, int, bool fallo) {
@@ -80,70 +68,119 @@ int main(int argc, char *argv[]) {
                                  QString("El proceso «%1» terminó con error: %2\n\nRegistro: %3/%1.log")
                                      .arg(nombre, procesos->lastError(nombre), DataPaths::logsDir()));
     });
+    return procesos;
+}
+
+// Adquisición, publicación TCP y video. Devuelve el publicador (para el puerto real).
+DataTopic* iniciarServicios(QApplication& a, const AppConfig& config, WindowManager* windows)
+{
+    // El bus lleva las muestras tipadas a las vistas y al publicador TCP de los
+    // visores Python (127.0.0.1:5000, SEG-01).
+    auto* bus = new TelemetryBus(&a);
+    auto* topic = new DataTopic(bus, config.topicBind(), config.topicPort(), &a);
+    auto* manager = new SensorManager(bus, &a);
+    manager->setSerialDefaults(config.serialPort(), config.serialBaud());
+    windows->setSensorManager(manager);
+    manager->start();   // hilo de adquisición propio (ARQ-01)
+    auto* video = new VideoSubsystem(&a);
+    video->setPorts(config.videoPorts());
+    video->setFfmpegPath(config.ffmpegPath());
+    windows->setVideoSubsystem(video);
+    return topic;
+}
+
+// Los visores se lanzan cuando la telemetría ya escucha y reciben su dirección y
+// su puerto reales. Devuelve cuántos se arrancaron.
+int lanzarVisores(const InicioWindow::Seleccion& sel, const AppConfig& config, const DataTopic* topic,
+                  ProcessSupervisor* procesos)
+{
+    const QString host = ExternalViewers::clientHost(config.topicBind());
+    const quint16 puerto = topic->isListening() ? topic->serverPort() : config.topicPort();
+    int externos = 0;
+    if (!sel.visor.isEmpty()
+        && procesos->start(ExternalViewers::legacyViewerSpec(sel.visor, host, puerto, DataPaths::logsDir())))
+        ++externos;
+    if (!sel.mapa.script.isEmpty()
+        && procesos->start(ExternalViewers::offlineMapSpec(sel.mapa, host, puerto, config.mapMbtiles(),
+                                                           DataPaths::logsDir())))
+        ++externos;
+    return externos;
+}
+
+void abrirVistas(const InicioWindow::Seleccion& sel, const AppConfig& config, WindowManager* windows,
+                 ProcessSupervisor* procesos)
+{
+    if (config.shellEnabled()) {
+        // Ventana principal en prueba (ui.shell): las mismas vistas, en pestañas.
+        auto* shell = new MainShell(windows, procesos);
+        windows->setShell(shell);
+        if (sel.abrir3D)
+            shell->showView(WindowManager::View::Graphs3D);
+        if (sel.abrir2D)
+            shell->showView(WindowManager::View::Dashboard2D);
+        shell->resize(1280, 760);
+        shell->show();
+        return;
+    }
+    if (sel.abrir2D)
+        windows->openView(WindowManager::View::Dashboard2D);
+    if (sel.abrir3D)
+        windows->openView(WindowManager::View::Graphs3D);
+}
+
+// "Solo mapa" (UI-03): no queda ninguna ventana Qt abierta y antes la aplicación
+// se cerraba, dejando el visor sin datos. Ahora sigue adquiriendo y publicando, y
+// termina cuando se cierran todos los visores externos (o agotan sus reinicios).
+void salirConLosVisores(QApplication& a, ProcessSupervisor* procesos, int externos)
+{
+    QApplication::setQuitOnLastWindowClosed(false);
+    if (externos == 0) {
+        QTimer::singleShot(0, &a, &QCoreApplication::quit);
+        return;
+    }
+    auto pendientes = std::make_shared<int>(externos);
+    QObject::connect(procesos, &ProcessSupervisor::finished, &a, [pendientes, &a](const QString&, int, bool) {
+        if (--*pendientes == 0)
+            a.quit();
+    });
+}
+
+} // namespace
+
+int main(int argc, char *argv[]) {
+    QApplication a(argc, argv);
+    // Nombre usado por QStandardPaths: los datos van a %LOCALAPPDATA%\BUHO_CURRU
+    // (o a BUHO_DATA_DIR), no a rutas relativas al directorio de trabajo (ARQ-04).
+    QCoreApplication::setApplicationName("BUHO_CURRU");
+
+#ifdef Q_OS_WIN
+    // COM-07/10/12: visor, mapa, node y ffmpeg mueren con la aplicación.
+    QString jobError;
+    if (!ProcessSupervisor::installKillOnCloseJob(&jobError))
+        qWarning().noquote() << "Sin Job Object; los procesos externos podrían sobrevivir a un cierre forzado:"
+                             << jobError;
+#endif
+
+    // Vive hasta que main() termina, después del bucle de eventos y del cierre
+    // ordenado (aboutToQuit); los destructores posteriores ya no la usan.
+    AppConfig config = cargarConfiguracion();
+    DataPaths::setRootDir(config.dataDir());
+
+    auto* windows = new WindowManager(&a);
+    windows->setConfig(&config);
+    ProcessSupervisor* procesos = crearSupervisor(a);
 
     InicioWindow inicio(windows);
     inicio.resize(300, 150);
     inicio.show();
 
     QObject::connect(&inicio, &InicioWindow::iniciar, [&](const InicioWindow::Seleccion& sel) {
-        // El bus lleva las muestras tipadas a las vistas y al publicador TCP de
-        // los visores Python (127.0.0.1:5000, SEG-01).
-        auto* bus = new TelemetryBus(&a);
-        auto* topic = new DataTopic(bus, config.topicBind(), config.topicPort(), &a);
-        auto* manager = new SensorManager(bus, &a);
-        manager->setSerialDefaults(config.serialPort(), config.serialBaud());
-        windows->setSensorManager(manager);
-        manager->start();   // hilo de adquisición propio (ARQ-01)
-        auto* video = new VideoSubsystem(&a);
-        video->setPorts(config.videoPorts());
-        video->setFfmpegPath(config.ffmpegPath());
-        windows->setVideoSubsystem(video);
-
-        // Los visores se lanzan cuando la telemetría ya escucha y reciben su
-        // dirección y su puerto reales.
-        const QString host = ExternalViewers::clientHost(config.topicBind());
-        const quint16 puerto = topic->isListening() ? topic->serverPort() : config.topicPort();
-        int externos = 0;
-        if (!sel.visor.isEmpty() && procesos->start(ExternalViewers::legacyViewerSpec(
-                                        sel.visor, host, puerto, DataPaths::logsDir())))
-            ++externos;
-        if (!sel.mapa.script.isEmpty() && procesos->start(ExternalViewers::offlineMapSpec(
-                                               sel.mapa, host, puerto, config.mapMbtiles(), DataPaths::logsDir())))
-            ++externos;
-
-        if (config.shellEnabled() && (sel.abrir2D || sel.abrir3D)) {
-            // Ventana principal en prueba (ui.shell): las mismas vistas, en pestañas.
-            auto* shell = new MainShell(windows, procesos);
-            windows->setShell(shell);
-            if (sel.abrir3D)
-                shell->showView(WindowManager::View::Graphs3D);
-            if (sel.abrir2D)
-                shell->showView(WindowManager::View::Dashboard2D);
-            shell->resize(1280, 760);
-            shell->show();
-        } else {
-            if (sel.abrir2D)
-                windows->openView(WindowManager::View::Dashboard2D);
-            if (sel.abrir3D)
-                windows->openView(WindowManager::View::Graphs3D);
-        }
-
-        if (!sel.abrir2D && !sel.abrir3D) {
-            // "Solo mapa" (UI-03): no queda ninguna ventana Qt abierta y antes la
-            // aplicación se cerraba, dejando el visor sin datos. Ahora sigue
-            // adquiriendo y publicando, y termina cuando se cierran todos los
-            // visores externos (o agotan sus reinicios).
-            QApplication::setQuitOnLastWindowClosed(false);
-            if (externos == 0) {
-                QTimer::singleShot(0, &a, &QCoreApplication::quit);
-            } else {
-                auto pendientes = std::make_shared<int>(externos);
-                QObject::connect(procesos, &ProcessSupervisor::finished, &a, [pendientes, &a](const QString&, int, bool) {
-                    if (--*pendientes == 0)
-                        a.quit();
-                });
-            }
-        }
+        const DataTopic* topic = iniciarServicios(a, config, windows);
+        const int externos = lanzarVisores(sel, config, topic, procesos);
+        if (sel.abrir2D || sel.abrir3D)
+            abrirVistas(sel, config, windows, procesos);
+        else
+            salirConLosVisores(a, procesos, externos);
     });
 
     return a.exec();

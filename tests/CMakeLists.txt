@@ -156,6 +156,16 @@ target_include_directories(tst_app_services PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 set_tests_properties(tst_app_services PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 target_compile_definitions(tst_app_services PRIVATE BUHO_SOURCE_ROOT="${BUHO_ROOT}")
 
+# Lógica de presentación de la ventana 2D, sin interfaz (COD-01).
+buho_add_qtest(tst_dashboard_viewmodel
+    SOURCES
+        cpp/tst_dashboard_viewmodel.cpp
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_dashboard_viewmodel PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+
 # Golden master de la ventana 2D (COD-01): referencia en fixtures/dashboard_snapshot.txt.
 buho_add_qtest(tst_dashboard_snapshot
     SOURCES
