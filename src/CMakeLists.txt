@@ -22,6 +22,8 @@ add_library(buho_core STATIC
     core/quality/QualityRules.cpp
     core/quality/DataCleaner.h
     core/quality/DataCleaner.cpp
+    core/quality/SamplePipeline.h
+    core/quality/SamplePipeline.cpp
     core/quality/RangeChecker.h
     core/bus/TelemetryBus.h
     core/bus/TelemetryBus.cpp
@@ -51,6 +53,8 @@ add_library(buho_storage STATIC
     infrastructure/storage/SessionWriter.cpp
     infrastructure/storage/TelemetryCsv.h
     infrastructure/storage/TelemetryCsv.cpp
+    infrastructure/storage/SessionTools.h
+    infrastructure/storage/SessionTools.cpp
 )
 target_link_libraries(buho_storage PUBLIC buho_core Qt6::Core)
 buho_enable_warnings(buho_storage)
@@ -96,3 +100,9 @@ add_library(buho_process STATIC
 target_include_directories(buho_process PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(buho_process PUBLIC Qt6::Core)
 buho_enable_warnings(buho_process)
+
+# Herramienta de datos por línea de órdenes (Etapa 3): reproceso de raw.log,
+# conversión de sesiones antiguas y exportación. Solo QtCore.
+add_executable(buho_data tools/buho_data.cpp)
+target_link_libraries(buho_data PRIVATE buho_storage)
+buho_enable_warnings(buho_data)

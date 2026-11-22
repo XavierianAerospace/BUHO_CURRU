@@ -194,7 +194,7 @@ endif()
 # declara como dependencia para que las pruebas puedan sustituirlos.
 target_link_libraries(GUI_FRECCIA PRIVATE buho_app buho_serial buho_publish)
 
-install(TARGETS GUI_FRECCIA
+install(TARGETS GUI_FRECCIA buho_data
     RUNTIME DESTINATION "${INSTALL_EXAMPLEDIR}"
     BUNDLE DESTINATION "${INSTALL_EXAMPLEDIR}"
     LIBRARY DESTINATION "${INSTALL_EXAMPLEDIR}"

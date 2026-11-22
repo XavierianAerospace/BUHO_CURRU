@@ -4,7 +4,6 @@
 #include <QFile>
 #include <QHash>
 #include <QStringList>
-#include <QTextStream>
 #include <QTimeZone>
 
 #include <charconv>
@@ -19,6 +18,9 @@ const char kSamplesHeader[] =
     "servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,suspect,quality";
 const char kRawLogHeader[] = "seq\tt_rx_utc\tt_rx_mono_ns\tstatus\tline";
 const char kErrorLogHeader[] = "Latitud,Longitud,Fecha,HoraCompleta,Satélites,HDOP,ERROR";
+const char kLegacy17Header[] =
+    "Latitud,Longitud,Fecha,HoraUTC,Segundos,Satélites,HDOP,Roll,Pitch,Yaw,Servo1,Servo2,Servo3,Servo4,"
+    "AltDiff,Presion,Temperatura";
 
 namespace {
 
@@ -289,9 +291,13 @@ std::string formatSample(const SensorData& d)
     out.reserve(256);
     appendNumber(out, d.seq);
     out += ',';
-    out += isoUtc(d.rxUtcMs);
+    // Sin hora de recepción (sesiones convertidas de formatos anteriores): vacíos,
+    // nunca 1970-01-01.
+    if (d.rxUtcMs != 0)
+        out += isoUtc(d.rxUtcMs);
     out += ',';
-    appendNumber(out, d.rxMonoNs);
+    if (d.rxUtcMs != 0)
+        appendNumber(out, d.rxMonoNs);
     out += ',';
     appendText(out, d.date);
     out += ',';
@@ -444,6 +450,54 @@ std::string isoUtc(int64_t msSinceEpoch)
     return buf;
 }
 
+std::string formatLegacy17(const SensorData& d, bool keepInvalid)
+{
+    static const SensorField order[] = {
+        SensorField::Latitude, SensorField::Longitude, SensorField::Date, SensorField::UtcTime,
+        SensorField::Secs, SensorField::Satellites, SensorField::Hdop, SensorField::Roll,
+        SensorField::Pitch, SensorField::Yaw, SensorField::Servo1, SensorField::Servo2,
+        SensorField::Servo3, SensorField::Servo4, SensorField::AltDiff, SensorField::Pressure,
+        SensorField::Temperature};
+    std::string out;
+    out.reserve(200);
+    bool first = true;
+    for (SensorField f : order) {
+        if (!first)
+            out += ',';
+        first = false;
+        if (f == SensorField::Date) {
+            appendText(out, d.date);
+            continue;
+        }
+        if (f == SensorField::UtcTime) {
+            appendText(out, d.utc_time);
+            continue;
+        }
+        const double v = keepInvalid ? d.stored(f) : d.numeric(f);
+        if (!std::isfinite(v))
+            continue;   // vacío = sin dato (o inválido)
+        if (f == SensorField::Latitude || f == SensorField::Longitude)
+            appendNumber(out, v);
+        else if (f == SensorField::Satellites)
+            appendNumber(out, int(v));
+        else
+            appendNumber(out, static_cast<float>(v));
+    }
+    out += '\n';
+    return out;
+}
+
+const char* formatId(Format format)
+{
+    switch (format) {
+    case Format::SamplesV1: return "samples-v1";
+    case Format::LegacyCleanSession: return "legacy-clean-session";
+    case Format::Legacy17: return "legacy-17";
+    case Format::Unknown: break;
+    }
+    return "unknown";
+}
+
 const char* formatName(Format format)
 {
     switch (format) {
@@ -455,73 +509,129 @@ const char* formatName(Format format)
     return "desconocido";
 }
 
-ReadResult readFile(const QString& path)
-{
-    ReadResult result;
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        result.error = QStringLiteral("No se pudo abrir %1: %2").arg(path, file.errorString());
-        return result;
-    }
-    QTextStream in(&file);
-    in.setEncoding(QStringConverter::Utf8);
-
-    QStringList lines;
-    while (!in.atEnd()) {
-        const QString line = in.readLine();
-        if (!line.trimmed().isEmpty())
-            lines << line;
-    }
-    int i = 0;
-    // Grabaciones anteriores: primera línea "Tiempo de grabación: hh:mm:ss".
-    if (i < lines.size() && lines[i].startsWith(QStringLiteral("Tiempo de grabaci")))
-        ++i;
-    if (i >= lines.size()) {
-        result.error = QStringLiteral("El archivo no contiene datos");
-        return result;
-    }
-
-    const QString header = lines[i];
+struct Reader::State {
+    QFile file;
     QHash<QString, int> v1Columns;
+    QString pending;        // primera fila de un archivo sin encabezado
+    bool hasPending = false;
+};
+
+Reader::Reader() : m(new State) {}
+
+Reader::~Reader()
+{
+    delete m;
+}
+
+bool Reader::nextLine(QString& line)
+{
+    while (!m->file.atEnd()) {
+        line = QString::fromUtf8(m->file.readLine());
+        while (line.endsWith(QLatin1Char('\n')) || line.endsWith(QLatin1Char('\r')))
+            line.chop(1);
+        if (!line.trimmed().isEmpty())
+            return true;
+    }
+    return false;
+}
+
+bool Reader::open(const QString& path)
+{
+    m->file.setFileName(path);
+    if (!m->file.open(QIODevice::ReadOnly)) {
+        m_error = QStringLiteral("No se pudo abrir %1: %2").arg(path, m->file.errorString());
+        return false;
+    }
+    QString header;
+    if (!nextLine(header)) {
+        m_error = QStringLiteral("El archivo no contiene datos");
+        return false;
+    }
+    // Grabaciones anteriores: primera línea "Tiempo de grabación: hh:mm:ss".
+    if (header.startsWith(QStringLiteral("Tiempo de grabaci")) && !nextLine(header)) {
+        m_error = QStringLiteral("El archivo no contiene datos");
+        return false;
+    }
+    if (header.startsWith(QChar(0xFEFF)))
+        header.remove(0, 1);   // BOM de UTF-8 (archivos guardados con Excel)
+
     if (header.startsWith(QStringLiteral("seq,t_rx_utc,"))) {
-        result.format = Format::SamplesV1;
+        m_format = Format::SamplesV1;
         const QStringList names = splitCsv(header);
         for (int c = 0; c < names.size(); ++c)
-            v1Columns.insert(names[c].trimmed(), c);
-        ++i;
+            m->v1Columns.insert(names[c].trimmed(), c);
     } else if (header.startsWith(QStringLiteral("Hora,Latitud,Longitud,"))) {
-        result.format = Format::LegacyCleanSession;
-        ++i;
+        m_format = Format::LegacyCleanSession;
     } else if (header.startsWith(QStringLiteral("Latitud,Longitud,Fecha,"))) {
-        result.format = Format::Legacy17;
-        ++i;
+        m_format = Format::Legacy17;
     } else {
         // processed_telemetry.csv: sin encabezado, 17 columnas numéricas.
         const QStringList v = splitCsv(header);
         double x = 0;
-        if (v.size() == 17 && cellNumber(v[0], x) && std::isfinite(x))
-            result.format = Format::Legacy17;
+        if (v.size() == 17 && cellNumber(v[0], x) && std::isfinite(x)) {
+            m_format = Format::Legacy17;
+            m->pending = header;
+            m->hasPending = true;
+        }
     }
-    if (result.format == Format::Unknown) {
-        result.error = QStringLiteral("Formato no reconocido: se esperaba un CSV de sesión de BUHO_CURRU");
-        return result;
+    if (m_format == Format::Unknown) {
+        m_error = QStringLiteral("Formato no reconocido: se esperaba un CSV de sesión de BUHO_CURRU");
+        return false;
     }
+    return true;
+}
 
-    for (; i < lines.size(); ++i) {
-        const QStringList v = splitCsv(lines[i]);
-        SensorData s;
+bool Reader::next(SensorData& s)
+{
+    QString line;
+    for (;;) {
+        if (m->hasPending) {
+            line = m->pending;
+            m->hasPending = false;
+        } else if (!nextLine(line)) {
+            return false;
+        }
+        const QStringList v = splitCsv(line);
+        SensorData row;
         bool ok = false;
-        switch (result.format) {
-        case Format::SamplesV1: ok = readV1Row(v, v1Columns, s); break;
-        case Format::LegacyCleanSession: ok = readLegacyRow(v, 1, s); break;
-        case Format::Legacy17: ok = readLegacyRow(v, 0, s); break;
+        switch (m_format) {
+        case Format::SamplesV1: ok = readV1Row(v, m->v1Columns, row); break;
+        case Format::LegacyCleanSession: ok = readLegacyRow(v, 1, row); break;
+        case Format::Legacy17: ok = readLegacyRow(v, 0, row); break;
         case Format::Unknown: break;
         }
-        if (ok)
-            result.rows.push_back(s);
-        else
-            ++result.skippedLines;
+        if (ok) {
+            s = row;
+            return true;
+        }
+        ++m_skipped;
     }
+}
+
+qint64 Reader::bytesRead() const
+{
+    return m->file.isOpen() ? m->file.pos() : 0;
+}
+
+qint64 Reader::totalBytes() const
+{
+    return m->file.size();
+}
+
+ReadResult readFile(const QString& path)
+{
+    ReadResult result;
+    Reader reader;
+    const bool opened = reader.open(path);
+    result.format = reader.format();
+    if (!opened) {
+        result.error = reader.error();
+        return result;
+    }
+    SensorData s;
+    while (reader.next(s))
+        result.rows.push_back(s);
+    result.skippedLines = reader.skippedLines();
     if (result.rows.empty())
         result.error = QStringLiteral("El archivo no contiene filas de datos legibles");
     return result;

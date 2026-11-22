@@ -204,3 +204,13 @@ buho_add_qtest(tst_offline_map_smoke
     SOURCES cpp/tst_offline_map_smoke.cpp
     LIBS buho_app)
 set_tests_properties(tst_offline_map_smoke PROPERTIES LABELS "integration")
+
+# Herramientas de sesión (Etapa 3): reproceso determinista de una sesión grabada
+# por la adquisición real, conversor, exportación y la herramienta buho_data.
+buho_add_qtest(tst_session_tools
+    SOURCES cpp/tst_session_tools.cpp ${BUHO_SENSORMANAGER_WITH_FAKES}
+    LIBS buho_storage Qt6::Network Qt6::SerialPort)
+target_include_directories(tst_session_tools PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes ${BUHO_ROOT}/Header_Files)
+add_dependencies(tst_session_tools buho_data)
+target_compile_definitions(tst_session_tools PRIVATE BUHO_DATA_TOOL="$<TARGET_FILE:buho_data>")

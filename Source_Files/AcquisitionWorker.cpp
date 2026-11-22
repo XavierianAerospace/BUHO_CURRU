@@ -1,6 +1,7 @@
 #include "AcquisitionWorker.h"
 #include "infrastructure/storage/TelemetryCsv.h"
 #include "core/telemetry/TelemetryParser.h"
+#include "core/quality/SamplePipeline.h"
 #include "core/bus/TelemetryBus.h"
 
 #include <QDateTime>
@@ -175,19 +176,18 @@ void AcquisitionWorker::processRawData(const QByteArray& line) {
         m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, "ignored", payload);
         return;
     }
-    const ParseResult parsed = parseTelemetryLine(payload, sample);
-    m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, parseStatusName(parsed.status), payload);
-    if (parsed.status != ParseStatus::Ok) {
+    // 1. Parser estricto y 2. calidad: marca inválidos y dudosos sin cambiar
+    // ningún valor (DAT-01/04/05/06). El reproceso de raw.log usa la misma función.
+    const PipelineResult result = validateLine(payload, sample, cleaner);
+    m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, parseStatusName(result.status), payload);
+    if (!result.accepted()) {
         // Línea vacía, incompleta o ilegible: queda en raw.log, nunca como datos en cero (DAT-08).
         ++m_discarded;
         return;
     }
     ++m_accepted;
-
-    // 1. Calidad: marca inválidos y atípicos; no cambia ningún valor (DAT-01/04/05/06).
-    const std::string errorDetail = cleaner.assess(sample);
-    if (!errorDetail.empty())
-        m_session.writeError(sample, errorDetail);
+    if (!result.errorDetail.empty())
+        m_session.writeError(sample, result.errorDetail);
 
     // 2. Persistencia con precisión completa y tiempos por muestra (DAT-02/09).
     m_session.writeSample(sample);

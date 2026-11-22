@@ -48,6 +48,14 @@ std::string isoUtc(int64_t msSinceEpoch);
 
 enum class Format { Unknown, SamplesV1, LegacyCleanSession, Legacy17 };
 const char* formatName(Format format);
+// Identificador estable (manifest.json): samples-v1, legacy-clean-session, legacy-17.
+const char* formatId(Format format);
+
+// Formato de 17 columnas anterior a la Etapa 1 (encabezado de raw_telemetry.csv),
+// para exportar a las herramientas que lo esperan. Precisión completa; sin dato
+// o inválido -> vacío (con keepInvalid, el valor recibido).
+extern const char kLegacy17Header[];
+std::string formatLegacy17(const SensorData& d, bool keepInvalid);
 
 struct ReadResult {
     Format format = Format::Unknown;
@@ -60,6 +68,36 @@ struct ReadResult {
 // anteriores a la Etapa 1 (clean_session_*.csv; rec_*.csv; raw_telemetry.csv y
 // processed_telemetry.csv de 17 columnas, con o sin encabezado).
 ReadResult readFile(const QString& path);
+
+// Lo mismo fila a fila, sin cargar el archivo (Etapa 3: reproducción de sesiones
+// largas, conversor y exportación). readFile() lo usa.
+class Reader {
+public:
+    Reader();
+    ~Reader();
+    Reader(const Reader&) = delete;
+    Reader& operator=(const Reader&) = delete;
+
+    // Abre el archivo y reconoce el formato; false (con error()) si no puede.
+    bool open(const QString& path);
+    Format format() const { return m_format; }
+    QString error() const { return m_error; }
+    // Siguiente fila legible; false al final. Las ilegibles se saltan y se cuentan.
+    bool next(SensorData& s);
+    int skippedLines() const { return m_skipped; }
+    // Progreso de la lectura (bytes).
+    qint64 bytesRead() const;
+    qint64 totalBytes() const;
+
+private:
+    bool nextLine(QString& line);
+
+    struct State;
+    State* m = nullptr;
+    Format m_format = Format::Unknown;
+    QString m_error;
+    int m_skipped = 0;
+};
 
 } // namespace TelemetryCsv
 
