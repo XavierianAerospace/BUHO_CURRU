@@ -2,7 +2,7 @@
 // Implementa la MISMA interfaz (Header_Files/SerialReader.h) sin tocar ningún
 // puerto serie: registra los intentos de apertura y siempre "falla", como
 // ocurre en un equipo sin el dispositivo conectado.
-#include "SerialReader.h"
+#include "infrastructure/serial/SerialReader.h"
 #include "FakeProbes.h"
 
 namespace buho_test {

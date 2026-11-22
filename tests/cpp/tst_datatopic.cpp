@@ -4,7 +4,7 @@
 // escuchaba en 0.0.0.0:5000 y abrirlo habría disparado el aviso del Firewall de
 // Windows. Ahora escucha solo en 127.0.0.1, así que se prueba el servidor real
 // (con un puerto asignado por el sistema vía BUHO_TOPIC_PORT=0).
-#include "DataTopic.h"
+#include "infrastructure/publish/DataTopic.h"
 
 #include <QSignalSpy>
 #include <QTcpSocket>

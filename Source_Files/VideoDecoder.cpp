@@ -39,6 +39,7 @@ void VideoDecoder::initCodec() {
 }
 
 void VideoDecoder::initDecoder(AVCodecParameters* params) {
+    Q_UNUSED(params); // solo se usa con HAS_FFMPEG
 #ifdef HAS_FFMPEG
     if (!m_codecCtx || !params) return;
 
@@ -61,6 +62,7 @@ void VideoDecoder::initDecoder(AVCodecParameters* params) {
 }
 
 void VideoDecoder::decodePacket(AVPacket* packet) {
+    Q_UNUSED(packet); // solo se usa con HAS_FFMPEG
 #ifdef HAS_FFMPEG
     if (!m_codecCtx || !packet) return;
 

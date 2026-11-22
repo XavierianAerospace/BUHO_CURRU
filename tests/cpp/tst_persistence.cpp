@@ -5,8 +5,8 @@
 // archivo vacío en disco hasta el cierre (DAT-03) y grabación con una línea no
 // CSV al principio (DAT-11). Ahora exigen lo contrario.
 #include "BuhoTestSupport.h"
-#include "SessionWriter.h"
-#include "TelemetryCsv.h"
+#include "infrastructure/storage/SessionWriter.h"
+#include "infrastructure/storage/TelemetryCsv.h"
 
 #include <QRegularExpression>
 #include <QtTest>

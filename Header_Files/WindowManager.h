@@ -6,7 +6,7 @@
 #include <QPointer>
 #include <QProcess>
 #include "SensorManager.h"
-#include "data/SessionWriter.h"
+#include "infrastructure/storage/SessionWriter.h"
 
 class Widget;
 class Graph3DWindow;

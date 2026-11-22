@@ -18,7 +18,6 @@ private slots:
     void updateTimerLabel(const QString& tiempo);
     void updateReceptionStatus(bool enabled);
     void updateModoArchivo(bool enabled, const QString& fileName);
-    void updateSerialConfig(const QString& port, int baud, bool ok);
 
     void onBtnRecordClicked();
     void onBtnStopClicked();

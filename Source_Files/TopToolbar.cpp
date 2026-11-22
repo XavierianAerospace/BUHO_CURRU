@@ -2,7 +2,7 @@
 #include "WindowManager.h"
 #include "widget.h"
 #include "Graph3DWindow.h"
-#include "data/DataPaths.h"
+#include "infrastructure/storage/DataPaths.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -217,9 +217,6 @@ void TopToolbar::updateModoArchivo(bool enabled, const QString& fileName) {
         btnStop->setEnabled(false);
         labelTiempo->setText("Tiempo: " + WindowManager::instance()->sessionTimerTexto());
     }
-}
-
-void TopToolbar::updateSerialConfig(const QString& port, int baud, bool ok) {
 }
 
 void TopToolbar::onBtnRecordClicked() {

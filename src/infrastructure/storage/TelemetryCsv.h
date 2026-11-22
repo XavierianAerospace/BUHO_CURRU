@@ -1,7 +1,7 @@
 #ifndef TELEMETRYCSV_H
 #define TELEMETRYCSV_H
 
-#include "SensorData.h"
+#include "core/telemetry/SensorData.h"
 
 #include <QByteArray>
 #include <QString>

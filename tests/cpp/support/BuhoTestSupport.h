@@ -1,8 +1,8 @@
 // Utilidades compartidas por las pruebas.
 #pragma once
 
-#include "DataCleaner.h"
-#include "SensorData.h"
+#include "core/quality/DataCleaner.h"
+#include "core/telemetry/SensorData.h"
 
 #include <QByteArray>
 #include <QDir>

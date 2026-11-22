@@ -1,7 +1,7 @@
 #ifndef SESSIONWRITER_H
 #define SESSIONWRITER_H
 
-#include "SensorData.h"
+#include "core/telemetry/SensorData.h"
 
 #include <QByteArray>
 #include <QDateTime>

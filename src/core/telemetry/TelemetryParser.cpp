@@ -1,4 +1,4 @@
-#include "TelemetryParser.h"
+#include "core/telemetry/TelemetryParser.h"
 
 #include <QList>
 

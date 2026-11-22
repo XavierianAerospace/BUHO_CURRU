@@ -1,4 +1,4 @@
-#include "DataTopic.h"
+#include "infrastructure/publish/DataTopic.h"
 #include <QDebug>
 
 DataTopic* DataTopic::m_instance = nullptr;

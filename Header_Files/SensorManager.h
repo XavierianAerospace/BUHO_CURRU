@@ -1,10 +1,10 @@
 #ifndef SENSORMANAGER_H
 #define SENSORMANAGER_H
 
-#include "SensorData.h"
-#include "SerialReader.h"
-#include "DataCleaner.h"
-#include "SessionWriter.h"
+#include "core/telemetry/SensorData.h"
+#include "infrastructure/serial/SerialReader.h"
+#include "core/quality/DataCleaner.h"
+#include "infrastructure/storage/SessionWriter.h"
 
 #include <vector>
 #include <QElapsedTimer>

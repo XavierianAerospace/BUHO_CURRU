@@ -2,7 +2,7 @@
 #define WIDGET_H
 
 #include "SensorManager.h"
-#include "data/SensorData.h"
+#include "core/telemetry/SensorData.h"
 #include "WindowManager.h"
 #include "TopToolbar.h"
 

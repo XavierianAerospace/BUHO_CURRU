@@ -1,7 +1,7 @@
 #ifndef DATACLEANER_H
 #define DATACLEANER_H
 
-#include "SensorData.h"
+#include "core/telemetry/SensorData.h"
 
 #include <deque>
 #include <map>

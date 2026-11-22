@@ -13,7 +13,7 @@
 #include "BuhoTestSupport.h"
 #include "FakeProbes.h"
 #include "SensorManager.h"
-#include "TelemetryCsv.h"
+#include "infrastructure/storage/TelemetryCsv.h"
 
 #include <QElapsedTimer>
 #include <QSignalSpy>

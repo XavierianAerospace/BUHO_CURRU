@@ -7,6 +7,7 @@ endif()
 
 set(INSTALL_EXAMPLEDIR "${INSTALL_EXAMPLESDIR}/charts/GUI_FRECCIA")
 
+# Qt 3D se retiró en la Etapa 2 (ARQ-09): estaba requerido y enlazado sin ningún uso.
 find_package(Qt6 REQUIRED COMPONENTS
     Charts
     Core
@@ -14,15 +15,26 @@ find_package(Qt6 REQUIRED COMPONENTS
     Widgets
     SerialPort
     DataVisualization
-    3DCore
-    3DExtras
-    3DRender
-    3DInput
-    3DLogic
-    3DAnimation
     Network
     OpenGLWidgets
 )
+
+# Avisos del compilador (COD-10). En la CI se tratan como errores
+# (preset ci-windows: BUHO_WARNINGS_AS_ERRORS=ON).
+option(BUHO_WARNINGS_AS_ERRORS "Tratar los avisos del compilador como errores" OFF)
+function(buho_enable_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+        if(BUHO_WARNINGS_AS_ERRORS)
+            target_compile_options(${target} PRIVATE /WX)
+        endif()
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
+        if(BUHO_WARNINGS_AS_ERRORS)
+            target_compile_options(${target} PRIVATE -Werror)
+        endif()
+    endif()
+endfunction()
 
 find_package(OpenGL REQUIRED)
 
@@ -71,11 +83,13 @@ endif()
 
 qt_standard_project_setup()
 
+# Núcleo (buho_core) y adaptador de persistencia (buho_storage).
+add_subdirectory(src)
+
 qt_add_executable(GUI_FRECCIA
   Source_Files/main.cpp
   Source_Files/widget.cpp
   Source_Files/SensorManager.cpp
-  Source_Files/SerialReader.cpp
   Source_Files/Graph3DWindow.cpp
   Source_Files/InicioWindow.cpp
   Source_Files/WindowManager.cpp
@@ -85,16 +99,15 @@ qt_add_executable(GUI_FRECCIA
   Source_Files/VideoDecoder.cpp
   Source_Files/VideoSubsystem.cpp
 
-  Source_Files/data/DataCleaner.cpp
-  Source_Files/data/DataPaths.cpp
-  Source_Files/data/SessionWriter.cpp
-  Source_Files/data/TelemetryCsv.cpp
-  Source_Files/data/TelemetryParser.cpp
-  Source_Files/data/DataTopic.cpp
+  # Adaptadores que todavía viven en el ejecutable (pasan a bibliotecas al
+  # introducir sus puertos).
+  src/infrastructure/serial/SerialReader.h
+  src/infrastructure/serial/SerialReader.cpp
+  src/infrastructure/publish/DataTopic.h
+  src/infrastructure/publish/DataTopic.cpp
 
   Header_Files/widget.h
   Header_Files/SensorManager.h
-  Header_Files/SerialReader.h
   Header_Files/Graph3DWindow.h
   Header_Files/InicioWindow.h
   Header_Files/WindowManager.h
@@ -103,16 +116,12 @@ qt_add_executable(GUI_FRECCIA
   Header_Files/VideoManager.h
   Header_Files/VideoDecoder.h
   Header_Files/VideoSubsystem.h
-
-  Header_Files/data/DataCleaner.h
-  Header_Files/data/DataPaths.h
-  Header_Files/data/SessionWriter.h
-  Header_Files/data/TelemetryCsv.h
-  Header_Files/data/TelemetryParser.h
-  Header_Files/data/SensorData.h
-  Header_Files/data/DataTopic.h
-  Header_Files/data/RangeChecker.h
 )
+target_include_directories(GUI_FRECCIA PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/Header_Files
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+buho_enable_warnings(GUI_FRECCIA)
 
 # Iconos y GIF compilados en el ejecutable (ARQ-08): ":/assets/...".
 qt_add_resources(GUI_FRECCIA_RESOURCES resources.qrc)
@@ -142,11 +151,6 @@ configure_file(
 
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/assets/model)
 
-include_directories(
-    ${CMAKE_CURRENT_SOURCE_DIR}/Header_Files
-    ${CMAKE_CURRENT_SOURCE_DIR}/Header_Files/data
-)
-
 set_target_properties(GUI_FRECCIA PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE
@@ -154,18 +158,14 @@ set_target_properties(GUI_FRECCIA PROPERTIES
 )
 
 target_link_libraries(GUI_FRECCIA PUBLIC
+    buho_core
+    buho_storage
     Qt::Charts
     Qt::Core
     Qt::Gui
     Qt::Widgets
     Qt::SerialPort
     Qt::DataVisualization
-    Qt::3DCore
-    Qt::3DExtras
-    Qt::3DRender
-    Qt::3DInput
-    Qt::3DLogic
-    Qt::3DAnimation
     Qt::Network
     Qt::OpenGLWidgets
     OpenGL::GL

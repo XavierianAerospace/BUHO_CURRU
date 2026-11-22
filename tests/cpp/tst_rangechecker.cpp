@@ -6,7 +6,7 @@
 //           BUHO_PRESSURE_WARN / BUHO_PRESSURE_CRIT (pressureThresholdsAreConfigurable)
 //   El yaw se evalúa como desviación (±45°/±60°) aunque es un rumbo de 0–360°
 //   Las claves son nombres de UI con tilde: "Presion" sin tilde no se evalúa
-#include "RangeChecker.h"
+#include "core/quality/RangeChecker.h"
 
 #include <QtTest>
 

@@ -15,7 +15,7 @@ Verificados en el equipo de la auditoría:
 
 | Herramienta | Versión | Dónde se obtiene |
 |---|---|---|
-| Qt | 6.7.3 MinGW 64 bits, con los módulos Charts, Data Visualization, Serial Port y Qt 3D | Instalador en línea de Qt |
+| Qt | 6.7.3 MinGW 64 bits, con los módulos Charts, Data Visualization y Serial Port (Qt 3D ya no es necesario) | Instalador en línea de Qt |
 | Compilador | MinGW 11.2 (`C:\Qt\Tools\mingw1120_64`) | Instalador de Qt (Tools) |
 | CMake | ≥ 3.25 (la que trae Qt: 3.30.5) | Instalador de Qt (Tools) |
 | Ninja | la que trae Qt | Instalador de Qt (Tools) |
@@ -98,14 +98,18 @@ La CI de GitHub ([`.github/workflows/ci-windows.yml`](.github/workflows/ci-windo
 
 | Carpeta | Contenido |
 |---|---|
-| `Source_Files/`, `Header_Files/` | Aplicación C++ (ventanas, adquisición, datos, video) |
+| `src/core/` | Núcleo `buho_core`: telemetría y calidad. Solo QtCore; la prueba `core_dependencies` lo comprueba |
+| `src/infrastructure/` | Adaptadores: persistencia (`buho_storage`), puerto serie, publicación TCP |
+| `Source_Files/`, `Header_Files/` | Aplicación Qt Widgets: ventanas, adquisición, video |
 | `Source_Files/PyWindow/` | Mapa offline (Flask + pywebview + CesiumJS) |
 | `Source_Py/` | Visor heredado `FRECCIA_XAE` (PyQt6) |
 | `assets/` | Recursos gráficos y modelo STL |
-| `tests/` | Pruebas de caracterización C++ y Python, *fixtures* |
+| `tests/` | Pruebas C++ y Python, *fixtures* |
 | `tools/` | Herramientas de prueba |
 | `docs/` | Auditoría, arquitectura objetivo, plan de modernización |
-| `Others/`, `src/`, `include/` | Prototipos y utilidades anteriores (sin cambios) |
+| `Others/` | Utilidades anteriores (sin cambios) |
+
+El prototipo «Atenea» (`src/*.cpp`, `include/`, `data/gps_log.csv`), que no se compilaba, se retiró en la Etapa 2 (COD-09); queda archivado en la etiqueta `archive/legacy-2026-11`.
 
 ## Ramas
 

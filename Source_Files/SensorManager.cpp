@@ -1,7 +1,7 @@
 #include "SensorManager.h"
-#include "TelemetryCsv.h"
-#include "TelemetryParser.h"
-#include "data/DataTopic.h"
+#include "infrastructure/storage/TelemetryCsv.h"
+#include "core/telemetry/TelemetryParser.h"
+#include "infrastructure/publish/DataTopic.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

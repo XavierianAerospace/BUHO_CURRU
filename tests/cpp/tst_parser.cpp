@@ -1,6 +1,6 @@
 // Parser estricto de la trama serie (Source_Files/data/TelemetryParser.cpp) — Etapa 1, DAT-08.
 #include "BuhoTestSupport.h"
-#include "TelemetryParser.h"
+#include "core/telemetry/TelemetryParser.h"
 
 #include <QtTest>
 

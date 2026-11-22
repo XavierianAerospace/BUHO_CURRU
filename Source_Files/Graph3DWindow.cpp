@@ -1,6 +1,6 @@
 #include "Graph3DWindow.h"
-#include "SensorData.h"
-#include "data/DataTopic.h"
+#include "core/telemetry/SensorData.h"
+#include "infrastructure/publish/DataTopic.h"
 #include "WindowManager.h"
 #include "VideoSubsystem.h"
 
@@ -14,16 +14,6 @@
 #include <QtDataVisualization/QScatterDataProxy>
 #include <QtDataVisualization/QScatterDataItem>
 
-#include <Qt3DExtras/Qt3DWindow>
-#include <Qt3DCore/QEntity>
-#include <Qt3DExtras/QOrbitCameraController>
-#include <Qt3DExtras/QPhongMaterial>
-#include <Qt3DRender/QCamera>
-#include <Qt3DRender/QMesh>
-#include <Qt3DExtras/QForwardRenderer>
-#include <Qt3DExtras/QPhongAlphaMaterial>
-#include <Qt3DCore/QTransform>
-#include <Qt3DRender/QPointLight>
 
 Graph3DWindow::Graph3DWindow(SensorManager* manager, QWidget* parent)
     : QWidget(parent), m_sensorManager(manager) {

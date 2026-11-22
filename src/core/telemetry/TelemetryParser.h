@@ -1,7 +1,7 @@
 #ifndef TELEMETRYPARSER_H
 #define TELEMETRYPARSER_H
 
-#include "SensorData.h"
+#include "core/telemetry/SensorData.h"
 
 #include <QByteArray>
 

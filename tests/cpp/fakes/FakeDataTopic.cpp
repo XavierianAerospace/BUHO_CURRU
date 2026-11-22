@@ -1,7 +1,7 @@
 // Doble de prueba de DataTopic (Source_Files/data/DataTopic.cpp).
 // Implementa la MISMA interfaz (Header_Files/data/DataTopic.h) sin abrir el
 // servidor TCP en 0.0.0.0:5000: registra cada publicación para inspeccionarla.
-#include "DataTopic.h"
+#include "infrastructure/publish/DataTopic.h"
 #include "FakeProbes.h"
 
 namespace buho_test {

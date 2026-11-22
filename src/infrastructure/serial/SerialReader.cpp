@@ -1,4 +1,4 @@
-#include "SerialReader.h"
+#include "infrastructure/serial/SerialReader.h"
 #include <QtSerialPort/QSerialPortInfo>
 
 SerialReader::SerialReader(QObject* parent)

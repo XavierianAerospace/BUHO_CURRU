@@ -25,13 +25,7 @@
 #include <QtDataVisualization/QScatterDataItem>
 #include <QGridLayout>
 
-// Qt 3D
-#include <Qt3DCore/QEntity>
-#include <Qt3DCore/QTransform>
-#include <Qt3DExtras/Qt3DWindow>
 #include <QCoreApplication>
-#include <Qt3DExtras/QOrbitCameraController>
-#include <Qt3DRender/QCamera>
 
 class PiPContainer : public QFrame {
     Q_OBJECT
@@ -140,9 +134,6 @@ private:
 
 
     // === Series y ejes para gráfica 3D ===
-    Qt3DCore::QEntity* rootEntity;
-    Qt3DCore::QTransform* rocketTransform;
-    Qt3DExtras::Qt3DWindow* view3D;
     QWidget* container3DModel;
 
     // === Métodos ===

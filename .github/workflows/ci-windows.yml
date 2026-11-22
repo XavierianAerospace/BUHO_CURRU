@@ -37,7 +37,7 @@ jobs:
           host: windows
           target: desktop
           arch: win64_mingw
-          modules: qtcharts qtdatavis3d qtserialport qt3d
+          modules: qtcharts qtdatavis3d qtserialport
           # tools_mingw90 contiene qt.tools.win64_mingw900 = GCC 11.2 (carpeta mingw1120_64)
           tools: tools_mingw90 tools_ninja
           cache: true

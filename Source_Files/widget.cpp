@@ -1,8 +1,8 @@
 #include "widget.h"
 #include "Graph3DWindow.h"
-#include "data/SensorData.h"
-#include "data/RangeChecker.h"
-#include "data/DataTopic.h"
+#include "core/telemetry/SensorData.h"
+#include "core/quality/RangeChecker.h"
+#include "infrastructure/publish/DataTopic.h"
 #include "WindowManager.h"
 #include "TopToolbar.h"
 

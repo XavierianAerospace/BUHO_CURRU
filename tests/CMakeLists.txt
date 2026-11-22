@@ -1,40 +1,15 @@
-# Pruebas de caracterización (Etapa 0, hallazgo PRU-01).
+# Pruebas (Etapa 0: caracterización; Etapa 1: defectos corregidos; Etapa 2: núcleo).
 #
-# Compilan el código de producción SIN MODIFICARLO y fijan su comportamiento
-# actual, incluidos los defectos medidos en la auditoría (E1–E8). Cuando la
-# Etapa 1 corrija un defecto, la prueba correspondiente se invierte en el mismo
-# cambio: así ninguna corrección pasa sin evidencia.
-#
-# Las únicas piezas sustituidas son los bordes de hardware y red de
-# SensorManager (DataTopic y SerialReader), mediante dobles de prueba que se
-# enlazan en lugar de los originales: las pruebas nunca abren COM3 ni el
-# puerto TCP 5000.
+# Las pruebas enlazan las MISMAS bibliotecas que la aplicación (buho_core,
+# buho_storage): no hay copias del código de producción. Los bordes de hardware y
+# red de SensorManager (DataTopic y SerialReader) se sustituyen por dobles de
+# prueba que se enlazan en lugar de los originales: las pruebas nunca abren COM3
+# ni el puerto TCP 5000.
 
 find_package(Qt6 REQUIRED COMPONENTS Core Network SerialPort Test)
 
 set(BUHO_ROOT "${PROJECT_SOURCE_DIR}")
 set(BUHO_FIXTURES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
-
-# Código de producción bajo prueba (capa de datos).
-add_library(buho_data_under_test STATIC
-    ${BUHO_ROOT}/Source_Files/data/DataCleaner.cpp
-    ${BUHO_ROOT}/Source_Files/data/DataPaths.cpp
-    ${BUHO_ROOT}/Source_Files/data/SessionWriter.cpp
-    ${BUHO_ROOT}/Source_Files/data/TelemetryCsv.cpp
-    ${BUHO_ROOT}/Source_Files/data/TelemetryParser.cpp
-    ${BUHO_ROOT}/Header_Files/data/DataCleaner.h
-    ${BUHO_ROOT}/Header_Files/data/DataPaths.h
-    ${BUHO_ROOT}/Header_Files/data/SessionWriter.h
-    ${BUHO_ROOT}/Header_Files/data/TelemetryCsv.h
-    ${BUHO_ROOT}/Header_Files/data/TelemetryParser.h
-    ${BUHO_ROOT}/Header_Files/data/SensorData.h
-)
-target_include_directories(buho_data_under_test PUBLIC
-    ${BUHO_ROOT}/Header_Files
-    ${BUHO_ROOT}/Header_Files/data
-)
-target_link_libraries(buho_data_under_test PUBLIC Qt6::Core)
-target_compile_features(buho_data_under_test PUBLIC cxx_std_17)
 
 # Directorios con las DLL que necesitan las pruebas al ejecutarse en Windows
 # (Qt y runtime de MinGW), por si se invoca ctest fuera de los presets.
@@ -47,47 +22,53 @@ function(buho_add_qtest name)
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/support)
     target_link_libraries(${name} PRIVATE Qt6::Test ${T_LIBS})
     target_compile_definitions(${name} PRIVATE BUHO_FIXTURES_DIR="${BUHO_FIXTURES_DIR}")
+    buho_enable_warnings(${name})
     # Salida TAP por stdout: en Windows, el formato txt de Qt Test se envía a
     # OutputDebugString cuando el proceso no tiene consola (CI, IDE) y se pierde.
     # El JUnit XML queda en <build>/test-results para publicarlo en la CI.
     add_test(NAME ${name} COMMAND ${name}
         -o -,tap
         -o ${CMAKE_BINARY_DIR}/test-results/${name}.xml,junitxml)
-    set_tests_properties(${name} PROPERTIES LABELS "characterization")
+    set_tests_properties(${name} PROPERTIES LABELS "unit")
     if(WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT_MODIFICATION
             "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>;PATH=path_list_prepend:${BUHO_COMPILER_BIN_DIR}")
     endif()
 endfunction()
 
+# Regla de dependencias del núcleo (ADR-0001).
+add_test(NAME core_dependencies
+    COMMAND ${CMAKE_COMMAND} -DCORE_DIR=${BUHO_ROOT}/src/core
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/check_core_dependencies.cmake)
+set_tests_properties(core_dependencies PROPERTIES LABELS "architecture")
+
 buho_add_qtest(tst_datacleaner
     SOURCES cpp/tst_datacleaner.cpp
-    LIBS buho_data_under_test)
-
-buho_add_qtest(tst_persistence
-    SOURCES cpp/tst_persistence.cpp
-    LIBS buho_data_under_test)
-
-buho_add_qtest(tst_sensordata
-    SOURCES cpp/tst_sensordata.cpp
-    LIBS buho_data_under_test)
-
-buho_add_qtest(tst_rangechecker
-    SOURCES cpp/tst_rangechecker.cpp ${BUHO_ROOT}/Header_Files/data/RangeChecker.h
-    LIBS buho_data_under_test)
+    LIBS buho_core)
 
 buho_add_qtest(tst_parser
     SOURCES cpp/tst_parser.cpp
-    LIBS buho_data_under_test)
+    LIBS buho_core)
+
+buho_add_qtest(tst_sensordata
+    SOURCES cpp/tst_sensordata.cpp
+    LIBS buho_core)
+
+buho_add_qtest(tst_rangechecker
+    SOURCES cpp/tst_rangechecker.cpp
+    LIBS buho_core)
+
+buho_add_qtest(tst_persistence
+    SOURCES cpp/tst_persistence.cpp
+    LIBS buho_storage)
 
 # DataTopic real: escucha en 127.0.0.1 con un puerto libre (BUHO_TOPIC_PORT=0).
 buho_add_qtest(tst_datatopic
     SOURCES
         cpp/tst_datatopic.cpp
-        ${BUHO_ROOT}/Source_Files/data/DataTopic.cpp
-        ${BUHO_ROOT}/Header_Files/data/DataTopic.h
-    LIBS Qt6::Network)
-target_include_directories(tst_datatopic PRIVATE ${BUHO_ROOT}/Header_Files/data)
+        ${BUHO_ROOT}/src/infrastructure/publish/DataTopic.cpp
+        ${BUHO_ROOT}/src/infrastructure/publish/DataTopic.h
+    LIBS buho_core Qt6::Network)
 
 # SensorManager real + dobles de DataTopic y SerialReader (sin red ni puerto serie).
 set(BUHO_SENSORMANAGER_WITH_FAKES
@@ -96,23 +77,25 @@ set(BUHO_SENSORMANAGER_WITH_FAKES
     cpp/fakes/FakeProbes.h
     ${BUHO_ROOT}/Source_Files/SensorManager.cpp
     ${BUHO_ROOT}/Header_Files/SensorManager.h
-    ${BUHO_ROOT}/Header_Files/SerialReader.h
-    ${BUHO_ROOT}/Header_Files/data/DataTopic.h)
+    ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    ${BUHO_ROOT}/src/infrastructure/publish/DataTopic.h)
 
 buho_add_qtest(tst_sensormanager
     SOURCES cpp/tst_sensormanager.cpp ${BUHO_SENSORMANAGER_WITH_FAKES}
-    LIBS buho_data_under_test Qt6::Network Qt6::SerialPort)
-target_include_directories(tst_sensormanager PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+    LIBS buho_storage Qt6::Network Qt6::SerialPort)
+target_include_directories(tst_sensormanager PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes ${BUHO_ROOT}/Header_Files)
 
 # Proceso auxiliar que reproduce el ciclo de vida de producción: SensorManager
 # se crea con new y nunca se destruye (main.cpp).
 add_executable(buho_exit_probe cpp/exit_probe.cpp ${BUHO_SENSORMANAGER_WITH_FAKES})
 target_include_directories(buho_exit_probe PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/support ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
-target_link_libraries(buho_exit_probe PRIVATE buho_data_under_test Qt6::Network Qt6::SerialPort)
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/support ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes ${BUHO_ROOT}/Header_Files)
+target_link_libraries(buho_exit_probe PRIVATE buho_storage Qt6::Network Qt6::SerialPort)
+buho_enable_warnings(buho_exit_probe)
 
 buho_add_qtest(tst_session_exit
     SOURCES cpp/tst_session_exit.cpp
-    LIBS buho_data_under_test)
+    LIBS buho_core)
 add_dependencies(tst_session_exit buho_exit_probe)
 target_compile_definitions(tst_session_exit PRIVATE BUHO_EXIT_PROBE="$<TARGET_FILE:buho_exit_probe>")
