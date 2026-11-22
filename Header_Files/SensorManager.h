@@ -39,6 +39,8 @@ public:
     QString sessionDirectory() const { return m_session.directory(); }
     bool isReplaying() const { return m_replaying; }
     TelemetryBus* bus() const { return m_bus; }
+    QString currentPort() const { return currentPort_; }
+    int currentBaud() const { return currentBaud_; }
     QString lastError() const { return m_lastError; }
 
 public slots:

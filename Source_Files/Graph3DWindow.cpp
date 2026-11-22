@@ -15,17 +15,17 @@
 #include <QtDataVisualization/QScatterDataItem>
 
 
-Graph3DWindow::Graph3DWindow(SensorManager* manager, QWidget* parent)
-    : QWidget(parent), m_sensorManager(manager) {
+Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
+    : QWidget(parent), m_wm(windows), m_sensorManager(windows->sensorManager()) {
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
     setWindowTitle("FRECCIA_XAE - Gráficas 3D y OSM");
-    WindowManager::instance()->registerGraph3D(this);
+    m_wm->registerGraph3D(this);
 
     QVBoxLayout* globalLayout = new QVBoxLayout(this);
     globalLayout->setContentsMargins(0, 0, 0, 0);
     globalLayout->setSpacing(0);
 
-    m_topToolbar = new TopToolbar(this);
+    m_topToolbar = new TopToolbar(m_wm, this);
     globalLayout->addWidget(m_topToolbar);
 
     m_centralWidget = new QWidget();
@@ -61,8 +61,9 @@ Graph3DWindow::Graph3DWindow(SensorManager* manager, QWidget* parent)
         connect(cam, &CameraWidget::clicked, this, &Graph3DWindow::toggleCameraMaximize);
     }
 
-    // === Conexión a VideoSubsystem central ===
-    connect(VideoSubsystem::instance(), &VideoSubsystem::frameReady, this, [=](int camId, const QImage& frame) {
+    // === Video: subsistema creado por la raíz de composición ===
+    VideoSubsystem* video = m_wm->videoSubsystem();
+    if (video) connect(video, &VideoSubsystem::frameReady, this, [=](int camId, const QImage& frame) {
         if (camId == 1 && m_camera1) m_camera1->setFrame(frame);
         if (camId == 2 && m_camera2) m_camera2->setFrame(frame);
         if (camId == 3 && m_camera3) m_camera3->setFrame(frame);
@@ -70,10 +71,12 @@ Graph3DWindow::Graph3DWindow(SensorManager* manager, QWidget* parent)
     });
 
     // Iniciar canales independientes
-    VideoSubsystem::instance()->start(1, 5600);
-    VideoSubsystem::instance()->start(2, 5601);
-    VideoSubsystem::instance()->start(3, 5602);
-    VideoSubsystem::instance()->start(4, 5603);
+    if (video) {
+        video->start(1, 5600);
+        video->start(2, 5601);
+        video->start(3, 5602);
+        video->start(4, 5603);
+    }
 
     // === Gráfico 3D ===
     scatterGraph = new Q3DScatter();
@@ -158,7 +161,7 @@ Graph3DWindow::Graph3DWindow(SensorManager* manager, QWidget* parent)
         xIndex3D++;
     });
 
-    connect(WindowManager::instance(), &WindowManager::dataResetRequested, this, &Graph3DWindow::resetData);
+    connect(m_wm, &WindowManager::dataResetRequested, this, &Graph3DWindow::resetData);
 }
 
 void Graph3DWindow::resetData()

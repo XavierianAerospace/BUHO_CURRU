@@ -27,6 +27,8 @@
 
 #include <QCoreApplication>
 
+class WindowManager;
+
 class PiPContainer : public QFrame {
     Q_OBJECT
 public:
@@ -94,7 +96,9 @@ class Graph3DWindow : public QWidget {
     Q_OBJECT
 
 public:
-    explicit Graph3DWindow(SensorManager* manager, QWidget* parent = nullptr);
+    // Etapa 2: recibe el coordinador de la aplicación por constructor (antes
+    // usaba los singletons WindowManager y VideoSubsystem).
+    explicit Graph3DWindow(WindowManager* windows, QWidget* parent = nullptr);
 
 public slots:
     void resetData();
@@ -106,6 +110,7 @@ private:
     enum MaximizeMode { Grid, Cam1, Cam2, Cam3, Cam4, Graph3D };
     MaximizeMode m_maximizeMode = Grid;
 
+    WindowManager* m_wm = nullptr;
     SensorManager* m_sensorManager = nullptr;
     TopToolbar* m_topToolbar = nullptr;
     CameraWidget* m_camera1 = nullptr;

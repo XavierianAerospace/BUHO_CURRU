@@ -8,11 +8,13 @@
 #include <QHBoxLayout>
 #include <QProcess> 
 
+class WindowManager;
+
 class InicioWindow : public QWidget {
     Q_OBJECT
 
 public:
-    explicit InicioWindow(QWidget* parent = nullptr);
+    explicit InicioWindow(WindowManager* windows, QWidget* parent = nullptr);
 
 signals:
     void iniciar(bool abrir2D, bool abrir3D);
@@ -30,6 +32,7 @@ private:
     QPushButton* btnExit;
     QLabel* gifLabel;
     QProcess* process;
+    WindowManager* m_wm = nullptr;
 
     void setupStyle();
 };

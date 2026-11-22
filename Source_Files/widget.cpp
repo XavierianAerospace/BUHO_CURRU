@@ -3,6 +3,7 @@
 #include "core/telemetry/SensorData.h"
 #include "core/quality/RangeChecker.h"
 #include "core/bus/TelemetryBus.h"
+#include "core/session/SessionClock.h"
 #include "WindowManager.h"
 #include "TopToolbar.h"
 
@@ -39,18 +40,12 @@
 #include <QFile>
 #include <QTextStream>
 
-static Widget* ventanaUnica = nullptr;
-
-Widget::Widget(SensorManager* manager, QWidget* parent)
-    : QWidget(parent), m_sensorManager(manager) {
+Widget::Widget(WindowManager* windows, QWidget* parent)
+    : QWidget(parent), m_wm(windows), m_sensorManager(windows->sensorManager()) {
     
-    // === Verificación de instancia única ===
-    if (ventanaUnica && ventanaUnica != this) {
-        close();
-        return;
-    }
-    ventanaUnica = this;
-    WindowManager::instance()->registerWidget(this);
+    // La instancia única la controla quien crea la ventana (TopToolbar consulta
+    // WindowManager::widget()); ya no se fuerza en el constructor (COD-08).
+    m_wm->registerWidget(this);
 
     for (int i = 0; i < 8; ++i) labelStatus[i] = nullptr;
     for (int i = 0; i < 6; ++i) labelServos[i] = nullptr;
@@ -68,7 +63,7 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
 
     // === Menu and Toolbar ===
-    m_topToolbar = new TopToolbar(this);
+    m_topToolbar = new TopToolbar(m_wm, this);
 
     // === Añadir barra al layout principal ===
     QVBoxLayout* globalLayout = new QVBoxLayout(this);
@@ -534,29 +529,10 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
 
         labelRaw->setText("Paquete: " + d.serialize());   // el texto que reciben los clientes TCP
 
-        if (!modoArchivo_) {
-            if (timeoutTimer) timeoutTimer->start();
-
-            if (!tiempoIniciado) {
-                m_accumulatedSecs = 0;
-                tiempoIniciado = true;
-                labelStatus[1]->setText(QTime::currentTime().toString("hh:mm:ss"));
-                if (timer) timer->start(1000);
-            } else if (timer && !timer->isActive()) {
-                timer->start(1000);
-                qDebug() << "Señal recuperada. Reanudando cronómetro.";
-            }
-        }
-
         ++m_sampleIndex;
         // La grabación (REC) ya no pasa por esta ventana: WindowManager recibe las
         // muestras de SensorManager con precisión completa (DAT-11).
     }, Qt::QueuedConnection);
-
-    this->timer = new QTimer(this);
-    timeoutTimer = new QTimer(this);
-    timeoutTimer->setInterval(30000);
-    timeoutTimer->setSingleShot(true);
 
     // Indicador "Conexión" (UI-01): tramas recibidas en el último segundo.
     m_rateTimer = new QTimer(this);
@@ -570,24 +546,14 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
     });
     m_rateTimer->start(1000);
 
-    connect(timer, &QTimer::timeout, this, [this]() {
-        if (modoArchivo_) return;
-        m_accumulatedSecs++;
-        QTime t(0, 0);
-        t = t.addSecs(m_accumulatedSecs);
-        WindowManager::instance()->setSessionTimerText(t.toString("hh:mm:ss"));
-    });
-    
-    connect(timeoutTimer, &QTimer::timeout, this, [this]() {
-        qWarning() << "No se han recibido datos en 30 segundos. Deteniendo el contador.";
-        if (timer->isActive()) {
-            timer->stop();
-            WindowManager::instance()->setSessionTimerText("Señal perdida. Cronómetro detenido.");
-        }
+    // "T. Inicio": hora de la primera muestra de la sesión, que ahora lleva el
+    // SessionClock de WindowManager (ARQ-02: el cronómetro ya no depende de esta ventana).
+    connect(m_wm->sessionClock(), &SessionClock::started, this, [this](const QDateTime& inicio) {
+        if (labelStatus[1]) labelStatus[1]->setText(inicio.time().toString("hh:mm:ss"));
     });
 
-    connect(WindowManager::instance(), &WindowManager::dataResetRequested, this, &Widget::resetCharts);
-    connect(WindowManager::instance(), &WindowManager::modoArchivoChanged, this, [this](bool enabled, const QString& fileName){
+    connect(m_wm, &WindowManager::dataResetRequested, this, &Widget::resetCharts);
+    connect(m_wm, &WindowManager::modoArchivoChanged, this, [this](bool enabled, const QString& fileName){
          modoArchivo_ = enabled;
          if (enabled) {
               if (labelCom)  { labelCom->setText(" No aplica");        labelCom->setProperty("fileMode", true); }
@@ -602,11 +568,6 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
 }
 
 void Widget::resetCharts() {
-        tiempoIniciado = false;
-        m_accumulatedSecs = 0;
-        if (timer && timer->isActive()) timer->stop();
-        if (timeoutTimer && timeoutTimer->isActive()) timeoutTimer->stop();
-
         for (auto* chartView : findChildren<QChartView*>()) {
             if (auto* chart = chartView->chart()) {
                 for (auto* s : chart->series()) {
@@ -645,128 +606,11 @@ void Widget::resetCharts() {
 
         resetTimeBase_ = true;
 
-        if (WindowManager::instance()->graph3D()) {
-            WindowManager::instance()->graph3D()->resetData();
+        if (m_wm->graph3D()) {
+            m_wm->graph3D()->resetData();
         }
 }
 
 void Widget::abrirVentana3DDesdeExterno() {}
-
-void Widget::abrirDialogoSerial() {
-    auto leerPuertoActual = [this]() -> QString {
-        QString txt = labelCom && !labelCom->text().isEmpty() ? labelCom->text() : QString();
-        if (txt.startsWith("COM: ")) txt = txt.mid(5);
-        txt.replace(" (error)", "");
-        return txt.trimmed();
-    };
-    auto leerBaudActual = [this]() -> int {
-        QString txt = labelBaud && !labelBaud->text().isEmpty() ? labelBaud->text() : QString();
-        txt.replace("Velocidad:", "").remove(' ');
-        bool ok = false; int b = txt.toInt(&ok);
-        return ok ? b : 115200;
-    };
-
-    QDialog dlg(this);
-    dlg.setWindowTitle("Configurar puerto serie");
-    dlg.setModal(true);
-    dlg.resize(360, 120); 
-
-    auto* cbOS      = new QComboBox(&dlg);
-    auto* cbPuertos = new QComboBox(&dlg);
-    auto* cbBaud    = new QComboBox(&dlg);
-    auto* btns      = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-
-    cbOS->addItems({"Linux", "Windows"});
-
-    const QList<int> bauds = {9600, 19200, 38400, 57600, 115200, 230400, 460800};
-    for (int b : bauds) cbBaud->addItem(QString::number(b), b);
-
-    auto listarPuertosLinux = []() -> QStringList {
-        QStringList out;
-        const auto infos = QSerialPortInfo::availablePorts();
-        for (const auto& info : infos) out << info.systemLocation(); 
-        for (int i = 0; i < 32; ++i) out << QString("/dev/pts/%1").arg(i);
-        out.removeDuplicates();
-        out.sort();
-        return out;
-    };
-    auto listarPuertosWindows = []() -> QStringList {
-        QStringList out;
-        const auto infos = QSerialPortInfo::availablePorts();
-        for (const auto& info : infos) out << info.portName();
-        if (out.isEmpty()) {
-            for (int i = 1; i <= 100; ++i) out << QString("COM%1").arg(i);
-        }
-        out.removeDuplicates();
-        out.sort();
-        return out;
-    };
-
-    auto poblarPuertos = [&](const QString& osName, const QString& preselect) {
-        cbPuertos->clear();
-        QStringList lista = (osName == "Windows") ? listarPuertosWindows()
-                                                  : listarPuertosLinux();
-        cbPuertos->setEditable(true);
-        cbPuertos->addItems(lista);
-        int idx = lista.indexOf(preselect);
-        if (idx >= 0) cbPuertos->setCurrentIndex(idx);
-        else if (!preselect.isEmpty()) cbPuertos->setEditText(preselect);
-    };
-
-    auto* lay = new QFormLayout(&dlg);
-    lay->setContentsMargins(20, 20, 20, 20);
-    lay->setSpacing(14);
-    lay->addRow("Sistema:", cbOS);
-    lay->addRow("Puerto:",  cbPuertos);
-    lay->addRow("Baud:",    cbBaud);
-    lay->addRow(btns);
-
-    const QString puertoActual = leerPuertoActual();
-    const int     baudActual   = leerBaudActual();
-
-    #ifdef Q_OS_WIN
-        cbOS->setCurrentText("Windows");
-    #else
-        cbOS->setCurrentText("Linux");
-    #endif
-
-    poblarPuertos(cbOS->currentText(), puertoActual);
-
-    int idxBaud = cbBaud->findData(baudActual);
-    cbBaud->setCurrentIndex(idxBaud >= 0 ? idxBaud : cbBaud->findData(115200));
-
-    connect(cbOS, &QComboBox::currentTextChanged, &dlg, [&, this](const QString& osName){
-        const QString textoActual = cbPuertos->currentText().trimmed();
-        poblarPuertos(osName, textoActual.isEmpty() ? puertoActual : textoActual);
-    });
-
-    QObject::connect(btns, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    QObject::connect(btns, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-
-    if (dlg.exec() == QDialog::Accepted) {
-        const QString port = cbPuertos->currentText().trimmed();
-        const int baud     = cbBaud->currentData().toInt();
-        if (port.isEmpty() || baud <= 0) {
-            QMessageBox::warning(this, "Configurar COM", "Selecciona un puerto y un baudrate válido.");
-            return;
-        }
-
-        const bool ok = m_sensorManager->setSerial(port, baud);
-
-        if(labelCom) labelCom->setText(QString(" %1%2").arg(port, ok ? "" : " (error)"));
-        if(labelBaud) labelBaud->setText(QString(" %1").arg(baud));
-
-            if (!ok) {
-                QMessageBox::critical(this, "Puerto serie",
-                                    "No se pudo abrir el puerto.\n"
-            #ifdef Q_OS_WIN
-                                            "Prueba con otro COM o reconecta el dispositivo."
-            #else
-                                            "Prueba con otro /dev/* o revisa permisos (grupo dialout/tty)."
-            #endif
-            );
-        }
-    }
-}
 
 Widget::~Widget() {}

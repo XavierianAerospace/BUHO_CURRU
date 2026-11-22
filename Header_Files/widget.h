@@ -153,29 +153,27 @@ class Widget : public QWidget {
     Q_OBJECT
 
 public:
-    explicit Widget(SensorManager* manager, QWidget* parent = nullptr);
+    // Etapa 2: recibe el coordinador de la aplicación por constructor (antes
+    // usaba el singleton WindowManager::instance()).
+    explicit Widget(WindowManager* windows, QWidget* parent = nullptr);
     ~Widget();
 
     void abrirVentana3DDesdeExterno();
 
 public slots:
-    void abrirDialogoSerial();
     void resetCharts();
 
 private:
     int xIndex = 0;
 
     // Referencias a SensorManager y Graph3DWindow
+    WindowManager* m_wm = nullptr;
     SensorManager* m_sensorManager = nullptr;
     Graph3DWindow* m_graph3DWindow = nullptr;
 
     // === Menu and Toolbar ===
     TopToolbar* m_topToolbar = nullptr;
 
-    QTimer* timer;
-    int m_accumulatedSecs = 0;
-    bool tiempoIniciado = false;
-    QTimer* timeoutTimer;
     QTimer* m_rateTimer = nullptr;   // indicador "Conexión": tramas por segundo (UI-01)
     int m_tramasEnSegundo = 0;
 

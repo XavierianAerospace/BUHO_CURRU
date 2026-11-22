@@ -86,25 +86,20 @@ qt_standard_project_setup()
 # Núcleo (buho_core) y adaptador de persistencia (buho_storage).
 add_subdirectory(src)
 
-qt_add_executable(GUI_FRECCIA
-  Source_Files/main.cpp
+# Aplicación Qt Widgets (todo salvo main.cpp) como biblioteca, para poder probar
+# la interfaz y los servicios offscreen (tests/) con dobles del puerto serie.
+add_library(buho_app STATIC
   Source_Files/widget.cpp
   Source_Files/SensorManager.cpp
   Source_Files/Graph3DWindow.cpp
   Source_Files/InicioWindow.cpp
   Source_Files/WindowManager.cpp
   Source_Files/TopToolbar.cpp
+  Source_Files/SerialConfigDialog.cpp
   Source_Files/CameraWidget.cpp
   Source_Files/VideoManager.cpp
   Source_Files/VideoDecoder.cpp
   Source_Files/VideoSubsystem.cpp
-
-  # Adaptadores que todavía viven en el ejecutable (pasan a bibliotecas al
-  # introducir sus puertos).
-  src/infrastructure/serial/SerialReader.h
-  src/infrastructure/serial/SerialReader.cpp
-  src/infrastructure/publish/DataTopic.h
-  src/infrastructure/publish/DataTopic.cpp
 
   Header_Files/widget.h
   Header_Files/SensorManager.h
@@ -112,24 +107,28 @@ qt_add_executable(GUI_FRECCIA
   Header_Files/InicioWindow.h
   Header_Files/WindowManager.h
   Header_Files/TopToolbar.h
+  Header_Files/SerialConfigDialog.h
   Header_Files/CameraWidget.h
   Header_Files/VideoManager.h
   Header_Files/VideoDecoder.h
   Header_Files/VideoSubsystem.h
 )
-target_include_directories(GUI_FRECCIA PRIVATE
+target_include_directories(buho_app PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/Header_Files
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
+# Raíz del código fuente: último recurso para encontrar el visor
+# Source_Py/dist/FRECCIA_XAE.exe al ejecutar desde out/build (solo desarrollo).
+target_compile_definitions(buho_app PRIVATE BUHO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+buho_enable_warnings(buho_app)
+
+# Ejecutable: solo la raíz de composición y los recursos.
+qt_add_executable(GUI_FRECCIA Source_Files/main.cpp)
 buho_enable_warnings(GUI_FRECCIA)
 
 # Iconos y GIF compilados en el ejecutable (ARQ-08): ":/assets/...".
 qt_add_resources(GUI_FRECCIA_RESOURCES resources.qrc)
 target_sources(GUI_FRECCIA PRIVATE ${GUI_FRECCIA_RESOURCES})
-
-# Raíz del código fuente: último recurso para encontrar el visor
-# Source_Py/dist/FRECCIA_XAE.exe al ejecutar desde out/build (solo desarrollo).
-target_compile_definitions(GUI_FRECCIA PRIVATE BUHO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 configure_file(
     ${CMAKE_SOURCE_DIR}/assets/logo_xae.png
@@ -157,7 +156,7 @@ set_target_properties(GUI_FRECCIA PROPERTIES
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/apple/Info.cmake.plist"
 )
 
-target_link_libraries(GUI_FRECCIA PUBLIC
+target_link_libraries(buho_app PUBLIC
     buho_core
     buho_storage
     Qt::Charts
@@ -173,11 +172,15 @@ target_link_libraries(GUI_FRECCIA PUBLIC
 
 if(FFMPEG_FOUND)
     if(TARGET PkgConfig::FFMPEG)
-        target_link_libraries(GUI_FRECCIA PUBLIC PkgConfig::FFMPEG)
+        target_link_libraries(buho_app PUBLIC PkgConfig::FFMPEG)
     else()
-        target_link_libraries(GUI_FRECCIA PUBLIC FFMPEG::FFMPEG)
+        target_link_libraries(buho_app PUBLIC FFMPEG::FFMPEG)
     endif()
 endif()
+
+# Orden de enlace: la app usa los adaptadores de serie y publicación, que no
+# declara como dependencia para que las pruebas puedan sustituirlos.
+target_link_libraries(GUI_FRECCIA PRIVATE buho_app buho_serial buho_publish)
 
 install(TARGETS GUI_FRECCIA
     RUNTIME DESTINATION "${INSTALL_EXAMPLEDIR}"

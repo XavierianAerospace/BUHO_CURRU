@@ -13,12 +13,12 @@
 #include <QCoreApplication>
 #include <QTimer>
 
-TopToolbar::TopToolbar(QWidget* parent) : QWidget(parent) {
+TopToolbar::TopToolbar(WindowManager* windows, QWidget* parent) : QWidget(parent), m_wm(windows) {
     setupUI();
     setupConnections();
 
     // Sync initial state
-    WindowManager* wm = WindowManager::instance();
+    WindowManager* wm = m_wm;
     updateRecordingStatus(wm->isRecording());
     updateReceptionStatus(wm->isReceivingEnabled());
     updateModoArchivo(wm->modoArchivo(), wm->archivoActual());
@@ -144,12 +144,12 @@ void TopToolbar::setupUI() {
 }
 
 void TopToolbar::setupConnections() {
-    WindowManager* wm = WindowManager::instance();
+    WindowManager* wm = m_wm;
 
     connect(wm, &WindowManager::recordingStatusChanged, this, &TopToolbar::updateRecordingStatus);
     connect(wm, &WindowManager::recordingTimerUpdated, this, &TopToolbar::updateTimerLabel);
     connect(wm, &WindowManager::sessionTimerUpdated, this, [this](const QString& t){
-        if (!WindowManager::instance()->modoArchivo()) {
+        if (!m_wm->modoArchivo()) {
             labelTiempo->setText("Tiempo: " + t);
         }
     });
@@ -193,7 +193,7 @@ void TopToolbar::updateRecordingStatus(bool recording) {
 }
 
 void TopToolbar::updateTimerLabel(const QString& tiempo) {
-    if (WindowManager::instance()->isRecording()) {
+    if (m_wm->isRecording()) {
         btnRecord->setText("● Grabando " + tiempo);
     }
 }
@@ -215,20 +215,20 @@ void TopToolbar::updateModoArchivo(bool enabled, const QString& fileName) {
         btnRxOff->setEnabled(true);
         btnRecord->setEnabled(true);
         btnStop->setEnabled(false);
-        labelTiempo->setText("Tiempo: " + WindowManager::instance()->sessionTimerTexto());
+        labelTiempo->setText("Tiempo: " + m_wm->sessionTimerTexto());
     }
 }
 
 void TopToolbar::onBtnRecordClicked() {
-    WindowManager::instance()->iniciarGrabacion();
+    m_wm->iniciarGrabacion();
 }
 
 void TopToolbar::onBtnStopClicked() {
-    WindowManager::instance()->detenerGrabacion();
+    m_wm->detenerGrabacion();
 }
 
 void TopToolbar::onBtnVerAntiguosClicked() {
-    SensorManager* manager = WindowManager::instance()->sensorManager();
+    SensorManager* manager = m_wm->sensorManager();
     if (!manager) return;
 
     // Las sesiones están en la carpeta de datos (ARQ-04), no en "../data".
@@ -245,7 +245,7 @@ void TopToolbar::onBtnVerAntiguosClicked() {
                              QString("No se pudo reproducir %1:\n%2").arg(QFileInfo(file).fileName(), manager->lastError()));
         return;
     }
-    WindowManager::instance()->setModoArchivo(true, QFileInfo(file).fileName());
+    m_wm->setModoArchivo(true, QFileInfo(file).fileName());
 }
 
 void TopToolbar::onBtnResetClicked() {
@@ -257,38 +257,38 @@ void TopToolbar::onBtnResetClicked() {
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (respuesta != QMessageBox::Yes) return;
 
-    WindowManager::instance()->requestReset();
-    WindowManager::instance()->setModoArchivo(false);
+    m_wm->requestReset();
+    m_wm->setModoArchivo(false);
 }
 
 void TopToolbar::onAction2DTriggered() {
-    Widget* w = WindowManager::instance()->widget();
+    Widget* w = m_wm->widget();
     if (w) {
         w->show();
         w->raise();
         w->activateWindow();
-    } else if (WindowManager::instance()->sensorManager()) {
-        w = new Widget(WindowManager::instance()->sensorManager());
+    } else if (m_wm->sensorManager()) {
+        w = new Widget(m_wm);
         w->resize(1280, 720);
         w->show();
     }
 }
 
 void TopToolbar::onAction3DTriggered() {
-    Graph3DWindow* g = WindowManager::instance()->graph3D();
+    Graph3DWindow* g = m_wm->graph3D();
     if (g) {
         g->show();
         g->raise();
         g->activateWindow();
-    } else if (WindowManager::instance()->sensorManager()) {
-        g = new Graph3DWindow(WindowManager::instance()->sensorManager());
+    } else if (m_wm->sensorManager()) {
+        g = new Graph3DWindow(m_wm);
         g->resize(1280, 720);
         g->show();
     }
 }
 
 void TopToolbar::onActionConfigComTriggered() {
-    WindowManager::instance()->abrirDialogoSerial();
+    m_wm->abrirDialogoSerial();
 }
 
 void TopToolbar::onActionCerrarTriggered() {

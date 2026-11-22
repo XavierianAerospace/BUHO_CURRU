@@ -7,11 +7,14 @@
 #include <QAction>
 #include <QTime>
 
+class WindowManager;
+
 class TopToolbar : public QWidget {
     Q_OBJECT
 
 public:
-    explicit TopToolbar(QWidget* parent = nullptr);
+    // Etapa 2: recibe el coordinador de la aplicación (antes WindowManager::instance()).
+    explicit TopToolbar(WindowManager* windows, QWidget* parent = nullptr);
 
 private slots:
     void updateRecordingStatus(bool recording);
@@ -29,6 +32,7 @@ private slots:
     void onActionCerrarTriggered();
 
 private:
+    WindowManager* m_wm = nullptr;
     void setupUI();
     void setupConnections();
     void actualizarEstilosMenu();

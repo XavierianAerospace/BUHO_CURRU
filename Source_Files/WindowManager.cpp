@@ -1,21 +1,26 @@
 #include "WindowManager.h"
 #include "widget.h"
 #include "Graph3DWindow.h"
-#include <QCoreApplication>
+#include "SerialConfigDialog.h"
+#include "core/session/SessionClock.h"
+#include <QApplication>
 #include <QDateTime>
 #include <QTimer>
 #include <QDebug>
 
-WindowManager* WindowManager::m_instance = nullptr;
-
-WindowManager* WindowManager::instance() {
-    if (!m_instance) {
-        m_instance = new WindowManager();
-    }
-    return m_instance;
-}
-
 WindowManager::WindowManager(QObject* parent) : QObject(parent) {
+    // Cronómetro de sesión (ARQ-02): antes vivía en la ventana 2D.
+    m_clock = new SessionClock(this);
+    connect(m_clock, &SessionClock::elapsedChanged, this, [this](int seconds) {
+        setSessionTimerText(SessionClock::format(seconds));
+    });
+    connect(m_clock, &SessionClock::signalLostChanged, this, [this](bool lost) {
+        if (lost) {
+            qWarning() << "No se han recibido datos en 30 segundos. Deteniendo el contador.";
+            setSessionTimerText("Señal perdida. Cronómetro detenido.");
+        }
+    });
+
     m_timerGrabacion = new QTimer(this);
 
     connect(m_timerGrabacion, &QTimer::timeout, this, [this]() {
@@ -42,6 +47,9 @@ void WindowManager::setSensorManager(SensorManager* manager) {
         // depende de que la ventana 2D esté abierta (DAT-11).
         connect(m_sensorManager, &SensorManager::sampleProcessed,
                 this, &WindowManager::procesarDatos);
+        // El cronómetro avanza con las muestras en vivo (no con la reproducción).
+        connect(m_sensorManager, &SensorManager::sampleProcessed,
+                m_clock, [this](const SensorData&) { m_clock->onSample(); });
         // Estado de recepción real, también tras "Ver antiguos" (UI-04).
         connect(m_sensorManager, &SensorManager::receivingEnabledChanged,
                 this, &WindowManager::receptionStatusChanged);
@@ -118,6 +126,7 @@ void WindowManager::requestReset() {
     if (m_sensorManager) {
         m_sensorManager->clearData();
     }
+    m_clock->reset();
     emit dataResetRequested();
 }
 
@@ -141,16 +150,7 @@ void WindowManager::setMapProcess(QProcess* process) {
     m_mapProcess = process;
 }
 
-bool WindowManager::isMapActive() const {
-    return m_mapProcess && m_mapProcess->state() == QProcess::Running;
-}
-
-void WindowManager::abrirDialogoSerial() {
-    if (m_widget) {
-        QMetaObject::invokeMethod(m_widget, "abrirDialogoSerial");
-    } else if (m_graph3D) {
-        // We could move the dialog logic here to make it truly independent,
-        // but it requires a lot of UI code. For now, we use Widget if available.
-        // If not, we might need to instantiate a hidden Widget or refactor the dialog.
-    }
+void WindowManager::abrirDialogoSerial(QWidget* parent) {
+    // Antes solo funcionaba con la ventana 2D abierta (ARQ-02).
+    SerialConfigDialog::run(parent ? parent : QApplication::activeWindow(), m_sensorManager);
 }

@@ -11,15 +11,30 @@
 class Widget;
 class Graph3DWindow;
 class QTimer;
+class SessionClock;
+class VideoSubsystem;
 
+// Coordinación de la aplicación: estado de sesión (grabación, cronómetro, modo
+// archivo, recepción) y registro de ventanas.
+//
+// Etapa 2 (ARQ-02, ARQ-07): ya no es un singleton. La raíz de composición
+// (main.cpp) lo crea y lo inyecta en las ventanas y en la barra superior. La
+// grabación, el cronómetro y el diálogo serie funcionan sin ninguna ventana
+// concreta abierta.
 class WindowManager : public QObject {
     Q_OBJECT
 
 public:
-    static WindowManager* instance();
+    explicit WindowManager(QObject* parent = nullptr);
+    ~WindowManager() override;
 
     void setSensorManager(SensorManager* manager);
     SensorManager* sensorManager() const { return m_sensorManager; }
+
+    void setVideoSubsystem(VideoSubsystem* video) { m_video = video; }
+    VideoSubsystem* videoSubsystem() const { return m_video; }
+
+    SessionClock* sessionClock() const { return m_clock; }
 
     void registerWidget(Widget* w);
     void registerGraph3D(Graph3DWindow* g);
@@ -39,7 +54,7 @@ public:
     void setReceivingEnabled(bool enabled);
     bool isReceivingEnabled() const;
 
-    // Session Timer logic
+    // Session Timer logic (texto mostrado en la barra superior)
     void setSessionTimerText(const QString& text);
     QString sessionTimerTexto() const { return m_sessionTimer; }
 
@@ -57,10 +72,9 @@ public:
     // External process tracking
     void setMapProcess(QProcess* process);
     QProcess* mapProcess() const { return m_mapProcess; }
-    bool isMapActive() const;
 
-    // Serial Dialog
-    void abrirDialogoSerial();
+    // Serial Dialog (desde cualquier ventana)
+    void abrirDialogoSerial(QWidget* parent = nullptr);
 
 signals:
     void recordingStatusChanged(bool recording);
@@ -72,12 +86,9 @@ signals:
     void serialConfigChanged(const QString& port, int baud, bool ok);
 
 private:
-    explicit WindowManager(QObject* parent = nullptr);
-    ~WindowManager();
-
-    static WindowManager* m_instance;
-
     SensorManager* m_sensorManager = nullptr;
+    VideoSubsystem* m_video = nullptr;
+    SessionClock* m_clock = nullptr;
     QPointer<Widget> m_widget;
     QPointer<Graph3DWindow> m_graph3D;
     QPointer<QProcess> m_mapProcess;

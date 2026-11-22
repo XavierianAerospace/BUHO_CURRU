@@ -40,7 +40,7 @@ static QString buscarVisor()
     return {};
 }
 
-InicioWindow::InicioWindow(QWidget* parent) : QWidget(parent) {
+InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(parent), m_wm(windows) {
     setWindowTitle("FRECCIA_XAE - Inicio");
     setFixedSize(600, 400);
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
@@ -79,12 +79,12 @@ InicioWindow::InicioWindow(QWidget* parent) : QWidget(parent) {
                         "o indique su ruta con la variable de entorno BUHO_VIEWER_PATH.";
             } else {
                 qDebug() << "[LOG] Intentando ejecutar:" << rutaAbsoluta;
-                QProcess* process = new QProcess(WindowManager::instance());
+                QProcess* process = new QProcess(m_wm);
                 process->setProgram(rutaAbsoluta);
                 process->start();
                 if (process->waitForStarted()) {
                     qDebug() << "[LOG] Ejecutable FRECCIA_XAE iniciado correctamente";
-                    WindowManager::instance()->setMapProcess(process);
+                    m_wm->setMapProcess(process);
                 } else {
                     error = QString("No se pudo iniciar %1: %2").arg(rutaAbsoluta, process->errorString());
                     delete process;

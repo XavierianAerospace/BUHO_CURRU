@@ -1,19 +1,12 @@
 #include "VideoSubsystem.h"
 
+#include <QDebug>
+
 #ifdef HAS_FFMPEG
 extern "C" {
 #include <libavformat/avformat.h>
 }
 #endif
-
-VideoSubsystem* VideoSubsystem::m_instance = nullptr;
-
-VideoSubsystem* VideoSubsystem::instance() {
-    if (!m_instance) {
-        m_instance = new VideoSubsystem();
-    }
-    return m_instance;
-}
 
 VideoSubsystem::VideoSubsystem(QObject* parent) : QObject(parent) {
 #ifdef HAS_FFMPEG
@@ -22,9 +15,17 @@ VideoSubsystem::VideoSubsystem(QObject* parent) : QObject(parent) {
 }
 
 VideoSubsystem::~VideoSubsystem() {
-    for (int id : m_channels.keys()) {
-        stop(id);
+    stopAll();
+}
+
+void VideoSubsystem::stopAll() {
+    // Primero se pide parar a todos los canales (en paralelo) y luego se espera.
+    for (VideoChannel* vc : std::as_const(m_channels)) {
+        vc->manager->stop();
+        vc->thread->quit();
     }
+    for (int id : m_channels.keys())
+        stop(id);
 }
 
 void VideoSubsystem::start(int camId, quint16 port) {
@@ -60,7 +61,11 @@ void VideoSubsystem::stop(int camId) {
     VideoChannel* vc = m_channels.take(camId);
     vc->manager->stop();
     vc->thread->quit();
-    vc->thread->wait();
+    // El bucle de recepción revisa la parada cada ≤100 ms y termina ffmpeg en ≤2 s.
+    if (!vc->thread->wait(5000)) {
+        qWarning() << "VideoSubsystem: el canal" << camId << "no se detuvo en 5 s; se abandona";
+        return;   // no se destruyen objetos que su hilo podría seguir usando
+    }
 
     delete vc->manager;
     delete vc->decoder;

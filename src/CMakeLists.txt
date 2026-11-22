@@ -18,6 +18,8 @@ add_library(buho_core STATIC
     core/quality/RangeChecker.h
     core/bus/TelemetryBus.h
     core/bus/TelemetryBus.cpp
+    core/session/SessionClock.h
+    core/session/SessionClock.cpp
 )
 target_include_directories(buho_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(buho_core PUBLIC Qt6::Core)
@@ -34,3 +36,20 @@ add_library(buho_storage STATIC
 )
 target_link_libraries(buho_storage PUBLIC buho_core Qt6::Core)
 buho_enable_warnings(buho_storage)
+
+# Adaptadores de hardware y red, en bibliotecas propias para que las pruebas los
+# sustituyan por dobles sin abrir puertos (COM3, TCP 5000).
+add_library(buho_serial STATIC
+    infrastructure/serial/SerialReader.h
+    infrastructure/serial/SerialReader.cpp
+)
+target_include_directories(buho_serial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(buho_serial PUBLIC Qt6::Core Qt6::SerialPort)
+buho_enable_warnings(buho_serial)
+
+add_library(buho_publish STATIC
+    infrastructure/publish/DataTopic.h
+    infrastructure/publish/DataTopic.cpp
+)
+target_link_libraries(buho_publish PUBLIC buho_core Qt6::Network)
+buho_enable_warnings(buho_publish)

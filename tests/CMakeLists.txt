@@ -42,6 +42,12 @@ add_test(NAME core_dependencies
             -P ${CMAKE_CURRENT_SOURCE_DIR}/check_core_dependencies.cmake)
 set_tests_properties(core_dependencies PROPERTIES LABELS "architecture")
 
+# "0 singletons" (criterio de la Etapa 2).
+add_test(NAME no_singletons
+    COMMAND ${CMAKE_COMMAND} "-DSOURCE_DIRS=${BUHO_ROOT}/src;${BUHO_ROOT}/Source_Files;${BUHO_ROOT}/Header_Files"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/check_no_singletons.cmake)
+set_tests_properties(no_singletons PROPERTIES LABELS "architecture")
+
 buho_add_qtest(tst_datacleaner
     SOURCES cpp/tst_datacleaner.cpp
     LIBS buho_core)
@@ -58,17 +64,18 @@ buho_add_qtest(tst_rangechecker
     SOURCES cpp/tst_rangechecker.cpp
     LIBS buho_core)
 
+buho_add_qtest(tst_sessionclock
+    SOURCES cpp/tst_sessionclock.cpp
+    LIBS buho_core)
+
 buho_add_qtest(tst_persistence
     SOURCES cpp/tst_persistence.cpp
     LIBS buho_storage)
 
 # DataTopic real: escucha en 127.0.0.1 con un puerto libre (BUHO_TOPIC_PORT=0).
 buho_add_qtest(tst_datatopic
-    SOURCES
-        cpp/tst_datatopic.cpp
-        ${BUHO_ROOT}/src/infrastructure/publish/DataTopic.cpp
-        ${BUHO_ROOT}/src/infrastructure/publish/DataTopic.h
-    LIBS buho_core Qt6::Network)
+    SOURCES cpp/tst_datatopic.cpp
+    LIBS buho_publish)
 
 # SensorManager real + doble de SerialReader (sin puerto serie). Publica en el
 # TelemetryBus, que las pruebas observan directamente.
@@ -98,3 +105,14 @@ buho_add_qtest(tst_session_exit
     LIBS buho_core)
 add_dependencies(tst_session_exit buho_exit_probe)
 target_compile_definitions(tst_session_exit PRIVATE BUHO_EXIT_PROBE="$<TARGET_FILE:buho_exit_probe>")
+
+# Servicios e interfaz reales (buho_app) offscreen, con el doble de SerialReader.
+buho_add_qtest(tst_app_services
+    SOURCES
+        cpp/tst_app_services.cpp
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_app_services PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+set_tests_properties(tst_app_services PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
