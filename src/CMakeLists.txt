@@ -1,8 +1,9 @@
 # Bibliotecas de BUHO_CURRU (Etapa 2, ADR-0001: monolito modular hexagonal).
 #
 # Regla de dependencias:  app (Source_Files/, Header_Files/) -> core <- infrastructure
-#   - buho_core:    dominio (telemetría, calidad). Solo QtCore. No conoce archivos,
-#                   red, puerto serie, video ni interfaz gráfica.
+#   - buho_core:    dominio (telemetría, calidad, bus, sesión, configuración).
+#                   Solo QtCore. No conoce red, puerto serie, video ni interfaz
+#                   gráfica (la configuración sí lee y escribe sus archivos JSON).
 #   - buho_storage: adaptador de persistencia (sesiones, formatos CSV, rutas).
 # La prueba tests/check_core_dependencies.cmake comprueba la regla en CI.
 #
@@ -22,8 +23,19 @@ add_library(buho_core STATIC
     core/bus/TelemetryBus.cpp
     core/session/SessionClock.h
     core/session/SessionClock.cpp
+    core/config/AppConfig.h
+    core/config/AppConfig.cpp
 )
 target_include_directories(buho_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+# Valores por defecto de la configuración (ADR-0008): config/defaults.json se
+# compila en buho_core como única fuente. Editarlo vuelve a configurar CMake.
+set(BUHO_DEFAULTS_JSON_FILE "${PROJECT_SOURCE_DIR}/config/defaults.json")
+file(READ "${BUHO_DEFAULTS_JSON_FILE}" BUHO_DEFAULTS_JSON)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${BUHO_DEFAULTS_JSON_FILE}")
+configure_file(core/config/DefaultsJson.h.in
+               "${CMAKE_CURRENT_BINARY_DIR}/generated/core/config/DefaultsJson.h" @ONLY)
+target_include_directories(buho_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(buho_core PUBLIC Qt6::Core)
 target_compile_features(buho_core PUBLIC cxx_std_17)
 buho_enable_warnings(buho_core)

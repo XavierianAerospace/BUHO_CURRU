@@ -36,6 +36,8 @@ public:
     explicit SensorManager(TelemetryBus* bus, QObject* parent = nullptr);
     ~SensorManager() override;
 
+    // Puerto y velocidad iniciales (AppConfig). Solo antes de start().
+    void setSerialDefaults(const QString& portName, int baud);
     // Arranca el hilo de adquisición y abre el puerto configurado.
     void start();
     bool isThreaded() const { return m_started; }

@@ -14,7 +14,9 @@ struct AVCodecParameters;
 class VideoManager : public QObject {
     Q_OBJECT
 public:
-    explicit VideoManager(quint16 port = 5600, QObject* parent = nullptr);
+    // ffmpegPath: ruta configurada (video.ffmpegPath o FRECCIA_FFMPEG_PATH); si
+    // está vacía o no existe, se busca en el PATH y en las rutas habituales.
+    explicit VideoManager(quint16 port = 5600, const QString& ffmpegPath = QString(), QObject* parent = nullptr);
     ~VideoManager();
 
 public slots:
@@ -34,6 +36,7 @@ private:
     QString findFfmpegExecutable() const;
 
     quint16 m_port;
+    QString m_ffmpegPath;
     std::atomic_bool m_running;
     AVFormatContext* m_formatCtx;
 };

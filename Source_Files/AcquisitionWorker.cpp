@@ -36,6 +36,13 @@ AcquisitionWorker::AcquisitionWorker(TelemetryBus* bus, QObject* parent) : QObje
     currentBaud_ = 115200;
 }
 
+void AcquisitionWorker::setSerialDefaults(const QString& portName, int baud) {
+    if (!portName.trimmed().isEmpty())
+        currentPort_ = portName.trimmed();
+    if (baud > 0)
+        currentBaud_ = baud;
+}
+
 void AcquisitionWorker::start() {
     m_retryMs = 1000;
     openPort();

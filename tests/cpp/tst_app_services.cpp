@@ -15,6 +15,8 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QLabel>
@@ -176,6 +178,8 @@ private slots:
     // (antes era un método de la ventana 2D) y aplica el puerto elegido.
     void serialDialogWorksWithoutAnyWindow()
     {
+        Workspace ws;   // BUHO_CONFIG: la elección se guarda en un archivo temporal
+        QVERIFY(ws.isValid());
         serialOpenSucceeds() = true;
         TelemetryBus bus;
         SensorManager manager(&bus);
@@ -204,6 +208,32 @@ private slots:
         QCOMPARE(serialStartCalls().last(), (QPair<QString, int>("COM7", 57600)));
         QCOMPARE(manager.currentPort(), QString("COM7"));
         QCOMPARE(manager.currentBaud(), 57600);
+
+        // COM-05: la elección queda en el archivo del usuario para el próximo arranque.
+        const QJsonObject saved = QJsonDocument::fromJson(readAll(ws.configFile())).object();
+        QCOMPARE(saved.value("serial").toObject().value("port").toString(), QString("COM7"));
+        QCOMPARE(saved.value("serial").toObject().value("baud").toInt(), 57600);
+        manager.shutdown();
+    }
+
+    // La configuración llega a los servicios: plazo de «señal perdida» y límites
+    // de presión de la ventana 2D (DAT-17).
+    void windowManagerAppliesTheConfiguration()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        AppConfig config;
+        QStringList warnings;
+        config.applyObject("prueba", QJsonObject{{"session", QJsonObject{{"signalTimeoutS", 1}}}}, &warnings);
+        QVERIFY(warnings.isEmpty());
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        WindowManager windows;
+        windows.setConfig(&config);
+        windows.setSensorManager(&manager);
+        QCOMPARE(windows.sessionClock()->signalTimeoutMs(), 1000);
+        manager.processRawData(frame17() + "\n");
+        QTRY_VERIFY_WITH_TIMEOUT(windows.sessionClock()->isSignalLost(), 3000);
         manager.shutdown();
     }
 

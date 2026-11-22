@@ -1,0 +1,7 @@
+// Generado por CMake a partir de config/defaults.json (src/CMakeLists.txt).
+// No editar: se regenera al cambiar ese archivo.
+#pragma once
+
+namespace buho_config {
+inline constexpr char kDefaultsJson[] = R"buhojson(@BUHO_DEFAULTS_JSON@)buhojson";
+}

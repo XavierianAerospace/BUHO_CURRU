@@ -4,14 +4,18 @@
 
 #include <QDebug>
 
-QHostAddress DataTopic::configuredAddress() {
-    const QString bind = qEnvironmentVariable("BUHO_TOPIC_BIND").trimmed();
+QHostAddress DataTopic::parseBindAddress(const QString& text) {
+    const QString bind = text.trimmed();
     QHostAddress address(QHostAddress::LocalHost);
     if (!bind.isEmpty() && !address.setAddress(bind)) {
-        qWarning() << "DataTopic: BUHO_TOPIC_BIND no es una dirección válida:" << bind << "- se usa 127.0.0.1";
+        qWarning() << "DataTopic: la dirección de escucha no es válida:" << bind << "- se usa 127.0.0.1";
         address = QHostAddress(QHostAddress::LocalHost);
     }
     return address;
+}
+
+QHostAddress DataTopic::configuredAddress() {
+    return parseBindAddress(qEnvironmentVariable("BUHO_TOPIC_BIND"));
 }
 
 quint16 DataTopic::configuredPort() {
@@ -27,24 +31,28 @@ quint16 DataTopic::configuredPort() {
     return quint16(port);
 }
 
-DataTopic::DataTopic(TelemetryBus* bus, QObject* parent) : QObject(parent) {
+DataTopic::DataTopic(TelemetryBus* bus, QObject* parent)
+    : DataTopic(bus, qEnvironmentVariable("BUHO_TOPIC_BIND"), configuredPort(), parent) {}
+
+DataTopic::DataTopic(TelemetryBus* bus, const QString& bind, quint16 port, QObject* parent) : QObject(parent) {
     m_tcpServer = new QTcpServer(this);
     connect(m_tcpServer, &QTcpServer::newConnection, this, &DataTopic::onNewConnection);
     if (bus) {
         connect(bus, &TelemetryBus::samplePublished, this,
                 [this](const SensorData& sample) { publish(sample.serialize()); });
     }
+    listenOn(parseBindAddress(bind), port);
+}
 
-    const QHostAddress address = configuredAddress();
-    const quint16 port = configuredPort();
+void DataTopic::listenOn(const QHostAddress& address, quint16 port) {
     if (!m_tcpServer->listen(address, port)) {
         qWarning() << "DataTopic: No se pudo iniciar servidor TCP en" << address.toString() << port
                    << "-" << m_tcpServer->errorString();
     } else {
         qDebug() << "DataTopic: Servidor TCP escuchando en" << address.toString() << m_tcpServer->serverPort();
         if (!address.isLoopback()) {
-            qWarning() << "DataTopic: la telemetría queda expuesta en la red (BUHO_TOPIC_BIND ="
-                       << address.toString() << ") sin autenticación";
+            qWarning() << "DataTopic: la telemetría queda expuesta en la red (" << address.toString()
+                       << ") sin autenticación";
         }
     }
 }

@@ -5,12 +5,13 @@
 #include "core/session/SessionClock.h"
 #include <QApplication>
 #include <QDateTime>
+#include <QJsonObject>
 #include <QTimer>
 #include <QDebug>
 
 WindowManager::WindowManager(QObject* parent) : QObject(parent) {
     // Cronómetro de sesión (ARQ-02): antes vivía en la ventana 2D.
-    m_clock = new SessionClock(this);
+    m_clock = new SessionClock(this, 1000, m_config->signalTimeoutMs());
     connect(m_clock, &SessionClock::elapsedChanged, this, [this](int seconds) {
         setSessionTimerText(SessionClock::format(seconds));
     });
@@ -36,6 +37,11 @@ WindowManager::WindowManager(QObject* parent) : QObject(parent) {
 
 WindowManager::~WindowManager() {
     m_recordingWriter.close();
+}
+
+void WindowManager::setConfig(AppConfig* config) {
+    m_config = config ? config : &m_defaultConfig;
+    m_clock->setSignalTimeoutMs(m_config->signalTimeoutMs());
 }
 
 void WindowManager::setSensorManager(SensorManager* manager) {
@@ -160,5 +166,13 @@ void WindowManager::setMapProcess(QProcess* process) {
 
 void WindowManager::abrirDialogoSerial(QWidget* parent) {
     // Antes solo funcionaba con la ventana 2D abierta (ARQ-02).
-    SerialConfigDialog::run(parent ? parent : QApplication::activeWindow(), m_sensorManager);
+    const SerialConfigDialog::Result r =
+        SerialConfigDialog::run(parent ? parent : QApplication::activeWindow(), m_sensorManager);
+    if (!r.accepted)
+        return;
+    // COM-05: antes se volvía a COM3 en cada arranque. Se guarda aunque el puerto
+    // no haya abierto: es la elección del usuario y la adquisición lo reintenta.
+    QString error;
+    if (!m_config->saveUserValues(QJsonObject{{"serial.port", r.port}, {"serial.baud", r.baud}}, &error))
+        qWarning() << "WindowManager: no se pudo guardar el puerto serie en" << m_config->userFile() << ":" << error;
 }

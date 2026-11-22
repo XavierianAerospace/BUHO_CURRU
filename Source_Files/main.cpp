@@ -4,9 +4,13 @@
 #include "WindowManager.h"
 #include "VideoSubsystem.h"
 #include "core/bus/TelemetryBus.h"
+#include "core/config/AppConfig.h"
 #include "infrastructure/publish/DataTopic.h"
+#include "infrastructure/storage/DataPaths.h"
 
 #include <QApplication>
+#include <QCommandLineParser>
+#include <QDebug>
 #include <QProcess>
 #include <QTimer>
 
@@ -23,7 +27,35 @@ int main(int argc, char *argv[]) {
     // (o a BUHO_DATA_DIR), no a rutas relativas al directorio de trabajo (ARQ-04).
     QCoreApplication::setApplicationName("BUHO_CURRU");
 
+    // Configuración (Etapa 2, ADR-0008): valores por defecto -> perfil -> archivo
+    // del usuario -> variables de entorno -> argumentos.
+    QCommandLineParser cli;
+    cli.setApplicationDescription("Estación de tierra de telemetría BUHO_CURRU");
+    const QCommandLineOption ayuda = cli.addHelpOption();
+    const QCommandLineOption archivo("config", "Archivo de configuración del usuario.", "ruta");
+    const QCommandLineOption perfil("profile", "Perfil de configuración (config/profiles/<nombre>.json).", "nombre");
+    const QCommandLineOption clave("set", "Cambia una clave; se puede repetir. Ej.: --set serial.port=COM5", "clave=valor");
+    cli.addOptions({archivo, perfil, clave});
+    if (!cli.parse(QCoreApplication::arguments()))
+        qWarning().noquote() << "Argumentos:" << cli.errorText();   // la aplicación arranca igual
+    if (cli.isSet(ayuda))
+        cli.showHelp(0);
+
+    AppConfig::LoadRequest request;
+    request.userFile = cli.value(archivo);
+    request.profile = cli.value(perfil);
+    request.profileDirs = {QCoreApplication::applicationDirPath() + "/config/profiles"};
+    request.assignments = cli.values(clave);
+    QStringList avisos;
+    // Vive hasta que main() termina, después del bucle de eventos y del cierre
+    // ordenado (aboutToQuit); los destructores posteriores ya no la usan.
+    AppConfig config = AppConfig::load(request, &avisos);
+    for (const QString& aviso : std::as_const(avisos))
+        qWarning().noquote() << "Configuración:" << aviso;
+    DataPaths::setRootDir(config.dataDir());
+
     auto* windows = new WindowManager(&a);
+    windows->setConfig(&config);
 
     InicioWindow inicio(windows);
     inicio.resize(300, 150);
@@ -33,11 +65,15 @@ int main(int argc, char *argv[]) {
         // El bus lleva las muestras tipadas a las vistas y al publicador TCP de
         // los visores Python (127.0.0.1:5000, SEG-01).
         auto* bus = new TelemetryBus(&a);
-        new DataTopic(bus, &a);
+        new DataTopic(bus, config.topicBind(), config.topicPort(), &a);
         auto* manager = new SensorManager(bus, &a);
+        manager->setSerialDefaults(config.serialPort(), config.serialBaud());
         windows->setSensorManager(manager);
         manager->start();   // hilo de adquisición propio (ARQ-01)
-        windows->setVideoSubsystem(new VideoSubsystem(&a));
+        auto* video = new VideoSubsystem(&a);
+        video->setPorts(config.videoPorts());
+        video->setFfmpegPath(config.ffmpegPath());
+        windows->setVideoSubsystem(video);
 
         if (abrir2D) {
             auto* w = new Widget(windows);

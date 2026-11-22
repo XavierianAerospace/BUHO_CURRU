@@ -70,12 +70,12 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
         if (camId == 4 && m_camera4) m_camera4->setFrame(frame);
     });
 
-    // Iniciar canales independientes
+    // Iniciar canales independientes. Puertos de la configuración (COM-06):
+    // por defecto 5600–5603.
     if (video) {
-        video->start(1, 5600);
-        video->start(2, 5601);
-        video->start(3, 5602);
-        video->start(4, 5603);
+        const QList<quint16> ports = video->ports();
+        for (int i = 0; i < ports.size() && i < 4; ++i)
+            video->start(i + 1, ports[i]);
     }
 
     // === Gráfico 3D ===

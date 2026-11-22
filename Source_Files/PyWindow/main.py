@@ -9,12 +9,47 @@ import threading
 import time
 from pathlib import Path
 
+
+def _topic_port():
+    """Puerto de la telemetría TCP: el mismo que la aplicación C++ (Etapa 2, COM-09).
+
+    Orden: variables FRECCIA_TCP_PORT y BUHO_TOPIC_PORT; si no, la clave
+    topic.port del archivo de configuración que comparte con la aplicación (BUHO_CONFIG, o
+    %APPDATA%\\BUHO_CURRU\\config.json; en Linux ~/.local/share/BUHO_CURRU);
+    si no, 5000, el valor de config/defaults.json. Un valor no válido se ignora.
+    """
+    for variable in ("FRECCIA_TCP_PORT", "BUHO_TOPIC_PORT"):
+        text = os.environ.get(variable, "").strip()
+        if text:
+            try:
+                port = int(text)
+            except ValueError:
+                continue
+            if 1 <= port <= 65535:
+                return port
+    explicit = os.environ.get("BUHO_CONFIG", "").strip()
+    if explicit:
+        path = Path(explicit)
+    elif sys.platform == "win32":
+        path = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "BUHO_CURRU" / "config.json"
+    else:
+        path = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "BUHO_CURRU" / "config.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        port = data.get("topic", {}).get("port") if data.get("version", 1) == 1 else None
+    except (OSError, ValueError, AttributeError):
+        port = None
+    if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535:
+        return port
+    return 5000
+
+
 TILESERVER_HOST = os.environ.get("FRECCIA_TILESERVER_HOST", "127.0.0.1")
 TILESERVER_PORT = int(os.environ.get("FRECCIA_TILESERVER_PORT", "8080"))
 TILESERVER_STYLE = os.environ.get("FRECCIA_TILESERVER_STYLE", "basic-preview")
 FLASK_PORT = int(os.environ.get("FRECCIA_FLASK_PORT", "5001"))
 TELEMETRY_HOST = os.environ.get("FRECCIA_TCP_HOST", "127.0.0.1")
-TELEMETRY_PORT = int(os.environ.get("FRECCIA_TCP_PORT", "5000"))
+TELEMETRY_PORT = _topic_port()
 
 DEFAULT_MBTILES_NAME = "maptiler-osm-2020-02-10-v3.11-planet.mbtiles"
 TILESERVER_STARTUP_TIMEOUT_SECONDS = 120

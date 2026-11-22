@@ -47,6 +47,12 @@ Widget::Widget(WindowManager* windows, QWidget* parent)
     // WindowManager::widget()); ya no se fuerza en el constructor (COD-08).
     m_wm->registerWidget(this);
 
+    // DAT-17: límites de presión del sitio (AppConfig: alerts.pressure.*).
+    const auto presionAviso = m_wm->config()->pressureWarn();
+    const auto presionCritica = m_wm->config()->pressureCrit();
+    m_rangeChecker.setPressureLimits(presionAviso.first, presionAviso.second,
+                                     presionCritica.first, presionCritica.second);
+
     for (int i = 0; i < 8; ++i) labelStatus[i] = nullptr;
     for (int i = 0; i < 6; ++i) labelServos[i] = nullptr;
 

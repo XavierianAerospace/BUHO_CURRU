@@ -27,7 +27,11 @@ public:
     static constexpr int kMaxClients = 8;
     static constexpr qint64 kMaxPendingBytes = 1024 * 1024;
 
+    // Dirección y puerto del entorno (BUHO_TOPIC_BIND, BUHO_TOPIC_PORT).
     explicit DataTopic(TelemetryBus* bus, QObject* parent = nullptr);
+    // Etapa 2: dirección y puerto de AppConfig (topic.bind, topic.port). Una
+    // dirección no válida se sustituye por 127.0.0.1 con un aviso.
+    DataTopic(TelemetryBus* bus, const QString& bind, quint16 port, QObject* parent = nullptr);
     ~DataTopic() override;
 
     // Envía una línea (sin '\n') a todos los clientes conectados.
@@ -36,6 +40,7 @@ public:
     // Configuración leída del entorno (sin abrir ningún puerto).
     static QHostAddress configuredAddress();
     static quint16 configuredPort();
+    static QHostAddress parseBindAddress(const QString& bind);
 
     // Diagnóstico
     bool isListening() const;
@@ -49,6 +54,8 @@ private slots:
     void onClientDisconnected();
 
 private:
+    void listenOn(const QHostAddress& address, quint16 port);
+
     QTcpServer* m_tcpServer;
     QList<QTcpSocket*> m_clients;
     quint64 m_dropped = 0;

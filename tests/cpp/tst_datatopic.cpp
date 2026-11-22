@@ -130,6 +130,21 @@ private slots:
         qunsetenv("BUHO_TOPIC_PORT");
         QCOMPARE(DataTopic::configuredPort(), quint16(5000));
     }
+
+    // Etapa 2: la aplicación pasa la dirección y el puerto de AppConfig
+    // (topic.bind, topic.port). Una dirección no válida no expone nada en la
+    // red: se usa 127.0.0.1.
+    void addressAndPortFromTheConfiguration()
+    {
+        DataTopic invalid(&m_bus, QStringLiteral("no-es-una-ip"), 0);
+        QVERIFY(invalid.isListening());
+        QCOMPARE(invalid.serverAddress(), QHostAddress(QHostAddress::LocalHost));
+        QVERIFY(invalid.serverPort() != 0);
+
+        DataTopic loopback(&m_bus, QStringLiteral("127.0.0.1"), 0);
+        QVERIFY(loopback.isListening());
+        QCOMPARE(loopback.serverAddress(), QHostAddress(QHostAddress::LocalHost));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestDataTopic)

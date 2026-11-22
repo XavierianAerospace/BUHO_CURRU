@@ -1,8 +1,9 @@
-En la carpeta de build
+Compilacion y ejecucion: ver README.md. (El prototipo "Atenea" y build.sh se
+retiraron en la Etapa 2; quedan en la etiqueta archive/legacy-2026-11.)
 
-../build.sh
-
-./Atenea
+Camaras de prueba (H.264 por UDP). La aplicacion escucha en los puertos de la
+clave video.ports de la configuracion: por defecto 5600, 5601, 5602 y 5603
+(config/defaults.json).
 
 ========================================
 CAMARA INTEGRATED CAMERA -> PUERTO 5600
@@ -26,7 +27,8 @@ ffmpeg -f dshow -i video="Integrated Camera" -r 30 -vcodec libx264 -preset ultra
 
 
 ========================================
-CAMARA INTEGRATED CAMERA -> PUERTO 5616
+CAMARA INTEGRATED CAMERA -> PUERTO 5603
 ========================================
+(Antes figuraba 5616, un puerto que la aplicacion nunca uso: COM-06.)
 
-ffmpeg -f dshow -i video="Integrated Camera" -r 30 -vcodec libx264 -preset ultrafast -tune zerolatency -b:v 2M -maxrate 2M -bufsize 1M -f mpegts udp://127.0.0.1:5616
+ffmpeg -f dshow -i video="Integrated Camera" -r 30 -vcodec libx264 -preset ultrafast -tune zerolatency -b:v 2M -maxrate 2M -bufsize 1M -f mpegts udp://127.0.0.1:5603

@@ -21,6 +21,11 @@ public:
     ~VideoSubsystem() override;
 
     void start(int camId, quint16 port);
+
+    // Configuración (AppConfig: video.ports, video.ffmpegPath).
+    void setPorts(const QList<quint16>& ports) { m_ports = ports; }
+    QList<quint16> ports() const { return m_ports; }   // cámaras 1..4
+    void setFfmpegPath(const QString& path) { m_ffmpegPath = path; }
     void stop(int camId);
     void stopAll();
 
@@ -36,6 +41,8 @@ private:
     };
 
     QMap<int, VideoChannel*> m_channels;
+    QList<quint16> m_ports;
+    QString m_ffmpegPath;
 };
 
 #endif // VIDEOSUBSYSTEM_H

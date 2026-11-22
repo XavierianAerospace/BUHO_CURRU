@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "serial": {
+    "port": "",
+    "baud": 115200
+  },
+  "topic": {
+    "bind": "127.0.0.1",
+    "port": 5000
+  },
+  "video": {
+    "ports": [5600, 5601, 5602, 5603],
+    "ffmpegPath": ""
+  },
+  "viewer": {
+    "path": ""
+  },
+  "data": {
+    "dir": ""
+  },
+  "alerts": {
+    "pressure": {
+      "warn": [800, 1200],
+      "crit": [700, 1300]
+    }
+  },
+  "session": {
+    "signalTimeoutS": 30
+  }
+}

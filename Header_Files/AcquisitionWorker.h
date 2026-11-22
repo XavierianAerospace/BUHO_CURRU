@@ -51,9 +51,13 @@ public:
     LinkState linkState() const { return m_link; }
     int reconnectDelayMs() const { return m_retryMs; }
 
+    // Puerto y velocidad con los que start() abrirá el enlace (serial.port y
+    // serial.baud de AppConfig). No abre nada.
+    void setSerialDefaults(const QString& portName, int baud);
+
 public slots:
-    // Abre el puerto configurado (COM3 por defecto hasta que exista la
-    // configuración); si falla, reintenta. Antes lo hacía el constructor a los 200 ms.
+    // Abre el puerto configurado; si falla, reintenta. Antes lo hacía el
+    // constructor a los 200 ms, siempre con COM3.
     void start();
 
     // Reconfigurar puerto/baud en caliente. Si no se puede abrir, se reintenta

@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QProcess>
 #include "SensorManager.h"
+#include "core/config/AppConfig.h"
 #include "infrastructure/storage/SessionWriter.h"
 
 class Widget;
@@ -27,6 +28,12 @@ class WindowManager : public QObject {
 public:
     explicit WindowManager(QObject* parent = nullptr);
     ~WindowManager() override;
+
+    // Configuración (ADR-0008). Sin setConfig rigen los valores por defecto; la
+    // raíz de composición inyecta la cargada al arrancar (debe vivir más que
+    // este objeto mientras haya bucle de eventos).
+    void setConfig(AppConfig* config);
+    AppConfig* config() const { return m_config; }
 
     void setSensorManager(SensorManager* manager);
     SensorManager* sensorManager() const { return m_sensorManager; }
@@ -73,7 +80,8 @@ public:
     void setMapProcess(QProcess* process);
     QProcess* mapProcess() const { return m_mapProcess; }
 
-    // Serial Dialog (desde cualquier ventana)
+    // Serial Dialog (desde cualquier ventana). La elección aceptada se guarda en
+    // el archivo de configuración del usuario para el próximo arranque (COM-05).
     void abrirDialogoSerial(QWidget* parent = nullptr);
 
 signals:
@@ -86,6 +94,8 @@ signals:
     void serialConfigChanged(const QString& port, int baud, bool ok);
 
 private:
+    AppConfig m_defaultConfig;
+    AppConfig* m_config = &m_defaultConfig;
     SensorManager* m_sensorManager = nullptr;
     VideoSubsystem* m_video = nullptr;
     SessionClock* m_clock = nullptr;

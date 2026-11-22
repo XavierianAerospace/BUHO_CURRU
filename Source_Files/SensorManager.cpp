@@ -55,6 +55,15 @@ void SensorManager::runInWorker(F&& f) const
     QMetaObject::invokeMethod(m_worker, std::forward<F>(f), Qt::BlockingQueuedConnection);
 }
 
+void SensorManager::setSerialDefaults(const QString& portName, int baud)
+{
+    if (m_started || !m_worker)
+        return;
+    m_worker->setSerialDefaults(portName, baud);
+    m_port = m_worker->currentPort();
+    m_baud = m_worker->currentBaud();
+}
+
 void SensorManager::start()
 {
     if (m_started || m_shutdown || !m_worker)

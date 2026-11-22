@@ -73,6 +73,12 @@ buho_add_qtest(tst_lineframer
     SOURCES cpp/tst_lineframer.cpp
     LIBS buho_core)
 
+# Configuración por capas (ADR-0008); compara el esquema y defaults.json del repo.
+buho_add_qtest(tst_appconfig
+    SOURCES cpp/tst_appconfig.cpp
+    LIBS buho_core)
+target_compile_definitions(tst_appconfig PRIVATE BUHO_SOURCE_DIR="${BUHO_ROOT}")
+
 # SerialReader REAL en un hilo propio, con un puerto que no existe (nunca COM3).
 buho_add_qtest(tst_serial_reader
     SOURCES cpp/tst_serial_reader.cpp

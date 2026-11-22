@@ -5,8 +5,19 @@
 
 namespace DataPaths {
 
+namespace {
+QString g_rootDir;   // se fija una vez, antes de que exista el hilo de adquisición
+}
+
+void setRootDir(const QString& dir)
+{
+    g_rootDir = dir.trimmed().isEmpty() ? QString() : QDir::cleanPath(QDir(dir.trimmed()).absolutePath());
+}
+
 QString dataRoot()
 {
+    if (!g_rootDir.isEmpty())
+        return g_rootDir;
     const QString fromEnv = qEnvironmentVariable("BUHO_DATA_DIR");
     if (!fromEnv.isEmpty())
         return QDir::cleanPath(QDir(fromEnv).absolutePath());

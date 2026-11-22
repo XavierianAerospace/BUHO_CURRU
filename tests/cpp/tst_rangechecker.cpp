@@ -3,12 +3,27 @@
 //   ARQ-06 (Etapa 2): las reglas se indexan por campo de la trama, no por el rótulo
 //           de la UI; los umbrales no cambian.
 //   DAT-17  sin configurar, la presión normal de Bogotá (~752 hPa) sigue siendo
-//           advertencia; el sitio se configura con BUHO_PRESSURE_WARN / _CRIT.
+//           advertencia; el sitio se configura con BUHO_PRESSURE_WARN / _CRIT o en la
+//           configuración (alerts.pressure).
 //   Caracterización: el yaw se evalúa como desviación (±45°/±60°) aunque es un
 //           rumbo de 0–360° (pendiente de revisar con el equipo).
 #include "core/quality/RangeChecker.h"
 
+#include "core/config/AppConfig.h"
+
+#include <QProcessEnvironment>
 #include <QtTest>
+
+namespace {
+
+bool applyPressure(RangeChecker& checker, const AppConfig& config)
+{
+    const auto warn = config.pressureWarn();
+    const auto crit = config.pressureCrit();
+    return checker.setPressureLimits(warn.first, warn.second, crit.first, crit.second);
+}
+
+} // namespace
 
 Q_DECLARE_METATYPE(RangeChecker::AlertLevel)
 Q_DECLARE_METATYPE(SensorField)
@@ -56,26 +71,41 @@ private slots:
         QCOMPARE(checker.check(field, value), expected);
     }
 
-    // DAT-17: perfil de sitio por entorno; un valor mal formado se ignora.
+    // DAT-17: perfil de sitio por entorno. Desde la Etapa 2 las variables las
+    // interpreta AppConfig y la vista aplica sus límites; un valor mal formado se
+    // ignora con un aviso y rigen los de nivel del mar.
     void pressureThresholdsAreConfigurable()
     {
-        qputenv("BUHO_PRESSURE_WARN", "700,800");
-        qputenv("BUHO_PRESSURE_CRIT", "650,850");
-        {
-            const RangeChecker bogota;
-            QCOMPARE(bogota.check(SensorField::Pressure, 752.0), RangeChecker::OK);
-            QCOMPARE(bogota.check(SensorField::Pressure, 820.0), RangeChecker::Warning);
-            QCOMPARE(bogota.check(SensorField::Pressure, 600.0), RangeChecker::Critical);
-        }
-        qputenv("BUHO_PRESSURE_WARN", "800");          // mal formado
-        qputenv("BUHO_PRESSURE_CRIT", "900,700");      // mín > máx
-        {
-            const RangeChecker fallback;
-            QCOMPARE(fallback.check(SensorField::Pressure, 752.0), RangeChecker::Warning);
-            QCOMPARE(fallback.check(SensorField::Pressure, 650.0), RangeChecker::Critical);
-        }
-        qunsetenv("BUHO_PRESSURE_WARN");
-        qunsetenv("BUHO_PRESSURE_CRIT");
+        QProcessEnvironment env;
+        env.insert("BUHO_PRESSURE_WARN", "700,800");
+        env.insert("BUHO_PRESSURE_CRIT", "650,850");
+        AppConfig bogotaConfig;
+        QStringList warnings;
+        bogotaConfig.applyEnvironment(env, &warnings);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
+        RangeChecker bogota;
+        QVERIFY(applyPressure(bogota, bogotaConfig));
+        QCOMPARE(bogota.check(SensorField::Pressure, 752.0), RangeChecker::OK);
+        QCOMPARE(bogota.check(SensorField::Pressure, 820.0), RangeChecker::Warning);
+        QCOMPARE(bogota.check(SensorField::Pressure, 600.0), RangeChecker::Critical);
+
+        env.insert("BUHO_PRESSURE_WARN", "800");          // mal formado
+        env.insert("BUHO_PRESSURE_CRIT", "900,700");      // mín > máx
+        AppConfig fallbackConfig;
+        warnings.clear();
+        fallbackConfig.applyEnvironment(env, &warnings);
+        QCOMPARE(warnings.size(), 2);
+        RangeChecker fallback;
+        QVERIFY(applyPressure(fallback, fallbackConfig));
+        QCOMPARE(fallback.check(SensorField::Pressure, 752.0), RangeChecker::Warning);
+        QCOMPARE(fallback.check(SensorField::Pressure, 650.0), RangeChecker::Critical);
+    }
+
+    void invalidPressureLimitsAreRejected()
+    {
+        RangeChecker checker;
+        QVERIFY(!checker.setPressureLimits(800.0, 700.0, 650.0, 850.0));   // mín > máx
+        QCOMPARE(checker.check(SensorField::Pressure, 752.0), RangeChecker::Warning);   // sin cambios
     }
 
     void setRangeOverridesDefault()

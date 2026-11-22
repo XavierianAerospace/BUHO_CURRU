@@ -23,6 +23,10 @@ public:
 
     void onSample();   // una muestra recibida en vivo
     void reset();
+    // Plazo sin muestras tras el que se avisa de "señal perdida" (config:
+    // session.signalTimeoutS).
+    void setSignalTimeoutMs(int ms) { m_timeout.setInterval(ms); }
+    int signalTimeoutMs() const { return m_timeout.interval(); }
 
     int elapsedSeconds() const { return m_elapsed; }
     bool isRunning() const { return m_tick.isActive(); }

@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Configuración de BUHO_CURRU (versión 1)",
+  "description": "Esquema de config/defaults.json, que debe cumplirlo completo. Los perfiles y el archivo del usuario (%APPDATA%\\BUHO_CURRU\\config.json o BUHO_CONFIG) son parciales: solo contienen las claves que cambian, con estos mismos tipos y límites. La aplicación ignora con un aviso cualquier clave desconocida, de otro tipo o fuera de rango.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "serial", "topic", "video", "viewer", "data", "alerts", "session"],
+  "properties": {
+    "version": {
+      "description": "Versión del formato. Un archivo con otra versión se ignora entero.",
+      "type": "integer",
+      "const": 1
+    },
+    "serial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port", "baud"],
+      "properties": {
+        "port": {
+          "description": "Puerto serie al iniciar. Vacío: COM3 en Windows y /dev/pts/3 en otros sistemas. El diálogo «Configurar COM» guarda aquí la elección del usuario.",
+          "type": "string"
+        },
+        "baud": {
+          "description": "Velocidad en baudios (8N1).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4000000
+        }
+      }
+    },
+    "topic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bind", "port"],
+      "properties": {
+        "bind": {
+          "description": "Dirección de escucha de la telemetría TCP. Otra distinta de 127.0.0.1 la expone en la red sin autenticación. Variable: BUHO_TOPIC_BIND.",
+          "type": "string"
+        },
+        "port": {
+          "description": "Puerto de la telemetría TCP; también lo leen los visores Python. 0 = lo asigna el sistema. Variable: BUHO_TOPIC_PORT.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      }
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ports", "ffmpegPath"],
+      "properties": {
+        "ports": {
+          "description": "Puertos UDP de las cámaras 1 a 4.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        },
+        "ffmpegPath": {
+          "description": "Ruta de ffmpeg.exe. Vacío: se busca en el PATH, junto al ejecutable y en C:/ffmpeg/bin. Variable: FRECCIA_FFMPEG_PATH.",
+          "type": "string"
+        }
+      }
+    },
+    "viewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": {
+          "description": "Ruta del visor FRECCIA_XAE.exe. Vacío: junto al ejecutable y en Source_Py/dist. Variable: BUHO_VIEWER_PATH.",
+          "type": "string"
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dir"],
+      "properties": {
+        "dir": {
+          "description": "Carpeta raíz de los datos. Vacío: %LOCALAPPDATA%\\BUHO_CURRU. Variable: BUHO_DATA_DIR.",
+          "type": "string"
+        }
+      }
+    },
+    "alerts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pressure"],
+      "properties": {
+        "pressure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["warn", "crit"],
+          "properties": {
+            "warn": {
+              "description": "Rango normal de presión [mín, máx] en hPa; fuera de él, aviso. Ejemplo para Bogotá, a validar con el equipo: [700, 800]. Variable: BUHO_PRESSURE_WARN=\"mín,máx\".",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "number" },
+              "x-ascending": true
+            },
+            "crit": {
+              "description": "Rango [mín, máx] en hPa fuera del cual la presión es crítica. Variable: BUHO_PRESSURE_CRIT.",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "number" },
+              "x-ascending": true
+            }
+          }
+        }
+      }
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signalTimeoutS"],
+      "properties": {
+        "signalTimeoutS": {
+          "description": "Segundos sin datos tras los que el cronómetro de sesión se detiene y muestra «Señal perdida».",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 #ifndef SERIALCONFIGDIALOG_H
 #define SERIALCONFIGDIALOG_H
 
+#include <QString>
+
 class QWidget;
 class SensorManager;
 
@@ -12,8 +14,15 @@ class SensorManager;
 // SensorManager::setSerial (que emite serialReconfigured para las vistas).
 namespace SerialConfigDialog {
 
-// Muestra el diálogo; devuelve true si se aplicó una configuración que abrió el puerto.
-bool run(QWidget* parent, SensorManager* manager);
+struct Result {
+    bool accepted = false;   // el usuario aceptó un puerto y una velocidad válidos
+    QString port;
+    int baud = 0;
+    bool opened = false;     // el puerto abrió (si no, la adquisición lo reintenta)
+};
+
+// Muestra el diálogo y aplica la elección con SensorManager::setSerial.
+Result run(QWidget* parent, SensorManager* manager);
 
 } // namespace SerialConfigDialog
 

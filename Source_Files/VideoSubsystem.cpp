@@ -1,4 +1,5 @@
 #include "VideoSubsystem.h"
+#include "core/config/AppConfig.h"
 
 #include <QDebug>
 
@@ -8,7 +9,7 @@ extern "C" {
 }
 #endif
 
-VideoSubsystem::VideoSubsystem(QObject* parent) : QObject(parent) {
+VideoSubsystem::VideoSubsystem(QObject* parent) : QObject(parent), m_ports(AppConfig().videoPorts()) {
 #ifdef HAS_FFMPEG
     avformat_network_init();
 #endif
@@ -33,7 +34,7 @@ void VideoSubsystem::start(int camId, quint16 port) {
 
     VideoChannel* vc = new VideoChannel();
     vc->thread = new QThread(this);
-    vc->manager = new VideoManager(port);
+    vc->manager = new VideoManager(port, m_ffmpegPath);
     vc->decoder = new VideoDecoder();
 
     vc->manager->moveToThread(vc->thread);

@@ -1,5 +1,6 @@
 import sys
 import os
+import json
 import socket
 import threading
 import tempfile
@@ -83,6 +84,40 @@ def _viewer_data_dir():
     else:
         root = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
     return Path(root) / "BUHO_CURRU" / "visor"
+
+
+def _topic_port():
+    """Puerto de la telemetría TCP: el mismo que la aplicación C++ (Etapa 2, COM-09).
+
+    Orden: variable BUHO_TOPIC_PORT; si no, la clave topic.port del archivo de
+    configuración que comparte con la aplicación (BUHO_CONFIG, o
+    %APPDATA%\\BUHO_CURRU\\config.json; en Linux ~/.local/share/BUHO_CURRU);
+    si no, 5000, el valor de config/defaults.json. Un valor no válido se ignora.
+    """
+    for variable in ("BUHO_TOPIC_PORT",):
+        text = os.environ.get(variable, "").strip()
+        if text:
+            try:
+                port = int(text)
+            except ValueError:
+                continue
+            if 1 <= port <= 65535:
+                return port
+    explicit = os.environ.get("BUHO_CONFIG", "").strip()
+    if explicit:
+        path = Path(explicit)
+    elif sys.platform == "win32":
+        path = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "BUHO_CURRU" / "config.json"
+    else:
+        path = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "BUHO_CURRU" / "config.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        port = data.get("topic", {}).get("port") if data.get("version", 1) == 1 else None
+    except (OSError, ValueError, AttributeError):
+        port = None
+    if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535:
+        return port
+    return 5000
 
 
 def _parse_viewer_line(line):
@@ -1300,10 +1335,10 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"DEBUG: Error cargando logo de aplicación: {e}")
     
-    # Mismo puerto que la aplicación C++ (BUHO_TOPIC_PORT, por defecto 5000);
-    # los argumentos de línea de comandos tienen prioridad.
+    # Mismo puerto que la aplicación C++ (_topic_port: BUHO_TOPIC_PORT o la
+    # configuración compartida); los argumentos de línea de comandos tienen prioridad.
     host = "127.0.0.1"
-    port = int(os.environ.get("BUHO_TOPIC_PORT", "5000") or 5000)
+    port = _topic_port()
     if len(sys.argv) >= 2:
         host = sys.argv[1]
     if len(sys.argv) >= 3:

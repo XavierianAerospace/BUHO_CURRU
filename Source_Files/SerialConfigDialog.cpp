@@ -90,16 +90,20 @@ Controles construirFormulario(QDialog& dlg, const QString& puertoActual, int bau
     return {cbPuertos, cbBaud};
 }
 
-bool aplicar(QWidget* parent, SensorManager* manager, const QString& port, int baud)
+SerialConfigDialog::Result aplicar(QWidget* parent, SensorManager* manager, const QString& port, int baud)
 {
+    SerialConfigDialog::Result result;
     if (port.isEmpty() || baud <= 0) {
         QMessageBox::warning(parent, "Configurar COM", "Selecciona un puerto y un baudrate válido.");
-        return false;
+        return result;
     }
+    result.accepted = true;
+    result.port = port;
+    result.baud = baud;
 
     // setSerial emite serialReconfigured: las vistas actualizan sus indicadores.
-    const bool ok = manager->setSerial(port, baud);
-    if (!ok) {
+    result.opened = manager->setSerial(port, baud);
+    if (!result.opened) {
         // Desde la Etapa 2 (COM-05) la adquisición sigue reintentando con este puerto.
         QMessageBox::critical(parent, "Puerto serie",
                               "No se pudo abrir el puerto. Se seguirá intentando cada pocos segundos.\n"
@@ -110,17 +114,17 @@ bool aplicar(QWidget* parent, SensorManager* manager, const QString& port, int b
 #endif
         );
     }
-    return ok;
+    return result;
 }
 
 } // namespace
 
 namespace SerialConfigDialog {
 
-bool run(QWidget* parent, SensorManager* manager)
+Result run(QWidget* parent, SensorManager* manager)
 {
     if (!manager)
-        return false;
+        return {};
 
     QDialog dlg(parent);
     dlg.setWindowTitle("Configurar puerto serie");
@@ -129,7 +133,7 @@ bool run(QWidget* parent, SensorManager* manager)
     const Controles c = construirFormulario(dlg, manager->currentPort(), manager->currentBaud());
 
     if (dlg.exec() != QDialog::Accepted)
-        return false;
+        return {};
     return aplicar(parent, manager, c.puertos->currentText().trimmed(), c.baud->currentData().toInt());
 }
 

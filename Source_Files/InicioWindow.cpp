@@ -13,8 +13,9 @@
 
 // Ubicación del visor FRECCIA_XAE (Etapa 1, ARQ-04). Antes solo se buscaba en
 // "./Source_Py/dist", relativo al directorio de trabajo; esa ruta se conserva
-// como una de las opciones.
-static QString buscarVisor()
+// como una de las opciones. Etapa 2: la ruta configurada (viewer.path o
+// BUHO_VIEWER_PATH) llega de AppConfig.
+static QString buscarVisor(const QString& configurado)
 {
 #ifdef Q_OS_WIN
     const QString nombre = QStringLiteral("FRECCIA_XAE.exe");
@@ -23,9 +24,8 @@ static QString buscarVisor()
 #endif
     const QDir appDir(QCoreApplication::applicationDirPath());
     QStringList candidatos;
-    const QString desdeEntorno = qEnvironmentVariable("BUHO_VIEWER_PATH");
-    if (!desdeEntorno.isEmpty())
-        candidatos << desdeEntorno;
+    if (!configurado.isEmpty())
+        candidatos << configurado;
     candidatos << appDir.filePath(nombre)
                << appDir.filePath("Source_Py/dist/" + nombre)
                << QDir::current().filePath("Source_Py/dist/" + nombre);
@@ -73,7 +73,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
         const bool abrir3D = check3D->isChecked();
         if (checkPy->isChecked()) {
             QString error;
-            const QString rutaAbsoluta = buscarVisor();
+            const QString rutaAbsoluta = buscarVisor(m_wm->config()->viewerPath());
             if (rutaAbsoluta.isEmpty()) {
                 error = "No se encontró FRECCIA_XAE. Genere el ejecutable en Source_Py/dist "
                         "o indique su ruta con la variable de entorno BUHO_VIEWER_PATH.";

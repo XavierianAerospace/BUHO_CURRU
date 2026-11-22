@@ -89,7 +89,8 @@ inline SensorData assessOne(DataCleaner& cleaner, SensorData d, std::string* det
 }
 
 // Directorio temporal propio. Los datos de la aplicación van a <tmp>/data
-// (BUHO_DATA_DIR); el directorio de trabajo pasa a <tmp>/work para detectar
+// (BUHO_DATA_DIR) y la configuración del usuario a <tmp>/config.json
+// (BUHO_CONFIG); el directorio de trabajo pasa a <tmp>/work para detectar
 // cualquier escritura relativa residual. Se restaura todo al terminar.
 class Workspace
 {
@@ -97,11 +98,14 @@ public:
     Workspace()
         : m_previousCwd(QDir::currentPath()),
           m_previousDataDir(qgetenv("BUHO_DATA_DIR")),
-          m_hadDataDir(qEnvironmentVariableIsSet("BUHO_DATA_DIR"))
+          m_hadDataDir(qEnvironmentVariableIsSet("BUHO_DATA_DIR")),
+          m_previousConfig(qgetenv("BUHO_CONFIG")),
+          m_hadConfig(qEnvironmentVariableIsSet("BUHO_CONFIG"))
     {
         m_ok = m_tmp.isValid() && QDir(m_tmp.path()).mkpath("work")
                && QDir::setCurrent(m_tmp.path() + "/work");
         qputenv("BUHO_DATA_DIR", dataDir().toUtf8());
+        qputenv("BUHO_CONFIG", configFile().toUtf8());
     }
     ~Workspace()
     {
@@ -110,6 +114,10 @@ public:
             qputenv("BUHO_DATA_DIR", m_previousDataDir);
         else
             qunsetenv("BUHO_DATA_DIR");
+        if (m_hadConfig)
+            qputenv("BUHO_CONFIG", m_previousConfig);
+        else
+            qunsetenv("BUHO_CONFIG");
     }
     Workspace(const Workspace&) = delete;
     Workspace& operator=(const Workspace&) = delete;
@@ -118,6 +126,7 @@ public:
     QString root() const { return m_tmp.path(); }
     QString work() const { return m_tmp.path() + "/work"; }
     QString dataDir() const { return m_tmp.path() + "/data"; }
+    QString configFile() const { return m_tmp.path() + "/config.json"; }
     QString path(const QString& relativeToRoot) const { return m_tmp.path() + "/" + relativeToRoot; }
 
     // Carpetas de sesión creadas en <datos>/sessions.
@@ -131,6 +140,8 @@ private:
     QString m_previousCwd;
     QByteArray m_previousDataDir;
     bool m_hadDataDir = false;
+    QByteArray m_previousConfig;
+    bool m_hadConfig = false;
     bool m_ok = false;
 };
 

@@ -56,17 +56,21 @@ El ejecutable queda en `out\build\win-release\GUI_FRECCIA.exe`. Para depuración
 - **Datos:** cada sesión se guarda en `%LOCALAPPDATA%\BUHO_CURRU\sessions\<inicio UTC>\`, con `raw.log` (todo lo recibido, byte a byte) y `samples.csv` (muestras con precisión completa y banderas de calidad). Las grabaciones del botón Grabar van a `recordings\`. «Ver antiguos» abre esa carpeta y también reproduce los CSV anteriores. Formatos en [Data_Dictionary §3.1](docs/04-Data/Data_Dictionary.md#31-formatos-de-archivo-desde-la-etapa-1).
 - **Visor del mapa** (`FRECCIA_XAE.exe`): se busca en `BUHO_VIEWER_PATH`, junto al ejecutable, en `Source_Py/dist` y en el árbol de fuentes. Si no aparece, la aplicación lo avisa.
 - **Video:** hace falta `ffmpeg.exe`. Se busca en la variable `FRECCIA_FFMPEG_PATH`, en el `PATH`, junto al ejecutable y en `C:/ffmpeg/bin`.
-- **Puerto serie:** al pulsar «Iniciar» se intenta abrir `COM3` (valor por defecto fijo en el código). Si no abre, o si el dispositivo se desconecta, se reintenta solo cada 1, 2, 4 y luego 8 s; el indicador COM de la ventana de gráficas muestra «abriendo», «reconectando» o el puerto abierto. El puerto se cambia con la acción de configuración COM de la barra superior, desde cualquier ventana. La lectura corre en un hilo propio: la interfaz no la frena.
+- **Puerto serie:** al pulsar «Iniciar» se intenta abrir el puerto configurado (`serial.port`; por defecto `COM3`). Si no abre, o si el dispositivo se desconecta, se reintenta solo cada 1, 2, 4 y luego 8 s; el indicador COM de la ventana de gráficas muestra «abriendo», «reconectando» o el puerto abierto. El puerto se cambia con la acción de configuración COM de la barra superior, desde cualquier ventana, y la elección se guarda para el próximo arranque. La lectura corre en un hilo propio: la interfaz no la frena.
+- **Configuración:** valores por defecto en [`config/defaults.json`](config/defaults.json), descritos en el esquema [`config/config.schema.json`](config/config.schema.json). Cada usuario puede cambiar cualquier clave en `%APPDATA%\BUHO_CURRU\config.json` (solo las que cambian), y la app y los visores Python leen ese mismo archivo. Por orden de prioridad, encima del archivo se aplican las variables de entorno de la tabla y los argumentos `--set clave=valor` (p. ej. `GUI_FRECCIA.exe --set serial.port=COM5`); `--config <ruta>` usa otro archivo. Una clave desconocida, de otro tipo o fuera de rango se ignora con un aviso en el registro.
 
 Variables de entorno opcionales:
 
 | Variable | Efecto | Por defecto |
 |---|---|---|
-| `BUHO_DATA_DIR` | Carpeta raíz de los datos | `%LOCALAPPDATA%\BUHO_CURRU` |
-| `BUHO_TOPIC_BIND` | Dirección de escucha de la telemetría TCP. Otra que no sea 127.0.0.1 la expone en la red **sin autenticación** | `127.0.0.1` |
-| `BUHO_TOPIC_PORT` | Puerto de la telemetría TCP (también lo usa el visor) | `5000` |
-| `BUHO_VIEWER_PATH` | Ruta de `FRECCIA_XAE.exe` | — |
-| `BUHO_PRESSURE_WARN`, `BUHO_PRESSURE_CRIT` | Umbrales de presión `mín,máx` en hPa. Ejemplo para Bogotá, a validar con el equipo: `700,800` y `650,850` | `800,1200` y `700,1300` |
+| `BUHO_CONFIG` | Archivo de configuración del usuario | `%APPDATA%\BUHO_CURRU\config.json` |
+| `BUHO_SERIAL_PORT` | Puerto serie inicial (`serial.port`) | `COM3` |
+| `BUHO_DATA_DIR` | Carpeta raíz de los datos (`data.dir`) | `%LOCALAPPDATA%\BUHO_CURRU` |
+| `BUHO_TOPIC_BIND` | Dirección de escucha de la telemetría TCP (`topic.bind`). Otra que no sea 127.0.0.1 la expone en la red **sin autenticación** | `127.0.0.1` |
+| `BUHO_TOPIC_PORT` | Puerto de la telemetría TCP (`topic.port`); también lo usan los visores | `5000` |
+| `BUHO_VIEWER_PATH` | Ruta de `FRECCIA_XAE.exe` (`viewer.path`) | — |
+| `FRECCIA_FFMPEG_PATH` | Ruta de `ffmpeg.exe` (`video.ffmpegPath`) | — |
+| `BUHO_PRESSURE_WARN`, `BUHO_PRESSURE_CRIT` | Umbrales de presión `mín,máx` en hPa (`alerts.pressure.warn`/`crit`). Ejemplo para Bogotá, a validar con el equipo: `700,800` y `650,850` | `800,1200` y `700,1300` |
 
 ## Pruebas
 
@@ -106,6 +110,7 @@ La CI de GitHub ([`.github/workflows/ci-windows.yml`](.github/workflows/ci-windo
 | `assets/` | Recursos gráficos y modelo STL |
 | `tests/` | Pruebas C++ y Python, *fixtures* |
 | `tools/` | Herramientas de prueba |
+| `config/` | Valores por defecto y esquema de la configuración |
 | `docs/` | Auditoría, arquitectura objetivo, plan de modernización |
 | `Others/` | Utilidades anteriores (sin cambios) |
 

@@ -15,8 +15,8 @@ extern "C" {
 }
 #endif
 
-VideoManager::VideoManager(quint16 port, QObject* parent)
-    : QObject(parent), m_port(port), m_running(false), m_formatCtx(nullptr) {
+VideoManager::VideoManager(quint16 port, const QString& ffmpegPath, QObject* parent)
+    : QObject(parent), m_port(port), m_ffmpegPath(ffmpegPath), m_running(false), m_formatCtx(nullptr) {
 }
 
 VideoManager::~VideoManager() {
@@ -112,9 +112,9 @@ void VideoManager::runReceptionLoop() {
 }
 
 QString VideoManager::findFfmpegExecutable() const {
-    const QString envPath = qEnvironmentVariable("FRECCIA_FFMPEG_PATH");
-    if (!envPath.isEmpty() && QFileInfo::exists(envPath)) {
-        return envPath;
+    // Etapa 2: la ruta llega de AppConfig, que ya incluye FRECCIA_FFMPEG_PATH.
+    if (!m_ffmpegPath.isEmpty() && QFileInfo::exists(m_ffmpegPath)) {
+        return m_ffmpegPath;
     }
 
     const QString pathExecutable = QStandardPaths::findExecutable("ffmpeg");
