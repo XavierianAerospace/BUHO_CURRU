@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manifest.json de una sesión de BUHO_CURRU (v1)",
+  "description": "Identifica y describe una carpeta de sesión (Etapa 3, DAT-18): de dónde salen los datos, con qué reglas de calidad se validaron (y su SHA-256), qué archivos contiene y cuántas filas tiene cada uno. Se escribe al abrir la sesión (state = open) y se reescribe al cerrarla ordenadamente (state = closed); una sesión interrumpida queda en open. Escritor: src/infrastructure/storage/SessionWriter.cpp. Validador: tools/validate_session.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "schema_version", "session_id", "kind", "state", "app", "started_utc", "ended_utc", "source", "operator", "files", "quality", "counts"],
+  "properties": {
+    "schema": {"const": "buho-session-manifest"},
+    "schema_version": {"const": 1},
+    "session_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "description": "UUID de la sesión."},
+    "kind": {"enum": ["live", "converted", "reprocessed"], "description": "live: grabada por la adquisición; converted: convertida de un CSV (buho_data convert); reprocessed: recalculada desde el raw.log de otra sesión (buho_data reprocess)."},
+    "state": {"enum": ["open", "closed"]},
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "commit"],
+      "properties": {
+        "name": {"const": "BUHO_CURRU"},
+        "commit": {"oneOf": [{"type": "string", "pattern": "^[0-9a-f]{7,40}$"}, {"type": "null"}], "description": "Commit con el que se configuró la compilación (el proyecto no declara un número de versión). null si se compiló fuera de un repositorio git."}
+      }
+    },
+    "started_utc": {"$ref": "#/$defs/utc"},
+    "ended_utc": {"oneOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}], "description": "null mientras la sesión está abierta."},
+    "source": {"oneOf": [{"$ref": "#/$defs/serialSource"}, {"$ref": "#/$defs/sessionSource"}, {"$ref": "#/$defs/csvSource"}, {"$ref": "#/$defs/unknownSource"}]},
+    "operator": {"oneOf": [{"type": "string"}, {"type": "null"}], "description": "session.operator de la configuración; null si no se indicó."},
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["raw", "samples", "events"],
+      "properties": {
+        "raw": {"oneOf": [{"$ref": "#/$defs/file"}, {"type": "null"}], "description": "null en las sesiones convertidas: los formatos anteriores no guardaban las líneas recibidas."},
+        "samples": {"$ref": "#/$defs/file"},
+        "events": {"oneOf": [{"$ref": "#/$defs/file"}, {"type": "null"}], "description": "null en las sesiones convertidas y reprocesadas."}
+      }
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "sha256", "rules"],
+      "properties": {
+        "algorithm": {"type": "integer", "minimum": 1, "description": "Versión del algoritmo de calidad (QualityRules::kAlgorithmVersion; 2 = Etapa 3)."},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 de rules en JSON compacto con las claves en orden alfabético."},
+        "rules": {"type": "object", "required": ["rateMinDtS", "spike", "fix", "fields"], "description": "La sección quality de la configuración tal como se aplicó (esquema: config/config.schema.json, properties.quality)."}
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["raw_lines", "raw_status", "samples", "events"],
+      "properties": {
+        "raw_lines": {"type": "integer", "minimum": 0},
+        "raw_status": {"type": "object", "description": "Líneas de raw.log por estado (ok, empty, incomplete, parse_error, ignored, overlong)."},
+        "samples": {"type": "integer", "minimum": 0},
+        "events": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "format", "version"],
+      "properties": {
+        "name": {"enum": ["raw.log", "samples.csv", "events.jsonl"]},
+        "format": {"enum": ["buho-raw-log", "buho-samples", "buho-events"]},
+        "version": {"const": 1}
+      }
+    },
+    "serialSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "port", "baud"],
+      "properties": {
+        "kind": {"const": "serial"},
+        "port": {"type": "string"},
+        "baud": {"type": "integer", "minimum": 1}
+      }
+    },
+    "sessionSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "directory", "session_id", "raw_sha256", "serial"],
+      "properties": {
+        "kind": {"const": "session"},
+        "directory": {"type": "string", "description": "Carpeta de la sesión original."},
+        "session_id": {"oneOf": [{"type": "string"}, {"type": "null"}], "description": "null si la sesión original no tenía manifiesto (anterior a la Etapa 3)."},
+        "raw_sha256": {"$ref": "#/$defs/sha256"},
+        "serial": {"description": "source de la sesión original (o null)."}
+      }
+    },
+    "csvSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "file", "format", "sha256", "started_from", "notes"],
+      "properties": {
+        "kind": {"const": "csv"},
+        "file": {"type": "string"},
+        "format": {"enum": ["samples-v1", "legacy-clean-session", "legacy-17"]},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "started_from": {"enum": ["t_rx_utc", "gps", "file_mtime"], "description": "De dónde sale started_utc: hora de recepción de la primera fila, su fecha y hora GPS, o la fecha de modificación del archivo."},
+        "notes": {"type": "array", "items": {"type": "string"}, "description": "Limitaciones del formato de origen."}
+      }
+    },
+    "unknownSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {"kind": {"const": "unknown"}}
+    }
+  }
+}

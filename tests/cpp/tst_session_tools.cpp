@@ -12,8 +12,10 @@
 #include "FakeProbes.h"
 #include "AcquisitionWorker.h"
 #include "core/config/AppConfig.h"
+#include "core/quality/SamplePipeline.h"
 #include "infrastructure/serial/SerialReader.h"
 #include "infrastructure/storage/SessionTools.h"
+#include "infrastructure/storage/SessionWriter.h"
 #include "infrastructure/storage/TelemetryCsv.h"
 
 #include <QJsonArray>
@@ -85,6 +87,133 @@ bool sameBits(double a, double b)
 }
 
 QString toolPath() { return QStringLiteral(BUHO_DATA_TOOL); }
+
+// ---- Referencias de los esquemas (tests/fixtures/session_v1) -------------------
+//
+// Sesiones deterministas escritas con el código real (SessionWriter,
+// validateLine, SessionTools). La prueba Python test_session_schema.py las valida
+// contra los esquemas de docs/04-Data/schemas: si el código cambia el formato,
+// esta prueba falla hasta regrabarlas a propósito (BUHO_RECORD_SESSION=1).
+
+const QString kFixtureDir = QStringLiteral(BUHO_FIXTURES_DIR "/session_v1");
+const QString kFixedId = QStringLiteral("00000000-0000-4000-8000-000000000000");
+const QDateTime kFixtureStart = QDateTime::fromString("2026-11-21T15:30:12.345Z", Qt::ISODateWithMs);
+
+QJsonObject ev(std::initializer_list<QPair<QString, QJsonValue>> fields)
+{
+    QJsonObject o;
+    for (const auto& f : fields)
+        o.insert(f.first, f.second);
+    return o;
+}
+
+// Sesión «en vivo» con todos los estados de raw.log, todos los motivos de
+// calidad y todos los tipos de evento.
+void buildLiveFixture(const QString& dir)
+{
+    SessionWriter::Manifest m;
+    m.source = QJsonObject{{"kind", "serial"}, {"port", "COM3"}, {"baud", 115200}};
+    m.operatorName = "Operador de prueba";
+    SessionWriter w;
+    QVERIFY(w.openSessionAt(dir, kFixtureStart, m));
+    const qint64 t0 = kFixtureStart.toMSecsSinceEpoch();
+    const auto at = [&](int i) { return t0 + qint64(i) * 200; };
+    const auto mono = [](int i) { return qint64(i) * 200000000; };
+    w.writeEvent(at(0), 0, "session_opened",
+                 ev({{"port", "COM3"}, {"baud", 115200}, {"link", "open"}, {"receiving", true}, {"replaying", false}}));
+    DataCleaner cleaner;
+    for (int i = 0; i < 40; ++i) {
+        QByteArray line = frame(4.6 + 1e-6 * i, -74.1, i >= 30 && i < 33 ? 3 : 9, 100.0 + 0.5 * i, 10.0 + i, 18.0);
+        if (i == 5) line = frame(95.0, -74.1, 9, 100.0, 15.0, 18.0);           // out_of_range
+        if (i == 36) line = frame(4.6, -74.1, 9, 900.0, 46.0, 18.0);           // pico y tasa (ventana ya llena)
+        if (i == 7) line = frame(4.6, -74.1, 9, 103.5, 17.0, 18.0, 15);        // 15 campos
+        if (i == 9) line = "";                                                 // empty
+        if (i == 11) line = "4.6,-74.1,2001-02-03";                             // incomplete
+        if (i == 13) line = frame(4.6, -74.1, 9, 106.5, 23.0, 18.0).replace("752.00", "7x2.00");   // parse_error
+        if (i == 15) line = QByteArray("4.6,\t\\\x01\xC3\xA9", 9);          // 9 bytes que necesitan escape
+        const uint64_t seq = uint64_t(i + 1);
+        if (i == 17 || i == 18) {
+            if (i == 17)
+                w.writeEvent(at(i), mono(i), "receiving", ev({{"enabled", false}}));
+            w.writeRaw(seq, at(i), mono(i), "ignored", line);
+            if (i == 18)
+                w.writeEvent(at(i), mono(i), "receiving", ev({{"enabled", true}}));
+            continue;
+        }
+        if (i == 19) {
+            w.writeRaw(seq, at(i), mono(i), "overlong", QByteArray(1024, 'x'));
+            continue;
+        }
+        SensorData s;
+        s.seq = seq;
+        s.rxUtcMs = at(i);
+        s.rxMonoNs = mono(i);
+        const PipelineResult p = validateLine(line, s, cleaner);
+        w.writeRaw(seq, at(i), mono(i), parseStatusName(p.status), line);
+        if (p.accepted())
+            w.writeSample(s);
+    }
+    w.writeEvent(at(20), mono(20), "link", ev({{"state", "reconnecting"}, {"detail", "COM3: dispositivo desconectado"}}));
+    w.writeEvent(at(21), mono(21), "link", ev({{"state", "open"}, {"detail", "COM3"}}));
+    w.writeEvent(at(22), mono(22), "serial_reconfigured", ev({{"port", "COM3"}, {"baud", 115200}, {"ok", true}}));
+    w.writeEvent(at(23), mono(23), "recording_started", ev({{"file", "rec_2026-11-21T153017Z.csv"}}));
+    w.writeEvent(at(24), mono(24), "recording_stopped", ev({{"file", "rec_2026-11-21T153017Z.csv"}}));
+    w.writeEvent(at(26), mono(26), "replay_started", ev({{"file", "raw_telemetry.csv"}, {"format", "legacy-17"}, {"speed", 0}}));
+    w.writeEvent(at(27), mono(27), "replay_finished", ev({{"rows", 1888}, {"completed", true}}));
+    w.writeEvent(at(40), mono(40), "session_closed", ev({{"reason", "reset"}}));
+    w.close(kFixtureStart.addSecs(60));
+}
+
+// Identificador, commit y hora de cierre de una conversión: lo único que no es
+// determinista.
+QJsonObject normalizedManifest(const QString& dir)
+{
+    QJsonObject m = readJsonObject(dir + "/manifest.json");
+    m.insert("session_id", kFixedId);
+    QJsonObject app = m.value("app").toObject();
+    app.insert("commit", QJsonValue::Null);
+    m.insert("app", app);
+    if (m.value("kind").toString() == "converted")
+        m.insert("ended_utc", "2026-11-21T15:31:12.345Z");
+    QJsonObject source = m.value("source").toObject();
+    if (source.contains("session_id"))
+        source.insert("session_id", kFixedId);
+    m.insert("source", source);
+    return m;
+}
+
+QStringList sessionFiles(const QString& dir)
+{
+    return QDir(dir).entryList(QDir::Files, QDir::Name);
+}
+
+// Misma forma: mismas claves y mismos tipos JSON, recursivamente (los valores no).
+bool sameShape(const QJsonValue& a, const QJsonValue& b, QString* where, const QString& path = "$")
+{
+    if (a.type() != b.type() && !(a.isNull() || b.isNull())) {
+        *where = path;
+        return false;
+    }
+    if (path.endsWith(".raw_status")) {   // recuento por estado: las claves dependen de la sesión
+        for (const QJsonValue& v : a.toObject())
+            if (!v.isDouble()) {
+                *where = path;
+                return false;
+            }
+        return true;
+    }
+    if (a.isObject() && b.isObject()) {
+        const QJsonObject oa = a.toObject(), ob = b.toObject();
+        if (oa.keys() != ob.keys()) {
+            *where = path + " (claves)";
+            return false;
+        }
+        for (const QString& k : oa.keys())
+            if (!sameShape(oa.value(k), ob.value(k), where, path + "." + k))
+                return false;
+    }
+    return true;
+}
 
 int runTool(const QStringList& args, QString* output = nullptr)
 {
@@ -334,6 +463,93 @@ private slots:
         const SessionTools::Result again = SessionTools::exportLegacy17(w.directory(), ws.path("a.csv"), false);
         QVERIFY(!again.ok);
         QVERIFY(again.error.contains("no se sobrescribe"));
+    }
+
+    // Las referencias de los esquemas (tests/fixtures/session_v1) son lo que escribe
+    // el código: una sesión en vivo, su reproceso y una conversión.
+    void sessionFixturesMatchTheCode()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        buildLiveFixture(ws.path("live"));
+        const SessionTools::Result re = SessionTools::reprocess(ws.path("live"), QualityRules(), ws.path("reprocessed"));
+        QVERIFY2(re.ok, qPrintable(re.error));
+        const QString legacy = ws.path("raw_telemetry.csv");
+        QVERIFY(writeFile(legacy, readAll(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")).left(600)));
+        const SessionTools::Result conv = SessionTools::convertLegacy(legacy, QualityRules(), ws.path("converted"));
+        QVERIFY2(conv.ok, qPrintable(conv.error));
+        // La sesión reprocesada reproduce la original.
+        QCOMPARE(readAll(ws.path("reprocessed/samples.csv")), readAll(ws.path("live/samples.csv")));
+
+        const bool record = qEnvironmentVariable("BUHO_RECORD_SESSION") == "1";
+        for (const QString& name : {QString("live"), QString("reprocessed"), QString("converted")}) {
+            const QString generated = ws.path(name);
+            const QString fixture = kFixtureDir + "/" + name;
+            if (record) {
+                QDir(fixture).removeRecursively();
+                QVERIFY(QDir().mkpath(fixture));
+                for (const QString& f : sessionFiles(generated)) {
+                    const QByteArray content = f == "manifest.json"
+                        ? QJsonDocument(normalizedManifest(generated)).toJson(QJsonDocument::Indented)
+                        : readAll(generated + "/" + f);
+                    QVERIFY(writeFile(fixture + "/" + f, content));
+                }
+                continue;
+            }
+            QCOMPARE(sessionFiles(generated), sessionFiles(fixture));
+            QCOMPARE(normalizedManifest(generated), readJsonObject(fixture + "/manifest.json"));
+            for (const QString& f : sessionFiles(generated)) {
+                if (f == "manifest.json")
+                    continue;
+                QByteArray expected = readAll(fixture + "/" + f);
+                expected.replace("\r\n", "\n");   // checkout con autocrlf
+                QVERIFY2(readAll(generated + "/" + f) == expected, qPrintable(name + "/" + f));
+            }
+        }
+        if (record)
+            QSKIP("Referencias grabadas en tests/fixtures/session_v1");
+    }
+
+    // Una sesión de la adquisición REAL tiene la misma forma que la referencia
+    // validada: mismas claves y tipos en el manifiesto y en cada tipo de evento,
+    // mismos encabezados.
+    void realSessionHasTheShapeOfTheFixture()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        AcquisitionWorker worker(&bus);
+        worker.processRawData(frame(4.6, -74.1, 9, 1.0, 10.0, 18.0) + "\n");
+        worker.setReceivingEnabled(false);
+        worker.setReceivingEnabled(true);
+        worker.setSerial("COM9", 9600);   // link y serial_reconfigured
+        worker.logEvent("recording_started", {{"file", "rec_x.csv"}});
+        worker.logEvent("recording_stopped", {{"file", "rec_x.csv"}});
+        QSignalSpy replayed(&worker, &AcquisitionWorker::replayFinished);
+        QVERIFY(worker.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
+        QVERIFY(replayed.wait(10000));
+        worker.endReplay();
+        const QString dir = worker.sessionDirectory();
+        worker.shutdown();
+
+        QString where;
+        QVERIFY2(sameShape(readJsonObject(dir + "/manifest.json"), readJsonObject(kFixtureDir + "/live/manifest.json"), &where),
+                 qPrintable(where));
+        QHash<QString, QJsonObject> reference;
+        for (const QJsonObject& e : readJsonLines(kFixtureDir + "/live/events.jsonl"))
+            reference.insert(e.value("type").toString(), e);
+        QStringList seen;
+        for (const QJsonObject& e : readJsonLines(dir + "/events.jsonl")) {
+            const QString type = e.value("type").toString();
+            QVERIFY2(reference.contains(type), qPrintable("evento sin referencia: " + type));
+            QVERIFY2(sameShape(e, reference.value(type), &where), qPrintable(type + ": " + where));
+            seen << type;
+        }
+        for (const char* t : {"session_opened", "receiving", "link", "serial_reconfigured", "recording_started",
+                              "recording_stopped", "replay_started", "replay_finished", "session_closed"})
+            QVERIFY2(seen.contains(t), t);
+        QCOMPARE(readLines(dir + "/samples.csv").value(0), readLines(kFixtureDir + "/live/samples.csv").value(0));
+        QCOMPARE(readLines(dir + "/raw.log").value(0), readLines(kFixtureDir + "/live/raw.log").value(0));
     }
 
     // La herramienta de línea de órdenes hace lo mismo que las funciones.

@@ -1,0 +1,11 @@
+{"baud":115200,"link":"open","port":"COM3","receiving":true,"replaying":false,"seq":1,"t_mono_ns":0,"t_utc":"2026-11-21T15:30:12.345Z","type":"session_opened"}
+{"enabled":false,"seq":2,"t_mono_ns":3400000000,"t_utc":"2026-11-21T15:30:15.745Z","type":"receiving"}
+{"enabled":true,"seq":3,"t_mono_ns":3600000000,"t_utc":"2026-11-21T15:30:15.945Z","type":"receiving"}
+{"detail":"COM3: dispositivo desconectado","seq":4,"state":"reconnecting","t_mono_ns":4000000000,"t_utc":"2026-11-21T15:30:16.345Z","type":"link"}
+{"detail":"COM3","seq":5,"state":"open","t_mono_ns":4200000000,"t_utc":"2026-11-21T15:30:16.545Z","type":"link"}
+{"baud":115200,"ok":true,"port":"COM3","seq":6,"t_mono_ns":4400000000,"t_utc":"2026-11-21T15:30:16.745Z","type":"serial_reconfigured"}
+{"file":"rec_2026-11-21T153017Z.csv","seq":7,"t_mono_ns":4600000000,"t_utc":"2026-11-21T15:30:16.945Z","type":"recording_started"}
+{"file":"rec_2026-11-21T153017Z.csv","seq":8,"t_mono_ns":4800000000,"t_utc":"2026-11-21T15:30:17.145Z","type":"recording_stopped"}
+{"file":"raw_telemetry.csv","format":"legacy-17","seq":9,"speed":0,"t_mono_ns":5200000000,"t_utc":"2026-11-21T15:30:17.545Z","type":"replay_started"}
+{"completed":true,"rows":1888,"seq":10,"t_mono_ns":5400000000,"t_utc":"2026-11-21T15:30:17.745Z","type":"replay_finished"}
+{"reason":"reset","seq":11,"t_mono_ns":8000000000,"t_utc":"2026-11-21T15:30:20.345Z","type":"session_closed"}

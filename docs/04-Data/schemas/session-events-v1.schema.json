@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Una línea de events.jsonl de BUHO_CURRU (v1)",
+  "description": "events.jsonl (Etapa 3, DAT-18): lo que pasó durante una sesión, un objeto JSON por línea, en orden. Campos comunes: seq (desde 1), t_utc (hora UTC del PC), t_mono_ns (reloj monótono de la sesión, el mismo de raw.log) y type. Solo se anota con la sesión abierta. Escritores: AcquisitionWorker (y WindowManager para la grabación, a través de SensorManager::logEvent).",
+  "oneOf": [
+    {"$ref": "#/$defs/session_opened"},
+    {"$ref": "#/$defs/link"},
+    {"$ref": "#/$defs/receiving"},
+    {"$ref": "#/$defs/serial_reconfigured"},
+    {"$ref": "#/$defs/recording_started"},
+    {"$ref": "#/$defs/recording_stopped"},
+    {"$ref": "#/$defs/replay_started"},
+    {"$ref": "#/$defs/replay_finished"},
+    {"$ref": "#/$defs/session_closed"}
+  ],
+  "$defs": {
+    "session_opened": {
+      "description": "Primera línea recibida: se abre la sesión.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "port", "baud", "link", "receiving", "replaying"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "session_opened"},
+        "port": {"type": "string"},
+        "baud": {"type": "integer", "minimum": 1},
+        "link": {"$ref": "#/$defs/linkState"},
+        "receiving": {"type": "boolean"},
+        "replaying": {"type": "boolean"}
+      }
+    },
+    "link": {
+      "description": "Cambio de estado del enlace serie (COM-05).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "state", "detail"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "link"},
+        "state": {"$ref": "#/$defs/linkState"},
+        "detail": {"type": "string"}
+      }
+    },
+    "receiving": {
+      "description": "Botones «Recibir datos» / «No recibir», o el modo archivo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "enabled"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "receiving"},
+        "enabled": {"type": "boolean"}
+      }
+    },
+    "serial_reconfigured": {
+      "description": "Puerto o velocidad cambiados desde «Configurar COM».",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "port", "baud", "ok"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "serial_reconfigured"},
+        "port": {"type": "string"},
+        "baud": {"type": "integer", "minimum": 1},
+        "ok": {"type": "boolean"}
+      }
+    },
+    "recording_started": {
+      "description": "Botón «Grabar»: el archivo de la grabación (rec_*.csv).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "file"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "recording_started"},
+        "file": {"type": "string"}
+      }
+    },
+    "recording_stopped": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "file"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "recording_stopped"},
+        "file": {"type": "string"}
+      }
+    },
+    "replay_started": {
+      "description": "«Ver antiguos» con la sesión abierta: archivo, formato y velocidad (0 = lo más rápido posible).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "file", "format", "speed"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "replay_started"},
+        "file": {"type": "string"},
+        "format": {"enum": ["samples-v1", "legacy-clean-session", "legacy-17"]},
+        "speed": {"type": "number", "minimum": 0}
+      }
+    },
+    "replay_finished": {
+      "description": "Fin de la reproducción: completed = false si se detuvo antes del final.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "rows", "completed"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "replay_finished"},
+        "rows": {"type": "integer", "minimum": 0},
+        "completed": {"type": "boolean"}
+      }
+    },
+    "session_closed": {
+      "description": "Cierre ordenado: reset («Reiniciar») o shutdown (salida de la aplicación).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "reason"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "session_closed"},
+        "reason": {"enum": ["reset", "shutdown"]}
+      }
+    },
+    "seq": {"type": "integer", "minimum": 1},
+    "utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"},
+    "mono": {"type": "integer", "minimum": 0},
+    "linkState": {"enum": ["closed", "opening", "open", "reconnecting"]}
+  }
+}

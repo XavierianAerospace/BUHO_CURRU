@@ -1,0 +1,17 @@
+{
+  "$schema": "https://specs.frictionlessdata.io/schemas/table-schema.json",
+  "name": "buho-raw-log",
+  "title": "raw.log v1 de BUHO_CURRU",
+  "description": "Bitácora cruda inmutable (capa 0 de ADR-0004): una fila por cada línea recibida por el puerto serie, válida o no, en orden de llegada. Separador: tabulador; los campos nunca van entre comillas: la línea recibida se guarda con un escape reversible (\\\\ \\t \\r \\n y \\xHH para cualquier byte no imprimible o no ASCII). Con el mismo raw.log y las mismas reglas de calidad, el reproceso (buho_data reprocess) da el mismo samples.csv. Escritor: src/infrastructure/storage/TelemetryCsv.cpp (formatRaw).",
+  "x-version": 1,
+  "x-dialect": {"delimiter": "\t", "quoting": "none", "header": true, "lineTerminator": "\n", "encoding": "ascii"},
+  "missingValues": [],
+  "primaryKey": "seq",
+  "fields": [
+    {"name": "seq", "type": "integer", "description": "Secuencia de recepción dentro de la sesión, desde 1.", "constraints": {"required": true, "minimum": 1}},
+    {"name": "t_rx_utc", "type": "string", "format": "x-utc-ms", "description": "Hora UTC de recepción en el PC.", "constraints": {"required": true, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"}},
+    {"name": "t_rx_mono_ns", "type": "integer", "description": "Reloj monótono de recepción, en ns desde el inicio de la sesión.", "constraints": {"required": true, "minimum": 0}},
+    {"name": "status", "type": "string", "description": "ok: aceptada; empty, incomplete, parse_error: rechazada por el parser estricto (nunca se convierte en ceros); ignored: recibida con la recepción desactivada; overlong: de más de 1.024 bytes, se guardan solo sus primeros 1.024.", "constraints": {"required": true, "enum": ["ok", "empty", "incomplete", "parse_error", "ignored", "overlong"]}},
+    {"name": "line", "type": "string", "description": "Bytes recibidos (sin el \\n final), con el escape reversible.", "constraints": {"pattern": "^([ -\\[\\]-~]|\\\\\\\\|\\\\t|\\\\r|\\\\n|\\\\x[0-9A-F]{2})*$"}}
+  ]
+}

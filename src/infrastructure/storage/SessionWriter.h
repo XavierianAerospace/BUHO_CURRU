@@ -39,7 +39,7 @@ public:
     // Qué se escribe en manifest.json además de lo que el escritor sabe solo.
     struct Manifest {
         QString kind = QStringLiteral("live");   // live | converted | reprocessed
-        QJsonObject source;                      // {"kind": "serial", "port": ..., "baud": ...}
+        QJsonObject source{{QStringLiteral("kind"), QStringLiteral("unknown")}};   // {"kind": "serial", "port": ..., "baud": ...}
         QString operatorName;                    // vacío: null
         QualityRules rules;
         bool withRawLog = true;                  // las sesiones convertidas no tienen raw.log

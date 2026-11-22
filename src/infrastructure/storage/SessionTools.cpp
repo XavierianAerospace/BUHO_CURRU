@@ -174,7 +174,9 @@ Result reprocess(const QString& sessionDir, const QualityRules& rules, const QSt
         {QStringLiteral("directory"), QFileInfo(sessionDir).fileName()},
         {QStringLiteral("session_id"), originalId.isString() ? originalId : QJsonValue(QJsonValue::Null)},
         {QStringLiteral("raw_sha256"), fileSha256(rawPath)},
-        {QStringLiteral("serial"), original.value(QStringLiteral("source"))},
+        // Sin manifiesto original (Etapas 1 y 2): null, no una clave ausente.
+        {QStringLiteral("serial"), original.contains(QStringLiteral("source")) ? original.value(QStringLiteral("source"))
+                                                                               : QJsonValue(QJsonValue::Null)},
     };
 
     DataCleaner cleaner(rules);
