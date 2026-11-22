@@ -3,6 +3,7 @@
 
 #include "SensorManager.h"
 #include "core/telemetry/SensorData.h"
+#include "core/quality/RangeChecker.h"
 #include "WindowManager.h"
 #include "TopToolbar.h"
 
@@ -178,8 +179,9 @@ private:
     QTimer* m_rateTimer = nullptr;   // indicador "Conexión": tramas por segundo (UI-01)
     int m_tramasEnSegundo = 0;
 
-    // --- contador global de muestras para X ---
-    int t_ = 0;
+    // --- índice de muestra para el eje X (antes `static` en el lambda, COD-03) ---
+    int m_sampleIndex = 0;
+    RangeChecker m_rangeChecker;   // antes `static` local
 
     bool resetTimeBase_ = false; 
 

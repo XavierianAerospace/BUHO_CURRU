@@ -1,14 +1,14 @@
 #include "SensorManager.h"
 #include "infrastructure/storage/TelemetryCsv.h"
 #include "core/telemetry/TelemetryParser.h"
-#include "infrastructure/publish/DataTopic.h"
+#include "core/bus/TelemetryBus.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
 #include <QTimer>
 
-SensorManager::SensorManager(QObject* parent) : QObject(parent) {
+SensorManager::SensorManager(TelemetryBus* bus, QObject* parent) : QObject(parent), m_bus(bus) {
     m_serialReader = new SerialReader(this);
     connect(m_serialReader, &SerialReader::dataReceived,
             this, &SensorManager::processRawData);
@@ -115,10 +115,11 @@ void SensorManager::processRawData(const QByteArray& line) {
     // 2. Persistencia con precisión completa y tiempos por muestra (DAT-02/09).
     m_session.writeSample(sample);
 
-    // 3. Historial, grabación (REC) y publicación (DataTopic, TCP 5000).
+    // 3. Historial, grabación (REC) y publicación en el bus (vistas y TCP).
     vectorData.push_back(sample);
     emit sampleProcessed(sample);
-    DataTopic::instance()->publish(sample.serialize());
+    if (m_bus)
+        m_bus->publish(sample);
 }
 
 void SensorManager::clearData() {
@@ -156,7 +157,8 @@ bool SensorManager::loadFromCsv(const QString& path)
     vectorData.clear();
     for (const SensorData& s : file.rows) {
         vectorData.push_back(s);
-        DataTopic::instance()->publish(s.serialize());
+        if (m_bus)
+            m_bus->publish(s);
     }
     if (file.skippedLines > 0)
         qWarning() << "SensorManager: filas ilegibles omitidas en" << path << ":" << file.skippedLines;

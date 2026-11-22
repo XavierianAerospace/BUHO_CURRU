@@ -1,14 +1,8 @@
 #include "infrastructure/publish/DataTopic.h"
+
+#include "core/bus/TelemetryBus.h"
+
 #include <QDebug>
-
-DataTopic* DataTopic::m_instance = nullptr;
-
-DataTopic* DataTopic::instance() {
-    if (!m_instance) {
-        m_instance = new DataTopic();
-    }
-    return m_instance;
-}
 
 QHostAddress DataTopic::configuredAddress() {
     const QString bind = qEnvironmentVariable("BUHO_TOPIC_BIND").trimmed();
@@ -33,9 +27,13 @@ quint16 DataTopic::configuredPort() {
     return quint16(port);
 }
 
-DataTopic::DataTopic(QObject* parent) : QObject(parent) {
+DataTopic::DataTopic(TelemetryBus* bus, QObject* parent) : QObject(parent) {
     m_tcpServer = new QTcpServer(this);
     connect(m_tcpServer, &QTcpServer::newConnection, this, &DataTopic::onNewConnection);
+    if (bus) {
+        connect(bus, &TelemetryBus::samplePublished, this,
+                [this](const SensorData& sample) { publish(sample.serialize()); });
+    }
 
     const QHostAddress address = configuredAddress();
     const quint16 port = configuredPort();
@@ -65,15 +63,18 @@ quint16 DataTopic::serverPort() const { return m_tcpServer ? m_tcpServer->server
 
 int DataTopic::clientCount() const { return int(m_clients.size()); }
 
-void DataTopic::publish(const QString& data) {
-    emit dataPublished(data);
-
-    QByteArray msg = (data + "\n").toUtf8();
+void DataTopic::publish(const QString& line) {
+    const QByteArray msg = (line + "\n").toUtf8();
     for (QTcpSocket* client : m_clients) {
-        if (client->state() == QAbstractSocket::ConnectedState) {
-            client->write(msg);
-            client->flush();
+        if (client->state() != QAbstractSocket::ConnectedState)
+            continue;
+        if (client->bytesToWrite() > kMaxPendingBytes) {
+            // Cliente que no lee: se descarta en lugar de acumular memoria (COM-04).
+            ++m_dropped;
+            continue;
         }
+        client->write(msg);
+        client->flush();
     }
 }
 

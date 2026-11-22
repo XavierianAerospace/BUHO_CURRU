@@ -3,6 +3,7 @@
 
 #include "core/quality/DataCleaner.h"
 #include "core/telemetry/SensorData.h"
+#include "core/bus/TelemetryBus.h"
 
 #include <QByteArray>
 #include <QDir>
@@ -12,7 +13,31 @@
 #include <QStringList>
 #include <QTemporaryDir>
 
+#include <vector>
+
 namespace buho_test {
+
+// Registra cada muestra publicada en el bus y el texto que verían los clientes TCP.
+class BusRecorder
+{
+public:
+    explicit BusRecorder(TelemetryBus* bus)
+    {
+        m_connection = QObject::connect(bus, &TelemetryBus::samplePublished, [this](const SensorData& s) {
+            lines << s.serialize();
+            samples.push_back(s);
+        });
+    }
+    ~BusRecorder() { QObject::disconnect(m_connection); }
+    BusRecorder(const BusRecorder&) = delete;
+    BusRecorder& operator=(const BusRecorder&) = delete;
+
+    QStringList lines;
+    std::vector<SensorData> samples;
+
+private:
+    QMetaObject::Connection m_connection;
+};
 
 // Muestra válida de referencia. La fecha/hora GPS es deliberadamente distinta
 // de la fecha del PC para poder distinguir cuál de las dos se persiste.

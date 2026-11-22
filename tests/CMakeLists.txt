@@ -70,15 +70,14 @@ buho_add_qtest(tst_datatopic
         ${BUHO_ROOT}/src/infrastructure/publish/DataTopic.h
     LIBS buho_core Qt6::Network)
 
-# SensorManager real + dobles de DataTopic y SerialReader (sin red ni puerto serie).
+# SensorManager real + doble de SerialReader (sin puerto serie). Publica en el
+# TelemetryBus, que las pruebas observan directamente.
 set(BUHO_SENSORMANAGER_WITH_FAKES
-    cpp/fakes/FakeDataTopic.cpp
     cpp/fakes/FakeSerialReader.cpp
     cpp/fakes/FakeProbes.h
     ${BUHO_ROOT}/Source_Files/SensorManager.cpp
     ${BUHO_ROOT}/Header_Files/SensorManager.h
-    ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
-    ${BUHO_ROOT}/src/infrastructure/publish/DataTopic.h)
+    ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h)
 
 buho_add_qtest(tst_sensormanager
     SOURCES cpp/tst_sensormanager.cpp ${BUHO_SENSORMANAGER_WITH_FAKES}

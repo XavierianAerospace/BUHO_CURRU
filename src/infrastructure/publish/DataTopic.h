@@ -7,22 +7,31 @@
 #include <QTcpSocket>
 #include <QList>
 
-// Publicador de telemetría por TCP (una línea de texto por muestra) para los
-// visores Python.
+class TelemetryBus;
+
+// Publicador TCP de telemetría para los visores Python: una línea de texto
+// (SensorData::serialize) por muestra.
 //
-// Etapa 1 (SEG-01): por defecto escucha SOLO en 127.0.0.1:5000. Para recibir
-// conexiones de otros equipos hay que pedirlo explícitamente con la variable de
-// entorno BUHO_TOPIC_BIND (p. ej. 0.0.0.0), sabiendo que no hay autenticación
-// (el modo LAN con token es de la Etapa 2). BUHO_TOPIC_PORT cambia el puerto.
-// Como máximo se atienden kMaxClients clientes a la vez.
+// Etapa 1 (SEG-01): escucha SOLO en 127.0.0.1:5000 salvo que se pida otra
+// dirección con BUHO_TOPIC_BIND (sin autenticación; el modo LAN con token es
+// trabajo pendiente). BUHO_TOPIC_PORT cambia el puerto. Máximo kMaxClients.
+//
+// Etapa 2: es un adaptador del TelemetryBus (ya no un singleton): lo crea la raíz
+// de composición y se suscribe al bus. Las vistas reciben las muestras del bus,
+// no de este texto. Un cliente que no lee no hace crecer la memoria: si tiene
+// más de kMaxPendingBytes sin enviar, sus mensajes se descartan y se cuentan
+// (COM-04).
 class DataTopic : public QObject {
     Q_OBJECT
 public:
     static constexpr int kMaxClients = 8;
+    static constexpr qint64 kMaxPendingBytes = 1024 * 1024;
 
-    static DataTopic* instance();
+    explicit DataTopic(TelemetryBus* bus, QObject* parent = nullptr);
+    ~DataTopic() override;
 
-    void publish(const QString& data);
+    // Envía una línea (sin '\n') a todos los clientes conectados.
+    void publish(const QString& line);
 
     // Configuración leída del entorno (sin abrir ningún puerto).
     static QHostAddress configuredAddress();
@@ -33,21 +42,16 @@ public:
     QHostAddress serverAddress() const;
     quint16 serverPort() const;
     int clientCount() const;
-
-signals:
-    void dataPublished(const QString& data);
+    quint64 droppedMessages() const { return m_dropped; }
 
 private slots:
     void onNewConnection();
     void onClientDisconnected();
 
 private:
-    explicit DataTopic(QObject* parent = nullptr);
-    ~DataTopic();
-
-    static DataTopic* m_instance;
     QTcpServer* m_tcpServer;
     QList<QTcpSocket*> m_clients;
+    quint64 m_dropped = 0;
 };
 
 #endif // DATATOPIC_H

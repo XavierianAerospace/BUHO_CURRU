@@ -16,6 +16,8 @@ add_library(buho_core STATIC
     core/quality/DataCleaner.h
     core/quality/DataCleaner.cpp
     core/quality/RangeChecker.h
+    core/bus/TelemetryBus.h
+    core/bus/TelemetryBus.cpp
 )
 target_include_directories(buho_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(buho_core PUBLIC Qt6::Core)

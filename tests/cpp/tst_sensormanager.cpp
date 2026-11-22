@@ -52,7 +52,9 @@ private slots:
     // Sin cambios en la Etapa 1 (configuración de puerto: Etapa 2).
     void constructorOpensHardcodedPortAfterDelay()
     {
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         QVERIFY(serialStartCalls().isEmpty());
         QTRY_COMPARE_WITH_TIMEOUT(serialStartCalls().size(), 1, 3000);
 #ifdef Q_OS_WIN
@@ -68,7 +70,9 @@ private slots:
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         QSignalSpy processed(&manager, &SensorManager::sampleProcessed);
         manager.processRawData(frame17() + "\r\n");
         manager.shutdown();
@@ -92,7 +96,7 @@ private slots:
         QCOMPARE(column(rows, 1, "gps_time"), QString("04:05:06.000"));
         QCOMPARE(column(rows, 1, "alt_rel_m"), QString("123.45"));
 
-        QCOMPARE(publishedPayloads(), QStringList{QString::fromLatin1(frame17())});
+        QCOMPARE(published.lines, QStringList{QString::fromLatin1(frame17())});
     }
 
     // DAT-04 invertida: sin presión la muestra queda "sin dato"; nada se fabrica.
@@ -100,12 +104,14 @@ private slots:
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         manager.processRawData(firstFields(frame17(), 15) + "\n");
         manager.shutdown();
 
         QVERIFY(std::isnan(manager.getVectorData().back().pressure));
-        QVERIFY(publishedPayloads().value(0).endsWith(",123.45,,"));
+        QVERIFY(published.lines.value(0).endsWith(",123.45,,"));
         QCOMPARE(column(samplesRows(manager), 1, "press_hpa"), QString());
     }
 
@@ -114,12 +120,14 @@ private slots:
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         manager.processRawData(firstFields(frame17(), 14) + "\n");
         manager.shutdown();
 
         QCOMPARE(manager.getVectorData().size(), size_t(0));
-        QVERIFY(publishedPayloads().isEmpty());
+        QVERIFY(published.lines.isEmpty());
         QCOMPARE(manager.discardedLines(), quint64(1));
         const QStringList raw = rawLogRows(manager);
         QCOMPARE(raw.size(), 2);
@@ -132,14 +140,16 @@ private slots:
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         QByteArray frame = frame17();
         frame.replace("4.62834567", "4.6X834567");
         manager.processRawData(frame + "\n");
         manager.shutdown();
 
         QCOMPARE(manager.getVectorData().size(), size_t(0));
-        QVERIFY(publishedPayloads().isEmpty());
+        QVERIFY(published.lines.isEmpty());
         QCOMPARE(rawStatus(rawLogRows(manager), 1), QString("parse_error"));
     }
 
@@ -148,7 +158,9 @@ private slots:
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         QByteArray frame = frame17();
         frame.replace("4.62834567", "95.5");
         manager.processRawData(frame + "\n");
@@ -157,7 +169,7 @@ private slots:
         const SensorData& s = manager.getVectorData().back();
         QCOMPARE(s.latitude, 95.5);
         QVERIFY(s.isInvalid(SensorField::Latitude));
-        QVERIFY(publishedPayloads().value(0).startsWith(",-74.06412345,"));
+        QVERIFY(published.lines.value(0).startsWith(",-74.06412345,"));
         const QStringList rows = samplesRows(manager);
         QCOMPARE(column(rows, 1, "lat"), QString("95.5"));
         QCOMPARE(column(rows, 1, "invalid"), QString("lat"));
@@ -169,13 +181,15 @@ private slots:
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         manager.setReceivingEnabled(false);
         manager.processRawData(frame17() + "\n");
         manager.shutdown();
 
         QCOMPARE(manager.getVectorData().size(), size_t(0));
-        QVERIFY(publishedPayloads().isEmpty());
+        QVERIFY(published.lines.isEmpty());
         QCOMPARE(rawStatus(rawLogRows(manager), 1), QString("ignored"));
     }
 
@@ -185,11 +199,13 @@ private slots:
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         manager.processRawData(frame17() + "\n");
         const QString firstSession = manager.sessionDirectory();
         manager.clearData();
-        QCOMPARE(publishedPayloads().size(), 1);
+        QCOMPARE(published.lines.size(), 1);
         QCOMPARE(manager.getVectorData().size(), size_t(0));
         QCOMPARE(readLines(firstSession + "/samples.csv").size(), 2);   // cerrada y completa
 
@@ -208,20 +224,25 @@ private slots:
         QVERIFY(ws.isValid());
         QString samples;
         {
-            SensorManager recorder;
+            TelemetryBus recorderBus;
+            SensorManager recorder(&recorderBus);
             for (int i = 0; i < 3; ++i)
                 recorder.processRawData(frame17() + "\n");
             samples = recorder.sessionDirectory() + "/samples.csv";
         }
         resetProbes();
 
-        SensorManager manager;
+        TelemetryBus bus;
+
+        BusRecorder published(&bus);
+
+        SensorManager manager(&bus);
         QSignalSpy rx(&manager, &SensorManager::receivingEnabledChanged);
         QVERIFY(manager.loadFromCsv(samples));
         QCOMPARE(manager.getVectorData().size(), size_t(3));
         QCOMPARE(manager.getVectorData()[0].latitude, 4.62834567);
         QCOMPARE(QString::fromStdString(manager.getVectorData()[0].date), QString("2001-02-03"));
-        QCOMPARE(publishedPayloads().size(), 3);
+        QCOMPARE(published.lines.size(), 3);
         QCOMPARE(manager.isReceivingEnabled(), false);
         QCOMPARE(rx.count(), 1);
         QCOMPARE(rx.last().first().toBool(), false);
@@ -234,7 +255,9 @@ private slots:
     // Si la recepción estaba desactivada antes de reproducir, sigue así después.
     void replayRestoresAPreviouslyDisabledReception()
     {
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         manager.setReceivingEnabled(false);
         QVERIFY(manager.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
         manager.endReplay();
@@ -244,16 +267,20 @@ private slots:
     // DAT-11: los CSV raw del simulador (17 columnas) ya se pueden reproducir.
     void replayOfLegacyRawFileWorks()
     {
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         QVERIFY(manager.loadFromCsv(QStringLiteral(BUHO_FIXTURES_DIR "/legacy/raw_telemetry.csv")));
         QCOMPARE(manager.getVectorData().size(), size_t(1888));
-        QCOMPARE(publishedPayloads().size(), 1888);
+        QCOMPARE(published.lines.size(), 1888);
     }
 
     // UI-04 invertida: un archivo ilegible no cambia el estado de recepción.
     void failedReplayKeepsReceptionEnabled()
     {
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         QSignalSpy rx(&manager, &SensorManager::receivingEnabledChanged);
         QVERIFY(!manager.loadFromCsv("no-existe-buho.csv"));
         QCOMPARE(manager.isReceivingEnabled(), true);
@@ -263,7 +290,9 @@ private slots:
 
     void receivingEnabledChangedIsEmittedOnlyOnChange()
     {
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         QSignalSpy rx(&manager, &SensorManager::receivingEnabledChanged);
         manager.setReceivingEnabled(true);
         manager.setReceivingEnabled(false);
@@ -276,7 +305,9 @@ private slots:
     {
         Workspace ws;
         QVERIFY(ws.isValid());
-        SensorManager manager;
+        TelemetryBus bus;
+        BusRecorder published(&bus);
+        SensorManager manager(&bus);
         const QByteArray frame = frame17() + "\r\n";
         manager.processRawData(frame);   // abre la sesión fuera de la medición
         const int n = 3000;

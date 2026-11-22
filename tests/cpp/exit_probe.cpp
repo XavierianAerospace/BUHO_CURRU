@@ -22,7 +22,8 @@ int main(int argc, char** argv)
     QCoreApplication app(argc, argv);
     const bool crash = argc > 1 && std::strcmp(argv[1], "--crash") == 0;
 
-    auto* manager = new SensorManager();   // como en main.cpp: nunca se destruye
+    auto* bus = new TelemetryBus(&app);
+    auto* manager = new SensorManager(bus);   // como en main.cpp, cierre en aboutToQuit
     for (int i = 0; i < 3; ++i)
         manager->processRawData(buho_test::frame17() + "\r\n");
 

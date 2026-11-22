@@ -1,27 +1,32 @@
-// DataTopic real (Source_Files/data/DataTopic.cpp) — Etapa 1, SEG-01.
+// DataTopic real (src/infrastructure/publish/DataTopic.cpp).
 //
-// En la Etapa 0 el servidor no se podía probar en los equipos de desarrollo:
-// escuchaba en 0.0.0.0:5000 y abrirlo habría disparado el aviso del Firewall de
-// Windows. Ahora escucha solo en 127.0.0.1, así que se prueba el servidor real
-// (con un puerto asignado por el sistema vía BUHO_TOPIC_PORT=0).
+// Etapa 1 (SEG-01): escucha solo en 127.0.0.1, así que el servidor real se prueba
+// sin disparar el aviso del Firewall de Windows (puerto libre: BUHO_TOPIC_PORT=0).
+// Etapa 2: ya no es un singleton; es un adaptador suscrito al TelemetryBus, con
+// límite de datos pendientes por cliente lento (COM-04).
+#include "BuhoTestSupport.h"
 #include "infrastructure/publish/DataTopic.h"
 
-#include <QSignalSpy>
 #include <QTcpSocket>
 #include <QtTest>
 
 #include <memory>
 #include <vector>
 
+using namespace buho_test;
+
 class TestDataTopic : public QObject
 {
     Q_OBJECT
 
 private:
+    TelemetryBus m_bus;
+    std::unique_ptr<DataTopic> m_topic;
+
     std::unique_ptr<QTcpSocket> connectClient()
     {
         auto c = std::make_unique<QTcpSocket>();
-        c->connectToHost(QHostAddress::LocalHost, DataTopic::instance()->serverPort());
+        c->connectToHost(QHostAddress::LocalHost, m_topic->serverPort());
         if (!c->waitForConnected(5000))
             return nullptr;
         return c;
@@ -40,30 +45,36 @@ private slots:
     {
         qunsetenv("BUHO_TOPIC_BIND");
         qputenv("BUHO_TOPIC_PORT", "0");   // puerto libre asignado por el sistema
-        QVERIFY(DataTopic::instance()->isListening());
+        m_topic = std::make_unique<DataTopic>(&m_bus);
+        QVERIFY(m_topic->isListening());
     }
 
-    // SEG-01 invertida: por defecto solo el propio equipo.
+    void cleanupTestCase() { m_topic.reset(); }
+
+    // SEG-01: por defecto solo el propio equipo.
     void listensOnlyOnLoopbackByDefault()
     {
-        QCOMPARE(DataTopic::instance()->serverAddress(), QHostAddress(QHostAddress::LocalHost));
-        QVERIFY(DataTopic::instance()->serverPort() > 0);
+        QCOMPARE(m_topic->serverAddress(), QHostAddress(QHostAddress::LocalHost));
+        QVERIFY(m_topic->serverPort() > 0);
     }
 
-    void clientReceivesOneLinePerPublish()
+    // Lo publicado en el bus llega a cada cliente como una línea de texto.
+    void busSamplesReachClientsAsLines()
     {
         auto client = connectClient();
         QVERIFY(client);
-        QTRY_COMPARE(DataTopic::instance()->clientCount(), 1);
-        QSignalSpy published(DataTopic::instance(), &DataTopic::dataPublished);
-        DataTopic::instance()->publish("4.62834567,-74.06412345");
-        DataTopic::instance()->publish(",-74.06412345");
-        QCOMPARE(published.count(), 2);
+        QTRY_COMPARE(m_topic->clientCount(), 1);
+        SensorData invalid = sample();
+        invalid.latitude = 95.0;
+        invalid.invalidMask = fieldBit(SensorField::Latitude);
+        m_bus.publish(sample());
+        m_bus.publish(invalid);
+        const QByteArray expected = (sample().serialize() + "\n" + invalid.serialize() + "\n").toUtf8();
         QByteArray received;
         QTRY_VERIFY((received += client->readAll()).count('\n') == 2);
-        QCOMPARE(received, QByteArray("4.62834567,-74.06412345\n,-74.06412345\n"));
+        QCOMPARE(received, expected);
         client->disconnectFromHost();
-        QTRY_COMPARE(DataTopic::instance()->clientCount(), 0);
+        QTRY_COMPARE(m_topic->clientCount(), 0);
     }
 
     // Límite de clientes simultáneos: el noveno se desconecta.
@@ -74,13 +85,29 @@ private slots:
             clients.push_back(connectClient());
             QVERIFY(clients.back());
         }
-        QTRY_COMPARE(DataTopic::instance()->clientCount(), DataTopic::kMaxClients);
+        QTRY_COMPARE(m_topic->clientCount(), DataTopic::kMaxClients);
         auto extra = connectClient();
         QVERIFY(extra);
         QTRY_COMPARE(extra->state(), QAbstractSocket::UnconnectedState);
-        QCOMPARE(DataTopic::instance()->clientCount(), DataTopic::kMaxClients);
+        QCOMPARE(m_topic->clientCount(), DataTopic::kMaxClients);
         disconnectAll(clients);
-        QTRY_COMPARE(DataTopic::instance()->clientCount(), 0);
+        QTRY_COMPARE(m_topic->clientCount(), 0);
+    }
+
+    // COM-04: un cliente que no lee no hace crecer la memoria sin límite; el
+    // exceso se descarta y se cuenta.
+    void slowClientDoesNotGrowMemoryWithoutBound()
+    {
+        auto client = connectClient();
+        QVERIFY(client);
+        QTRY_COMPARE(m_topic->clientCount(), 1);
+        const quint64 droppedBefore = m_topic->droppedMessages();
+        const QString line(4000, QChar('x'));   // ~4 KB por mensaje
+        for (int i = 0; i < 4000 && m_topic->droppedMessages() == droppedBefore; ++i)
+            m_topic->publish(line);              // ~16 MB si nada se descartara
+        QVERIFY2(m_topic->droppedMessages() > droppedBefore, "se esperaba descartar mensajes del cliente lento");
+        client->disconnectFromHost();
+        QTRY_COMPARE(m_topic->clientCount(), 0);
     }
 
     // Configuración por entorno (se lee sin abrir puertos).

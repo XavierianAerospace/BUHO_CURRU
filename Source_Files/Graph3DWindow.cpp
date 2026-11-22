@@ -1,6 +1,6 @@
 #include "Graph3DWindow.h"
 #include "core/telemetry/SensorData.h"
-#include "infrastructure/publish/DataTopic.h"
+#include "core/bus/TelemetryBus.h"
 #include "WindowManager.h"
 #include "VideoSubsystem.h"
 
@@ -115,9 +115,8 @@ Graph3DWindow::Graph3DWindow(SensorManager* manager, QWidget* parent)
     mainLayout->setColumnStretch(0, 1);
     mainLayout->setColumnStretch(1, 1);
 
-    // === Suscripción a DataTopic ===
-    connect(DataTopic::instance(), &DataTopic::dataPublished, this, [=](const QString& line) {
-        SensorData d = SensorData::deserialize(line);
+    // === Suscripción al bus de telemetría (Etapa 2, REN-04): muestra tipada ===
+    connect(m_sensorManager->bus(), &TelemetryBus::samplePublished, this, [=](const SensorData& d) {
 
         // UI-01: aquí se mostraba una "calidad" de imagen y de señal generada con
         // rand(), incluso sin video. No existe una medición real de esas métricas,

@@ -3,6 +3,8 @@
 #include "InicioWindow.h" 
 #include "WindowManager.h"
 #include "VideoSubsystem.h"
+#include "core/bus/TelemetryBus.h"
+#include "infrastructure/publish/DataTopic.h"
 
 #include <QApplication>
 #include <QProcess>
@@ -20,7 +22,12 @@ int main(int argc, char *argv[]) {
 
     QObject::connect(&inicio, &InicioWindow::iniciar, [&](bool abrir2D, bool abrir3D) {
 
-        SensorManager* manager = new SensorManager();
+        // Raíz de composición (Etapa 2, ADR-0001; ARQ-07): cada pieza se crea aquí
+        // con propietario explícito (la aplicación) y se inyecta. El bus lleva las
+        // muestras tipadas a las vistas y al publicador TCP para los visores Python.
+        auto* bus = new TelemetryBus(&a);
+        new DataTopic(bus, &a);   // 127.0.0.1:5000 (SEG-01)
+        auto* manager = new SensorManager(bus, &a);
         WindowManager::instance()->setSensorManager(manager);
         
         if (abrir2D) {

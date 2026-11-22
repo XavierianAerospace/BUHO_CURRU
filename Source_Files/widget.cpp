@@ -2,7 +2,7 @@
 #include "Graph3DWindow.h"
 #include "core/telemetry/SensorData.h"
 #include "core/quality/RangeChecker.h"
-#include "infrastructure/publish/DataTopic.h"
+#include "core/bus/TelemetryBus.h"
 #include "WindowManager.h"
 #include "TopToolbar.h"
 
@@ -77,6 +77,7 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
     globalLayout->addWidget(m_topToolbar);
     globalLayout->addLayout(layout);
 
+    int colorIndex = 0;   // antes `static`: se compartía entre instancias (COD-03)
     auto crearGrafica = [&](QChart*& chart,
                         QLineSeries*& series,
                         HoverChartView*& view,
@@ -94,7 +95,6 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
             Qt::red,  Qt::blue,    Qt::gray,   Qt::darkCyan,
             Qt::darkMagenta, Qt::darkYellow, Qt::darkRed, Qt::darkBlue
         };
-        static int colorIndex = 0;
 
         // --- Chart y serie ---
         chart  = new QChart();
@@ -447,34 +447,30 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
         if (labelBaud) labelBaud->setText(QString(" %1").arg(baud));
     });
 
-    // === Suscripción a DataTopic ===
-   static RangeChecker rangeChecker;
-
-   connect(DataTopic::instance(), &DataTopic::dataPublished, this, [this](const QString& line) {
-        QString cleanLine = line;
-        int colonIndex = line.indexOf(':');
-        if (line.startsWith('#') && colonIndex != -1) {
-            cleanLine = line.mid(colonIndex + 1).trimmed();
-        }
-
-        SensorData d = SensorData::deserialize(cleanLine);
-        static int t = 0;
-
-        if (resetTimeBase_) { t = 0; resetTimeBase_ = false; }
+    // === Suscripción al bus de telemetría (Etapa 2, REN-04) ===
+    // La muestra llega tipada y con precisión completa: ya no se reparsea el texto
+    // TCP ni se quitan prefijos aquí (lo hace el parser del dominio, ARQ-06).
+    connect(m_sensorManager->bus(), &TelemetryBus::samplePublished, this, [this](const SensorData& d) {
+        if (resetTimeBase_) { m_sampleIndex = 0; resetTimeBase_ = false; }
+        const int t = m_sampleIndex;
 
         auto actualizarGrafica = [&](QLineSeries* series,
-                             double valor,
+                             SensorField field,
                              QLabel*     label,
                              QValueAxis* axisX,
                              QValueAxis* axisY,
                              HoverChartView* hview)
         {
+            // numeric() devuelve NaN si el dato falta o es inválido: no se grafica
+            // en lugar de dibujar un valor inventado.
+            const double valor = d.numeric(field);
             if (!series || !label || !axisX || !axisY
                 || std::isnan(valor) || std::isinf(valor))
                 return;
 
             if (hview) {
-                hview->setAlertLevel(rangeChecker.check(series->objectName(), valor));
+                // Reglas por campo de la trama, no por el rótulo de la UI (ARQ-06).
+                hview->setAlertLevel(m_rangeChecker.check(field, valor));
             }
 
             series->append(t, valor);
@@ -508,18 +504,16 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
             }
         };
 
-        // numeric() devuelve NaN si el dato falta o es inválido: no se grafica
-        // (actualizarGrafica ignora NaN) en lugar de dibujar un valor inventado.
-        actualizarGrafica(seriesRoll, d.numeric(SensorField::Roll), labelRoll, axisX_Roll, axisY_Roll, viewRoll);
-        actualizarGrafica(seriesPitch, d.numeric(SensorField::Pitch), labelPitch, axisX_Pitch, axisY_Pitch, viewPitch);
-        actualizarGrafica(seriesYaw, d.numeric(SensorField::Yaw), labelYaw, axisX_Yaw, axisY_Yaw, viewYaw);
-        actualizarGrafica(seriesSats, d.numeric(SensorField::Satellites), labelSats, axisX_Sats, axisY_Sats, viewSats);
-        actualizarGrafica(seriesLat, d.numeric(SensorField::Latitude), labelLat, axisX_Lat, axisY_Lat, viewLat);
-        actualizarGrafica(seriesLon, d.numeric(SensorField::Longitude), labelLon, axisX_Lon, axisY_Lon, viewLon);
-        actualizarGrafica(seriesAlt, d.numeric(SensorField::AltDiff), labelAlt, axisX_Alt, axisY_Alt, viewAlt);
-        actualizarGrafica(seriesHdop, d.numeric(SensorField::Hdop), labelHdop, axisX_Hdop, axisY_Hdop, viewHdop);
-        actualizarGrafica(seriesPressure, d.numeric(SensorField::Pressure), labelPressure, axisX_Pressure, axisY_Pressure, viewPressure);
-        actualizarGrafica(seriesTemp, d.numeric(SensorField::Temperature), labelTemp, axisX_Temp, axisY_Temp, viewTemp);
+        actualizarGrafica(seriesRoll, SensorField::Roll, labelRoll, axisX_Roll, axisY_Roll, viewRoll);
+        actualizarGrafica(seriesPitch, SensorField::Pitch, labelPitch, axisX_Pitch, axisY_Pitch, viewPitch);
+        actualizarGrafica(seriesYaw, SensorField::Yaw, labelYaw, axisX_Yaw, axisY_Yaw, viewYaw);
+        actualizarGrafica(seriesSats, SensorField::Satellites, labelSats, axisX_Sats, axisY_Sats, viewSats);
+        actualizarGrafica(seriesLat, SensorField::Latitude, labelLat, axisX_Lat, axisY_Lat, viewLat);
+        actualizarGrafica(seriesLon, SensorField::Longitude, labelLon, axisX_Lon, axisY_Lon, viewLon);
+        actualizarGrafica(seriesAlt, SensorField::AltDiff, labelAlt, axisX_Alt, axisY_Alt, viewAlt);
+        actualizarGrafica(seriesHdop, SensorField::Hdop, labelHdop, axisX_Hdop, axisY_Hdop, viewHdop);
+        actualizarGrafica(seriesPressure, SensorField::Pressure, labelPressure, axisX_Pressure, axisY_Pressure, viewPressure);
+        actualizarGrafica(seriesTemp, SensorField::Temperature, labelTemp, axisX_Temp, axisY_Temp, viewTemp);
 
         const auto textoServo = [](double v) {
             return std::isfinite(v) ? QString::number(v) + "°" : QStringLiteral("—");
@@ -538,7 +532,7 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
         labelStatus[4]->setText(QDate::currentDate().toString("dd-MM-yy"));
         labelStatus[5]->setText(QTime::currentTime().toString("hh:mm:ss"));
 
-        labelRaw->setText("Paquete: " + line);
+        labelRaw->setText("Paquete: " + d.serialize());   // el texto que reciben los clientes TCP
 
         if (!modoArchivo_) {
             if (timeoutTimer) timeoutTimer->start();
@@ -554,7 +548,7 @@ Widget::Widget(SensorManager* manager, QWidget* parent)
             }
         }
 
-        ++t;
+        ++m_sampleIndex;
         // La grabación (REC) ya no pasa por esta ventana: WindowManager recibe las
         // muestras de SensorManager con precisión completa (DAT-11).
     }, Qt::QueuedConnection);

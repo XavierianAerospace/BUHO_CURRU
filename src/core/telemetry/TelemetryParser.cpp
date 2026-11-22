@@ -46,9 +46,17 @@ bool toCount(const QByteArray& text, int& out)
 
 ParseResult parseTelemetryLine(const QByteArray& rawLine, SensorData& out)
 {
-    const QByteArray line = rawLine.trimmed();
+    QByteArray line = rawLine.trimmed();
     if (line.isEmpty())
         return {ParseStatus::Empty, -1};
+
+    // Prefijo opcional de emisor ("#ID:", "BUHO:") antes del primer campo
+    // (ARQ-06). Antes solo lo toleraban la vista 2D y el mapa Python, y el
+    // parser C++ rompía la latitud. La latitud nunca contiene ':'.
+    const int colon = line.indexOf(':');
+    const int comma = line.indexOf(',');
+    if (colon >= 0 && (comma < 0 || colon < comma))
+        line = line.mid(colon + 1).trimmed();
 
     const QList<QByteArray> v = line.split(',');
     if (v.size() < 15)

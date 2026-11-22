@@ -147,6 +147,23 @@ private slots:
         QCOMPARE(s.rxMonoNs, int64_t(5678));
     }
 
+    // ARQ-06 (Etapa 2): el prefijo de emisor se normaliza en el parser del dominio
+    // (antes solo en la vista 2D y en Python; el parser C++ rompía la latitud).
+    void senderPrefixIsStripped_data()
+    {
+        QTest::addColumn<QByteArray>("prefix");
+        QTest::newRow("#ID:") << QByteArray("#ID:");
+        QTest::newRow("BUHO: con espacio") << QByteArray("BUHO: ");
+    }
+    void senderPrefixIsStripped()
+    {
+        QFETCH(QByteArray, prefix);
+        SensorData s;
+        QCOMPARE(parseTelemetryLine(prefix + frame17(), s).status, ParseStatus::Ok);
+        QCOMPARE(s.latitude, 4.62834567);
+        QCOMPARE(QString::fromStdString(s.utc_time), QString("04:05:06.000"));   // los ':' de la hora no se tocan
+    }
+
     void statusNamesMatchRawLog()
     {
         QCOMPARE(QString(parseStatusName(ParseStatus::Ok)), QString("ok"));

@@ -12,6 +12,7 @@
 #include <QString>
 
 class QTimer;
+class TelemetryBus;
 
 // Adquisición: puerto serie -> parser estricto -> calidad -> persistencia -> publicación.
 //
@@ -22,7 +23,9 @@ class SensorManager : public QObject {
     Q_OBJECT
 
 public:
-    explicit SensorManager(QObject* parent = nullptr);
+    // Publica cada muestra aceptada en `bus` (Etapa 2: inyección por constructor;
+    // antes usaba el singleton DataTopic).
+    explicit SensorManager(TelemetryBus* bus, QObject* parent = nullptr);
     ~SensorManager();
 
     // Entrada cruda desde SerialReader (una línea, con su terminador).
@@ -35,6 +38,7 @@ public:
     quint64 discardedLines() const { return m_discarded; }
     QString sessionDirectory() const { return m_session.directory(); }
     bool isReplaying() const { return m_replaying; }
+    TelemetryBus* bus() const { return m_bus; }
     QString lastError() const { return m_lastError; }
 
 public slots:
@@ -70,6 +74,7 @@ private:
     void openSessionIfNeeded(const QDateTime& nowUtc);
     void closeSession();
 
+    TelemetryBus* m_bus = nullptr;
     SerialReader* m_serialReader = nullptr;
     std::vector<SensorData> vectorData;
     DataCleaner cleaner;
