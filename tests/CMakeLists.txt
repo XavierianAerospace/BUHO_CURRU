@@ -53,6 +53,11 @@ buho_add_qtest(tst_datacleaner
     SOURCES cpp/tst_datacleaner.cpp
     LIBS buho_core)
 
+# Reglas de calidad configurables y sus propiedades (Etapa 3, ADR-0004).
+buho_add_qtest(tst_quality_rules
+    SOURCES cpp/tst_quality_rules.cpp
+    LIBS buho_core)
+
 buho_add_qtest(tst_parser
     SOURCES cpp/tst_parser.cpp
     LIBS buho_core)

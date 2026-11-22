@@ -217,35 +217,37 @@ private slots:
     }
 
     // Un pico aislado se marca como atípico pero se conserva; la muestra
-    // siguiente, normal, no queda marcada.
+    // siguiente, normal, no queda marcada como pico. Desde la Etapa 3 el detector
+    // es Hampel con una ventana de 21 valores: la plataforma tiene 30 muestras.
     void spikeIsFlaggedButKept()
     {
         DataCleaner cleaner;
-        for (int i = 0; i < 20; ++i) {
+        for (int i = 0; i < 30; ++i) {
             SensorData d = sample(i);
             d.AltDiff = float(padNoise(i));
             assessOne(cleaner, d);
         }
-        SensorData spike = sample(21);
+        SensorData spike = sample(31);
         spike.AltDiff = 100.0f;
         const SensorData out = assessOne(cleaner, spike);
         QVERIFY(out.isSuspect(SensorField::AltDiff));
+        QVERIFY(out.spikeMask & fieldBit(SensorField::AltDiff));
         QCOMPARE(out.AltDiff, 100.0f);
-        SensorData next = sample(22);
+        SensorData next = sample(32);
         next.AltDiff = 0.02f;
-        QVERIFY(!assessOne(cleaner, next).isSuspect(SensorField::AltDiff));
+        QVERIFY(!(assessOne(cleaner, next).spikeMask & fieldBit(SensorField::AltDiff)));
     }
 
     // reset() ("Reiniciar") vacía el historial: tras reset no hay base para marcar.
     void resetDiscardsStatisticalHistory()
     {
         DataCleaner cleaner;
-        for (int i = 0; i < 20; ++i) {
+        for (int i = 0; i < 30; ++i) {
             SensorData d = sample(i);
             d.AltDiff = float(padNoise(i));
             assessOne(cleaner, d);
         }
-        SensorData jump = sample(21);
+        SensorData jump = sample(31);
         jump.AltDiff = 100.0f;
         QVERIFY(assessOne(cleaner, jump).isSuspect(SensorField::AltDiff));
         cleaner.reset();

@@ -12,14 +12,19 @@
 
 // Formatos de archivo de telemetría (Etapa 1: DAT-02, DAT-07, DAT-09, DAT-11).
 //
-// samples.csv (sesión) y rec_*.csv (grabación) comparten el esquema v1:
+// samples.csv (sesión) y rec_*.csv (grabación) comparten el esquema v1
+// (docs/04-Data/schemas/samples-v1.tableschema.json):
 //   seq,t_rx_utc,t_rx_mono_ns,gps_date,gps_time,t_rel_s,lat,lon,sats,hdop,roll,
-//   pitch,yaw,servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,suspect
+//   pitch,yaw,servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,
+//   suspect,quality
 // - números con la representación más corta que conserva el valor exacto
 //   (lat/lon con todos sus decimales; antes 3);
 // - fecha y hora GPS de cada muestra más la hora de recepción del PC;
 // - un campo vacío es "sin dato"; los valores inválidos se guardan tal cual y
-//   su nombre aparece en la columna invalid (atípicos: columna suspect).
+//   su nombre aparece en la columna invalid (dudosos: columna suspect);
+// - quality (Etapa 3) da el motivo de cada marca: «yaw:rate_exceeded|lat:no_fix».
+//   Los lectores buscan las columnas por nombre: los archivos de las Etapas 1 y
+//   2, sin quality, se siguen leyendo.
 //
 // raw.log es la bitácora cruda: una fila por línea recibida, válida o no:
 //   seq<TAB>t_rx_utc<TAB>t_rx_mono_ns<TAB>status<TAB>línea (bytes escapados)

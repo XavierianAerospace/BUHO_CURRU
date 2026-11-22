@@ -16,7 +16,7 @@ namespace TelemetryCsv {
 
 const char kSamplesHeader[] =
     "seq,t_rx_utc,t_rx_mono_ns,gps_date,gps_time,t_rel_s,lat,lon,sats,hdop,roll,pitch,yaw,"
-    "servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,suspect";
+    "servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,suspect,quality";
 const char kRawLogHeader[] = "seq\tt_rx_utc\tt_rx_mono_ns\tstatus\tline";
 const char kErrorLogHeader[] = "Latitud,Longitud,Fecha,HoraCompleta,Satélites,HDOP,ERROR";
 
@@ -55,29 +55,6 @@ void appendText(std::string& out, const std::string& text)
     out += '"';
 }
 
-// Valor original del campo (incluido si es inválido), como double.
-double rawValue(const SensorData& d, SensorField f)
-{
-    switch (f) {
-    case SensorField::Latitude: return d.latitude;
-    case SensorField::Longitude: return d.longitude;
-    case SensorField::Secs: return d.secs;
-    case SensorField::Satellites: return d.satellites;
-    case SensorField::Hdop: return d.hdop;
-    case SensorField::Roll: return d.Roll;
-    case SensorField::Pitch: return d.Pitch;
-    case SensorField::Yaw: return d.Yaw;
-    case SensorField::Servo1: return d.Servo1;
-    case SensorField::Servo2: return d.Servo2;
-    case SensorField::Servo3: return d.Servo3;
-    case SensorField::Servo4: return d.Servo4;
-    case SensorField::AltDiff: return d.AltDiff;
-    case SensorField::Pressure: return d.pressure;
-    case SensorField::Temperature: return d.temperature;
-    default: return SensorData::kNaN;
-    }
-}
-
 void appendField(std::string& out, const SensorData& d, SensorField f)
 {
     switch (f) {
@@ -87,7 +64,7 @@ void appendField(std::string& out, const SensorData& d, SensorField f)
         if (d.satellites >= 0)
             appendNumber(out, d.satellites);   // negativo = sin dato: vacío
         break;
-    default: appendNumber(out, static_cast<float>(rawValue(d, f))); break;
+    default: appendNumber(out, static_cast<float>(d.stored(f))); break;
     }
 }
 
@@ -102,6 +79,73 @@ void appendMask(std::string& out, uint32_t mask)
             first = false;
         }
     }
+}
+
+// Columna quality (Etapa 3, DAT-15): «campo:motivo» separados por «|», en el
+// orden de los campos. «suspect» sin más detalle = archivo anterior a la Etapa 3.
+struct Reason {
+    const char* name;
+    uint32_t SensorData::*mask;
+};
+const Reason kReasons[] = {
+    {"out_of_range", &SensorData::invalidMask},
+    {"rate_exceeded", &SensorData::rateMask},
+    {"spike", &SensorData::spikeMask},
+    {"no_fix", &SensorData::noFixMask},
+};
+
+void appendQuality(std::string& out, const SensorData& d)
+{
+    bool first = true;
+    const auto add = [&](int field, const char* reason) {
+        if (!first)
+            out += '|';
+        out += SensorData::fieldName(static_cast<SensorField>(field));
+        out += ':';
+        out += reason;
+        first = false;
+    };
+    const uint32_t detailed = d.rateMask | d.spikeMask | d.noFixMask;
+    for (int i = 0; i < static_cast<int>(SensorField::Count); ++i) {
+        const uint32_t bit = 1u << i;
+        for (const Reason& r : kReasons) {
+            if (d.*(r.mask) & bit)
+                add(i, r.name);
+        }
+        if ((d.suspectMask & bit) && !(detailed & bit))
+            add(i, "suspect");
+    }
+}
+
+SensorField fieldNamed(const QString& name)
+{
+    for (int i = 0; i < static_cast<int>(SensorField::Count); ++i) {
+        if (name == QLatin1String(SensorData::fieldName(static_cast<SensorField>(i))))
+            return static_cast<SensorField>(i);
+    }
+    return SensorField::Count;
+}
+
+// Un motivo desconocido (de una versión posterior) se conserva como dudoso.
+void parseQuality(const QString& text, SensorData& s)
+{
+    for (const QString& entry : text.split('|', Qt::SkipEmptyParts)) {
+        const int colon = int(entry.indexOf(':'));
+        const SensorField f = colon > 0 ? fieldNamed(entry.left(colon).trimmed()) : SensorField::Count;
+        if (f == SensorField::Count)
+            continue;
+        const QString reason = entry.mid(colon + 1).trimmed();
+        bool known = false;
+        for (const Reason& r : kReasons) {
+            if (reason == QLatin1String(r.name)) {
+                s.*(r.mask) |= fieldBit(f);
+                known = true;
+            }
+        }
+        if (!known)
+            s.suspectMask |= fieldBit(f);
+    }
+    s.suspectMask |= s.rateMask | s.spikeMask | s.noFixMask;
 }
 
 uint32_t parseMask(const QString& text)
@@ -233,6 +277,7 @@ bool readV1Row(const QStringList& v, const QHash<QString, int>& col, SensorData&
     }
     s.invalidMask |= parseMask(cell("invalid"));
     s.suspectMask = parseMask(cell("suspect"));
+    parseQuality(cell("quality"), s);   // vacía en archivos anteriores a la Etapa 3
     return true;
 }
 
@@ -259,6 +304,8 @@ std::string formatSample(const SensorData& d)
     appendMask(out, d.invalidMask);
     out += ',';
     appendMask(out, d.suspectMask);
+    out += ',';
+    appendQuality(out, d);
     out += '\n';
     return out;
 }

@@ -38,6 +38,8 @@ public:
 
     // Puerto y velocidad iniciales (AppConfig). Solo antes de start().
     void setSerialDefaults(const QString& portName, int baud);
+    // Reglas de calidad (AppConfig, sección quality). Solo antes de start().
+    void setQualityRules(const QualityRules& rules);
     // Arranca el hilo de adquisición y abre el puerto configurado.
     void start();
     bool isThreaded() const { return m_started; }

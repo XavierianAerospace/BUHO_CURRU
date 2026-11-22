@@ -55,6 +55,12 @@ public:
     // serial.baud de AppConfig). No abre nada.
     void setSerialDefaults(const QString& portName, int baud);
 
+    // Reglas de calidad (sección quality de AppConfig). Se aplican desde la
+    // siguiente muestra con el historial vacío; el manifiesto de cada sesión
+    // guarda las que se usaron.
+    void setQualityRules(const QualityRules& rules);
+    const QualityRules& qualityRules() const { return cleaner.rules(); }
+
 public slots:
     // Abre el puerto configurado; si falla, reintenta. Antes lo hacía el
     // constructor a los 200 ms, siempre con COM3.

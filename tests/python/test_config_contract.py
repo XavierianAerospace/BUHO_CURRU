@@ -33,7 +33,18 @@ OFFLINE_MAP = REPO / "Source_Files" / "PyWindow" / "main.py"
 PORT_VARIABLES = ("BUHO_TOPIC_PORT", "FRECCIA_TCP_PORT")
 
 
+def _resolve(schema):
+    """Resuelve una referencia interna (#/$defs/...); las claves junto a $ref se conservan."""
+    ref = schema.get("$ref")
+    if not ref:
+        return schema
+    target = dict(_schema()["$defs"][ref.split("/")[-1]])
+    target.update({k: v for k, v in schema.items() if k != "$ref"})
+    return target
+
+
 def _validate(schema, value, path, errors):
+    schema = _resolve(schema)
     kind = schema.get("type")
     if kind == "integer":
         ok = isinstance(value, int) and not isinstance(value, bool)

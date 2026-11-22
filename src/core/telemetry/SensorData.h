@@ -50,7 +50,13 @@ struct SensorData {
 
     // Calidad (máscaras de bits por SensorField).
     uint32_t invalidMask = 0;   // valor fuera del rango físico: se guarda, no se publica
-    uint32_t suspectMask = 0;   // atípico estadístico: se guarda y se publica
+    uint32_t suspectMask = 0;   // dudoso (unión de los motivos siguientes): se guarda y se publica
+    // Motivo de la sospecha (Etapa 3, DAT-15). suspectMask contiene siempre estas
+    // tres; un campo dudoso sin ninguna de ellas viene de un archivo anterior a
+    // la Etapa 3, que no guardaba el motivo.
+    uint32_t rateMask = 0;      // |Δx|/Δt mayor que el máximo físico del campo
+    uint32_t spikeMask = 0;     // pico según el filtro de Hampel
+    uint32_t noFixMask = 0;     // posición con menos satélites de los necesarios
 
     // Recepción (DAT-07, DAT-09).
     uint64_t seq = 0;           // secuencia de recepción dentro de la sesión
@@ -64,8 +70,12 @@ struct SensorData {
     // Valor numérico utilizable, o NaN si falta o es inválido.
     double numeric(SensorField f) const
     {
-        if (isInvalid(f))
-            return kNaN;
+        return isInvalid(f) ? kNaN : stored(f);
+    }
+
+    // Valor recibido tal cual, también si es inválido; NaN si falta.
+    double stored(SensorField f) const
+    {
         switch (f) {
         case SensorField::Latitude: return latitude;
         case SensorField::Longitude: return longitude;

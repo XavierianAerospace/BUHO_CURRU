@@ -64,6 +64,61 @@ bool integerIn(const QJsonValue& v, double lo, double hi)
     return isInteger(v) && v.toDouble() >= lo && v.toDouble() <= hi;
 }
 
+bool numberIn(const QJsonValue& v, double lo, double hi)
+{
+    return v.isDouble() && std::isfinite(v.toDouble()) && v.toDouble() >= lo && v.toDouble() <= hi;
+}
+
+bool ascendingPair(const QJsonValue& v)
+{
+    const QJsonArray pair = v.toArray();
+    return pair.size() == 2 && pair[0].isDouble() && pair[1].isDouble()
+           && std::isfinite(pair[0].toDouble()) && std::isfinite(pair[1].toDouble())
+           && pair[0].toDouble() < pair[1].toDouble();
+}
+
+// Reglas de calidad (Etapa 3): quality.rateMinDtS, quality.spike.*, quality.fix.*
+// y quality.fields.<campo>.{range, maxRate, spikeFloor}. Los mismos límites que
+// valida QualityRules al leer un manifest.json.
+bool checkQualityLimits(const QString& key, const QJsonValue& v, QString* why)
+{
+    if (!key.startsWith(QLatin1String("quality.")))
+        return true;
+    if (key == QLatin1String("quality.rateMinDtS")) {
+        if (numberIn(v, 0.001, 10)) return true;
+        *why = QStringLiteral("debe ser un número entre 0,001 y 10");
+        return false;
+    }
+    if (key == QLatin1String("quality.spike.window")) {
+        if (integerIn(v, 3, 501)) return true;
+        *why = QStringLiteral("debe ser un entero entre 3 y 501");
+        return false;
+    }
+    if (key == QLatin1String("quality.spike.k")) {
+        if (numberIn(v, 0.5, 100)) return true;
+        *why = QStringLiteral("debe ser un número entre 0,5 y 100");
+        return false;
+    }
+    if (key == QLatin1String("quality.fix.minSats")) {
+        if (integerIn(v, 0, 100)) return true;
+        *why = QStringLiteral("debe ser un entero entre 0 y 100");
+        return false;
+    }
+    if (key.startsWith(QLatin1String("quality.fields."))) {
+        if (key.endsWith(QLatin1String(".range"))) {
+            if (ascendingPair(v)) return true;
+            *why = QStringLiteral("debe ser [mín, máx] con mín < máx");
+            return false;
+        }
+        if (key.endsWith(QLatin1String(".maxRate")) || key.endsWith(QLatin1String(".spikeFloor"))) {
+            if (numberIn(v, 0, 1e300)) return true;
+            *why = QStringLiteral("debe ser un número ≥ 0");
+            return false;
+        }
+    }
+    return true;
+}
+
 // Límites por clave: los mismos que config/config.schema.json (la prueba
 // tst_appconfig::codeEnforcesSchemaLimits los compara).
 bool checkLimits(const QString& key, const QJsonValue& v, QString* why)
@@ -101,7 +156,7 @@ bool checkLimits(const QString& key, const QJsonValue& v, QString* why)
         *why = QStringLiteral("debe ser un entero entre 1 y 3600");
         return false;
     }
-    return true;
+    return checkQualityLimits(key, v, why);
 }
 
 // Variables de entorno que ya usaba la aplicación (Etapas 1 y 2).

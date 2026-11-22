@@ -4,7 +4,7 @@
   "description": "Esquema de config/defaults.json, que debe cumplirlo completo. Los perfiles y el archivo del usuario (%APPDATA%\\BUHO_CURRU\\config.json o BUHO_CONFIG) son parciales: solo contienen las claves que cambian, con estos mismos tipos y límites. La aplicación ignora con un aviso cualquier clave desconocida, de otro tipo o fuera de rango.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "serial", "topic", "video", "viewer", "map", "data", "alerts", "session", "ui"],
+  "required": ["version", "serial", "topic", "video", "viewer", "map", "data", "alerts", "session", "ui", "quality"],
   "properties": {
     "version": {
       "description": "Versión del formato. Un archivo con otra versión se ignora entero.",
@@ -161,6 +161,143 @@
         "shell": {
           "description": "Ventana principal con las vistas 2D y 3D en pestañas y barra de estado (Etapa 2, en prueba). false: ventanas separadas, como hasta ahora.",
           "type": "boolean"
+        }
+      }
+    },
+    "quality": {
+      "description": "Reglas de calidad (Etapa 3, ADR-0004). Solo MARCAN los valores: ninguno se sustituye. Fuera de rango = inválido (se guarda, no se publica); tasa excesiva, pico o posición sin fix = dudoso (se guarda y se publica marcado). Los valores por defecto son límites físicos generosos pendientes de validar con datos reales de vuelo o de banco. Cada sesión guarda en manifest.json las reglas aplicadas y su SHA-256.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rateMinDtS", "spike", "fix", "fields"],
+      "properties": {
+        "rateMinDtS": {
+          "description": "Δt mínimo, en segundos, para calcular la tasa. Las líneas llegan en ráfagas por USB: dos muestras recibidas en el mismo milisegundo se comparan como si estuvieran a esta distancia.",
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 10
+        },
+        "spike": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["window", "k"],
+          "properties": {
+            "window": {
+              "description": "Filtro de Hampel: número de valores crudos válidos anteriores con que se calcula la mediana. Hasta llenarlo no se marca ningún pico.",
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 501
+            },
+            "k": {
+              "description": "Filtro de Hampel: un valor es pico si |x − mediana| > k · máx(1,4826 · MAD, spikeFloor).",
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 100
+            }
+          }
+        },
+        "fix": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minSats"],
+          "properties": {
+            "minSats": {
+              "description": "Con menos satélites, latitud y longitud se marcan no_fix (se publican marcadas). 0 = sin regla.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        "fields": {
+          "description": "Reglas por campo, con los nombres de samples.csv.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lat", "lon", "sats", "hdop", "roll", "pitch", "yaw", "servo1", "servo2", "servo3", "servo4", "alt_rel_m", "press_hpa", "temp_c"],
+          "properties": {
+            "lat": {
+              "description": "Latitud (°). maxRate en °/s; spikeFloor en °.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "lon": {
+              "description": "Longitud (°). maxRate en °/s; spikeFloor en °.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "sats": {
+              "description": "Satélites (satélites). maxRate en satélites/s; spikeFloor en satélites.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "hdop": {
+              "description": "HDOP (adimensional). maxRate en adimensional/s; spikeFloor en adimensional.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "roll": {
+              "description": "Roll (°). maxRate en °/s; spikeFloor en °.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "pitch": {
+              "description": "Pitch (°). maxRate en °/s; spikeFloor en °.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "yaw": {
+              "description": "Yaw (°). maxRate en °/s; spikeFloor en °.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "servo1": {
+              "description": "Servo 1 (°). maxRate en °/s; spikeFloor en °.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "servo2": {
+              "description": "Servo 2 (°). maxRate en °/s; spikeFloor en °.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "servo3": {
+              "description": "Servo 3 (°). maxRate en °/s; spikeFloor en °.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "servo4": {
+              "description": "Servo 4 (°). maxRate en °/s; spikeFloor en °.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "alt_rel_m": {
+              "description": "Altitud relativa (m). maxRate en m/s; spikeFloor en m.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "press_hpa": {
+              "description": "Presión (hPa). maxRate en hPa/s; spikeFloor en hPa.",
+              "$ref": "#/$defs/fieldRule"
+            },
+            "temp_c": {
+              "description": "Temperatura (°C). maxRate en °C/s; spikeFloor en °C.",
+              "$ref": "#/$defs/fieldRule"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "fieldRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["range", "maxRate", "spikeFloor"],
+      "properties": {
+        "range": {
+          "description": "Rango físico [mín, máx], cerrado. Fuera de él el valor es inválido: se guarda con su marca y no se publica.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number" },
+          "x-ascending": true
+        },
+        "maxRate": {
+          "description": "Tasa máxima |Δx|/Δt en unidades del campo por segundo; por encima, rate_exceeded. 0 = sin regla.",
+          "type": "number",
+          "minimum": 0
+        },
+        "spikeFloor": {
+          "description": "Escala mínima del filtro de Hampel, en unidades del campo (evita que un valor constante convierta cualquier cambio en pico). 0 = sin detección de picos.",
+          "type": "number",
+          "minimum": 0
         }
       }
     }

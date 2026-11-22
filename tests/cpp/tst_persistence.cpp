@@ -137,6 +137,69 @@ private slots:
         QCOMPARE(QString::fromStdString(r.rows[1].date), QString("2001,02"));
     }
 
+    // DAT-15 (Etapa 3): la columna quality guarda el motivo de cada marca, y se
+    // relee igual.
+    void qualityReasonsRoundTrip()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        SessionWriter w;
+        QVERIFY(w.openSession(kStart));
+        SensorData d = sample(3);
+        d.latitude = 95.0;
+        d.invalidMask = fieldBit(SensorField::Latitude);
+        d.noFixMask = fieldBit(SensorField::Longitude);
+        d.rateMask = fieldBit(SensorField::Yaw) | fieldBit(SensorField::AltDiff);
+        d.spikeMask = fieldBit(SensorField::AltDiff);
+        d.suspectMask = d.rateMask | d.spikeMask | d.noFixMask;
+        w.writeSample(d);
+        w.close();
+        const QStringList lines = readLines(w.samplesPath());
+        QCOMPARE(column(lines, 1, "invalid"), QString("lat"));
+        QCOMPARE(column(lines, 1, "suspect"), QString("lon|yaw|alt_rel_m"));
+        QCOMPARE(column(lines, 1, "quality"),
+                 QString("lat:out_of_range|lon:no_fix|yaw:rate_exceeded|alt_rel_m:rate_exceeded|alt_rel_m:spike"));
+
+        const TelemetryCsv::ReadResult r = TelemetryCsv::readFile(w.samplesPath());
+        QCOMPARE(int(r.rows.size()), 1);
+        QCOMPARE(r.rows[0].invalidMask, d.invalidMask);
+        QCOMPARE(r.rows[0].rateMask, d.rateMask);
+        QCOMPARE(r.rows[0].spikeMask, d.spikeMask);
+        QCOMPARE(r.rows[0].noFixMask, d.noFixMask);
+        QCOMPARE(r.rows[0].suspectMask, d.suspectMask);
+    }
+
+    // Los samples.csv de las Etapas 1 y 2 (sin columna quality) se siguen
+    // leyendo; sus dudosos no tienen motivo. Un motivo desconocido (de una
+    // versión posterior) se conserva como dudoso.
+    void samplesWithoutQualityColumnStillRead()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        const QString path = ws.path("etapa2.csv");
+        writeFile(path,
+                  "seq,t_rx_utc,t_rx_mono_ns,gps_date,gps_time,t_rel_s,lat,lon,sats,hdop,roll,pitch,yaw,"
+                  "servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,suspect\n"
+                  "1,2026-11-21T15:30:12.345Z,5,2001-02-03,04:05:06.000,0,4.6,-74.1,9,0.9,1,1,10,45,45,45,45,"
+                  "0,752,18,,yaw\n");
+        const TelemetryCsv::ReadResult old = TelemetryCsv::readFile(path);
+        QCOMPARE(old.format, TelemetryCsv::Format::SamplesV1);
+        QCOMPARE(int(old.rows.size()), 1);
+        QCOMPARE(old.rows[0].suspectMask, fieldBit(SensorField::Yaw));
+        QCOMPARE(old.rows[0].rateMask | old.rows[0].spikeMask | old.rows[0].noFixMask, 0u);
+        // Al reescribirla, el dudoso sin motivo queda como «suspect».
+        QCOMPARE(QString::fromStdString(TelemetryCsv::formatSample(old.rows[0])).trimmed().section(',', -1),
+                 QString("yaw:suspect"));
+
+        const QString future = ws.path("futuro.csv");
+        writeFile(future, samplesHeader().toUtf8() + "\n"
+                  "1,2026-11-21T15:30:12.345Z,5,,,,4.6,-74.1,9,0.9,1,1,10,45,45,45,45,0,752,18,,,"
+                  "temp_c:drift|campo:spike\n");
+        const TelemetryCsv::ReadResult next = TelemetryCsv::readFile(future);
+        QCOMPARE(int(next.rows.size()), 1);
+        QCOMPARE(next.rows[0].suspectMask, fieldBit(SensorField::Temperature));
+    }
+
     // DAT-07: raw.log guarda cada línea con sus bytes exactos (escape reversible).
     void rawLogKeepsExactBytes()
     {

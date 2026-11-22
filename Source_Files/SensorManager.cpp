@@ -64,6 +64,13 @@ void SensorManager::setSerialDefaults(const QString& portName, int baud)
     m_baud = m_worker->currentBaud();
 }
 
+void SensorManager::setQualityRules(const QualityRules& rules)
+{
+    if (m_started || !m_worker)
+        return;
+    m_worker->setQualityRules(rules);
+}
+
 void SensorManager::start()
 {
     if (m_started || m_shutdown || !m_worker)

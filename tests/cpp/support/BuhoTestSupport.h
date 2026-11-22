@@ -153,6 +153,14 @@ inline QByteArray readAll(const QString& path)
     return f.readAll();
 }
 
+// Escribe `content` tal cual (crea la carpeta si hace falta).
+inline bool writeFile(const QString& path, const QByteArray& content)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile f(path);
+    return f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(content) == content.size();
+}
+
 // Líneas del archivo en UTF-8, sin la línea vacía final.
 inline QStringList readLines(const QString& path)
 {

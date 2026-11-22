@@ -43,6 +43,10 @@ void AcquisitionWorker::setSerialDefaults(const QString& portName, int baud) {
         currentBaud_ = baud;
 }
 
+void AcquisitionWorker::setQualityRules(const QualityRules& rules) {
+    cleaner.setRules(rules);
+}
+
 void AcquisitionWorker::start() {
     m_retryMs = 1000;
     openPort();

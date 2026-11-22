@@ -65,6 +65,23 @@ QProcessEnvironment emptyEnvironment()
     return QProcessEnvironment();
 }
 
+QString schemaPath() { return QStringLiteral(BUHO_SOURCE_DIR "/config/config.schema.json"); }
+QString defaultsPath() { return QStringLiteral(BUHO_SOURCE_DIR "/config/defaults.json"); }
+
+// Nodo del esquema con su referencia interna (#/$defs/...) resuelta; las claves
+// junto a $ref (la descripción de cada campo) se conservan.
+QJsonObject resolved(const QJsonObject& node)
+{
+    const QString ref = node.value("$ref").toString();
+    if (!ref.startsWith("#/$defs/"))
+        return node;
+    QJsonObject out = readJson(schemaPath()).value("$defs").toObject().value(ref.mid(8)).toObject();
+    for (auto it = node.begin(); it != node.end(); ++it)
+        if (it.key() != "$ref")
+            out.insert(it.key(), it.value());
+    return out;
+}
+
 // Recorre las hojas del esquema: fn(clave con puntos, esquema de la hoja).
 void forEachLeaf(const QJsonObject& schema, const QString& prefix,
                  const std::function<void(const QString&, const QJsonObject&)>& fn)
@@ -72,16 +89,13 @@ void forEachLeaf(const QJsonObject& schema, const QString& prefix,
     const QJsonObject properties = schema.value("properties").toObject();
     for (auto it = properties.begin(); it != properties.end(); ++it) {
         const QString key = prefix.isEmpty() ? it.key() : prefix + '.' + it.key();
-        const QJsonObject sub = it.value().toObject();
+        const QJsonObject sub = resolved(it.value().toObject());
         if (sub.value("type").toString() == "object")
             forEachLeaf(sub, key, fn);
         else
             fn(key, sub);
     }
 }
-
-QString schemaPath() { return QStringLiteral(BUHO_SOURCE_DIR "/config/config.schema.json"); }
-QString defaultsPath() { return QStringLiteral(BUHO_SOURCE_DIR "/config/defaults.json"); }
 
 // Un valor válido de cada tipo distinto al de la hoja (para probar el rechazo).
 QJsonValue wrongTypeFor(const QString& type)
@@ -353,8 +367,8 @@ private slots:
                 required.sort();
                 QCOMPARE(required, schemaKeys);
                 for (const QString& k : schemaKeys)
-                    if (props.value(k).toObject().value("type").toString() == "object")
-                        sameKeys(props.value(k).toObject(), d.value(k).toObject(), prefix + k + '.');
+                    if (resolved(props.value(k).toObject()).value("type").toString() == "object")
+                        sameKeys(resolved(props.value(k).toObject()), d.value(k).toObject(), prefix + k + '.');
             };
         sameKeys(schema, defaults, QString());
 

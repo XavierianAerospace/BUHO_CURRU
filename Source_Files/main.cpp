@@ -5,6 +5,7 @@
 #include "MainShell.h"
 #include "core/bus/TelemetryBus.h"
 #include "core/config/AppConfig.h"
+#include "core/quality/QualityRules.h"
 #include "infrastructure/process/ProcessSupervisor.h"
 #include "infrastructure/publish/DataTopic.h"
 #include "infrastructure/storage/DataPaths.h"
@@ -82,6 +83,7 @@ DataTopic* iniciarServicios(QApplication& a, const AppConfig& config, WindowMana
     new DataTopic(bus, config.topicBind(), config.topicV1Port(), DataTopic::Format::JsonV1, &a);
     auto* manager = new SensorManager(bus, &a);
     manager->setSerialDefaults(config.serialPort(), config.serialBaud());
+    manager->setQualityRules(QualityRules::fromConfig(config));   // Etapa 3: reglas por perfil
     windows->setSensorManager(manager);
     manager->start();   // hilo de adquisición propio (ARQ-01)
     auto* video = new VideoSubsystem(&a);

@@ -1,19 +1,13 @@
 #include "core/quality/DataCleaner.h"
 
+#include <algorithm>
 #include <cmath>
-#include <numeric>
+#include <vector>
 
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
-constexpr double kDeg = kPi / 180.0;
-
-// Campos con detección estadística (los mismos que antes de la Etapa 1).
-constexpr SensorField kLinearFields[] = {SensorField::Latitude, SensorField::Longitude,
-                                         SensorField::AltDiff, SensorField::Pressure,
-                                         SensorField::Temperature};
-constexpr SensorField kAngleFields[] = {SensorField::Roll, SensorField::Pitch, SensorField::Yaw};
-
+// Diferencia angular en [-180, 180): el cruce 359° -> 1° es +2°, no -358° (DAT-06).
+// fmod es exacto en IEEE 754: mismo resultado en cualquier plataforma.
 double wrap180(double deg)
 {
     double x = std::fmod(deg + 180.0, 360.0);
@@ -22,82 +16,104 @@ double wrap180(double deg)
     return x - 180.0;
 }
 
+// Mediana de `v` (lo reordena).
+double median(std::vector<double>& v)
+{
+    std::sort(v.begin(), v.end());
+    const size_t n = v.size();
+    return (n % 2 == 1) ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2]);
+}
+
 bool outside(double v, double lo, double hi) { return v < lo || v > hi; }
-
-// |x - media| > 3σ (lineal). σ ≈ 0 desactiva la prueba, como antes.
-bool linearOutlier(const std::deque<double>& h, double x)
-{
-    const double n = double(h.size());
-    const double mean = std::accumulate(h.begin(), h.end(), 0.0) / n;
-    double sq = 0;
-    for (double v : h)
-        sq += (v - mean) * (v - mean);
-    const double sigma = std::sqrt(sq / n);
-    return sigma > 1e-4 && std::fabs(x - mean) > 3.0 * sigma;
-}
-
-// Igual, con media circular y diferencias envueltas a (-180, 180]: el cruce
-// 359° -> 1° es una diferencia de 2°, no de 358° (DAT-06).
-bool circularOutlier(const std::deque<double>& h, double x)
-{
-    double s = 0, c = 0;
-    for (double v : h) {
-        s += std::sin(v * kDeg);
-        c += std::cos(v * kDeg);
-    }
-    const double mean = std::atan2(s, c) / kDeg;
-    double sq = 0;
-    for (double v : h) {
-        const double d = wrap180(v - mean);
-        sq += d * d;
-    }
-    const double sigma = std::sqrt(sq / double(h.size()));
-    return sigma > 1e-4 && std::fabs(wrap180(x - mean)) > 3.0 * sigma;
-}
 
 } // namespace
 
-std::string DataCleaner::assess(SensorData& d)
+void DataCleaner::setRules(const QualityRules& rules)
 {
-    d.invalidMask = invalidFields(d);
-    d.suspectMask = suspectFields(d);
-    updateHistory(d);
-    return errorDetail(d);
+    rules_ = rules;
+    reset();
 }
 
 void DataCleaner::reset()
 {
-    history_.clear();
+    state_ = {};
 }
 
-// Plausibilidad física. Mismos límites que la antigua corrección, salvo:
-//   - 0 satélites es una medición real (sin fix), no un error; un valor negativo
-//     es "sin dato";
-//   - un servo en 0° es una orden válida (DAT-05);
-//   - HDOP > 20 es posible (geometría pobre): se registra como error, no se invalida.
-// Los valores ausentes (NaN) no se evalúan.
-uint32_t DataCleaner::invalidFields(const SensorData& d)
+std::string DataCleaner::assess(SensorData& d)
 {
-    uint32_t m = 0;
-    const auto mark = [&](bool bad, SensorField f) {
-        if (bad)
-            m |= fieldBit(f);
-    };
-    mark(outside(d.latitude, -90, 90), SensorField::Latitude);
-    mark(outside(d.longitude, -180, 180), SensorField::Longitude);
-    mark(d.satellites > 100, SensorField::Satellites);
-    mark(d.hdop <= 0, SensorField::Hdop);
-    mark(std::fabs(d.Roll) > 360, SensorField::Roll);
-    mark(std::fabs(d.Pitch) > 360, SensorField::Pitch);
-    mark(std::fabs(d.Yaw) > 360, SensorField::Yaw);
-    mark(std::fabs(d.AltDiff) > 50000, SensorField::AltDiff);
-    mark(outside(d.Servo1, 0, 180), SensorField::Servo1);
-    mark(outside(d.Servo2, 0, 180), SensorField::Servo2);
-    mark(outside(d.Servo3, 0, 180), SensorField::Servo3);
-    mark(outside(d.Servo4, 0, 180), SensorField::Servo4);
-    mark(d.pressure <= 0 || d.pressure > 2000, SensorField::Pressure);
-    mark(outside(d.temperature, -50, 85), SensorField::Temperature);
-    return m;
+    d.invalidMask = 0;
+    d.rateMask = 0;
+    d.spikeMask = 0;
+    d.noFixMask = 0;
+
+    for (int i = 0; i < static_cast<int>(SensorField::Count); ++i) {
+        const SensorField f = static_cast<SensorField>(i);
+        const FieldRule& rule = rules_.rule(f);
+        const double x = d.stored(f);
+        if (!rule.checked || !std::isfinite(x))
+            continue;   // sin regla, o sin dato: no se evalúa ni se inventa
+        if (outside(x, rule.min, rule.max)) {
+            d.invalidMask |= fieldBit(f);   // no entra en el historial ni en la tasa
+            continue;
+        }
+        FieldState& state = state_[static_cast<size_t>(i)];
+        if (rule.maxRate > 0 && rateExceeded(state, f, x, d.rxMonoNs))
+            d.rateMask |= fieldBit(f);
+        state.previous = x;
+        state.previousNs = d.rxMonoNs;
+        state.hasPrevious = true;
+        if (rule.spikeFloor > 0) {
+            if (int(state.history.size()) >= rules_.spikeWindow() && spike(state, f, x))
+                d.spikeMask |= fieldBit(f);
+            state.history.push_back(x);
+            while (int(state.history.size()) > rules_.spikeWindow())
+                state.history.pop_front();
+        }
+    }
+
+    // Sin fix: la posición se conserva y se publica, marcada.
+    const double sats = d.stored(SensorField::Satellites);
+    if (rules_.minSats() > 0 && std::isfinite(sats) && !d.isInvalid(SensorField::Satellites)
+        && sats < rules_.minSats()) {
+        for (SensorField f : {SensorField::Latitude, SensorField::Longitude}) {
+            if (std::isfinite(d.stored(f)) && !d.isInvalid(f))
+                d.noFixMask |= fieldBit(f);
+        }
+    }
+
+    d.suspectMask = d.rateMask | d.spikeMask | d.noFixMask;
+    return errorDetail(d);
+}
+
+// Tasa respecto al valor válido anterior. Sin tiempos de recepción (sesiones
+// convertidas de formatos antiguos) no se evalúa.
+bool DataCleaner::rateExceeded(const FieldState& state, SensorField f, double x, int64_t ns) const
+{
+    if (!state.hasPrevious || ns <= 0 || state.previousNs <= 0)
+        return false;
+    const double dt = std::max(double(ns - state.previousNs) / 1e9, rules_.rateMinDtS());
+    const double delta = QualityRules::isCircular(f) ? wrap180(x - state.previous) : x - state.previous;
+    return std::fabs(delta) > rules_.rule(f).maxRate * dt;
+}
+
+// Hampel sobre los últimos valores crudos válidos. Los ángulos se desenvuelven
+// muestra a muestra (cada paso envuelto a [-180, 180)): un giro continuo es una
+// rampa aunque la ventana abarque más de media vuelta o cruce 360° -> 0°.
+bool DataCleaner::spike(const FieldState& state, SensorField f, double x) const
+{
+    const bool circular = QualityRules::isCircular(f);
+    std::vector<double> work;
+    work.reserve(state.history.size());
+    for (double v : state.history)
+        work.push_back(circular && !work.empty() ? work.back() + wrap180(v - state.history[work.size() - 1]) : v);
+    const double current = circular ? work.back() + wrap180(x - state.history.back()) : x;
+
+    const double med = median(work);
+    for (double& v : work)
+        v = std::fabs(v - med);
+    const double mad = median(work);
+    const double scale = std::max(1.4826 * mad, rules_.rule(f).spikeFloor);
+    return std::fabs(current - med) > rules_.spikeK() * scale;
 }
 
 // Reglas del registro errores_sensores.csv: idénticas a las anteriores a la Etapa 1.
@@ -109,43 +125,4 @@ std::string DataCleaner::errorDetail(const SensorData& d)
     if (d.satellites <= 0) detail += "Satélites ";
     if (d.hdop <= 0 || d.hdop > 20) detail += "HDOP ";
     return detail;
-}
-
-uint32_t DataCleaner::suspectFields(const SensorData& d) const
-{
-    uint32_t m = 0;
-    const auto check = [&](SensorField f, bool circular) {
-        const double x = d.numeric(f);
-        if (!std::isfinite(x))
-            return;
-        const auto it = history_.find(f);
-        if (it == history_.end() || it->second.size() < kMinHistory)
-            return;
-        if (circular ? circularOutlier(it->second, x) : linearOutlier(it->second, x))
-            m |= fieldBit(f);
-    };
-    for (SensorField f : kLinearFields)
-        check(f, false);
-    for (SensorField f : kAngleFields)
-        check(f, true);
-    return m;
-}
-
-// El historial guarda los valores CRUDOS válidos (incluidos los sospechosos):
-// nunca un valor imputado, así que una tendencia real no se congela (DAT-01).
-void DataCleaner::updateHistory(const SensorData& d)
-{
-    const auto add = [&](SensorField f) {
-        const double x = d.numeric(f);
-        if (!std::isfinite(x))
-            return;
-        auto& h = history_[f];
-        h.push_back(x);
-        if (h.size() > kMaxHistory)
-            h.pop_front();
-    };
-    for (SensorField f : kLinearFields)
-        add(f);
-    for (SensorField f : kAngleFields)
-        add(f);
 }
