@@ -58,6 +58,11 @@ bool ReplaySource::readNext()
     if (m_index > 1 && t < m_nextNs)
         t = m_nextNs;   // nunca hacia atrás (archivo editado o unido a mano)
     s.rxMonoNs = t;
+    // Los formatos anteriores no guardan la secuencia: número de fila, como en
+    // el conversor. Con seq = 0 en todas, el contrato v1 anunciaba una sesión
+    // nueva por cada muestra (la secuencia «no avanzaba»).
+    if (s.seq == 0)
+        s.seq = uint64_t(m_index);
     s.replayed = true;   // contrato v1: mode = "replay" (DAT-16)
     m_next = s;
     m_nextNs = t;

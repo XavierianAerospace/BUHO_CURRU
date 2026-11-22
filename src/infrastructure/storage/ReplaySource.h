@@ -25,8 +25,9 @@ class QTimer;
 //     acumula una cola y, si la interfaz va lenta, el reloj espera en lugar de
 //     saltar.
 // El tiempo de cada fila es su t_rx_mono_ns. Los formatos anteriores a la
-// Etapa 1 no guardan tiempos: sus filas se reproducen a kNominalPeriodNs (5 Hz,
-// el intervalo del simulador) y llevan ese tiempo sintetizado en rxMonoNs.
+// Etapa 1 no guardan tiempos ni secuencia: sus filas se reproducen a
+// kNominalPeriodNs (5 Hz, el intervalo del simulador), con ese tiempo
+// sintetizado en rxMonoNs y el número de fila como seq.
 // Vive en el hilo de quien la crea (el de adquisición, en la aplicación).
 class ReplaySource : public QObject {
     Q_OBJECT

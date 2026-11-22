@@ -516,6 +516,9 @@ private slots:
         // Sin tiempos en el archivo: 5 Hz sintetizados para el eje y el reloj.
         QCOMPARE(published.samples[10].rxMonoNs, 10 * ReplaySource::kNominalPeriodNs);
         QCOMPARE(published.samples[10].rxUtcMs, int64_t(0));
+        // Sin secuencia en el archivo: número de fila (el contrato v1 necesita que avance).
+        QCOMPARE(published.samples[10].seq, uint64_t(11));
+        QCOMPARE(published.samples.back().seq, uint64_t(1888));
         QVERIFY(published.samples[10].replayed);
     }
 
