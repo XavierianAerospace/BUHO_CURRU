@@ -33,6 +33,8 @@ venv/
 
 # --- Registros ---
 *.log
+# Salvo las bitácoras crudas de referencia de las pruebas (Etapa 3: esquemas y reproceso).
+!/tests/fixtures/session_v1/*/raw.log
 
 # --- Mapas (MBTiles de decenas de GB: se distribuyen aparte) ---
 *.mbtiles
