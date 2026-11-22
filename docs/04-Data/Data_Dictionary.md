@@ -74,6 +74,8 @@ Efecto medido sobre el ascenso de +3 m/muestra de E1 (pruebas `tst_datacleaner`)
 
 Observación: con el simulador (yaw 0–360) la gráfica de Yaw está casi siempre en estado crítico parpadeante.
 
+Cambios posteriores: desde la Etapa 1 los umbrales de presión se ajustan con `BUHO_PRESSURE_WARN` y `BUHO_PRESSURE_CRIT` (DAT-17). Desde la Etapa 2 las reglas se indexan por campo (`SensorField`), no por el texto de la UI (ARQ-06), con los mismos umbrales de la tabla.
+
 ## 3. Formatos de archivo (AS-IS)
 
 | Archivo | Ruta (relativa al CWD del proceso) | Escritor | Encabezado | Columnas | Precisión | Ciclo de vida |
@@ -96,7 +98,7 @@ Raíz de datos `<datos>` = variable `BUHO_DATA_DIR` o `%LOCALAPPDATA%\BUHO_CURRU
 
 | Archivo | Escritor | Contenido | Ciclo de vida |
 |---|---|---|---|
-| `<datos>/sessions/<inicio UTC>/raw.log` | `SessionWriter` | TSV `seq, t_rx_utc, t_rx_mono_ns, status, line`: **cada** línea recibida, válida o no, con sus bytes exactos (escape reversible `\\ \t \r \n \xHH`) | Una carpeta por sesión: se abre con la primera línea y se cierra con "Reiniciar" o al salir. Se vacía cada segundo |
+| `<datos>/sessions/<inicio UTC>/raw.log` | `SessionWriter` | TSV `seq, t_rx_utc, t_rx_mono_ns, status, line`: **cada** línea recibida, válida o no, con sus bytes exactos (escape reversible `\\ \t \r \n \xHH`). `status`: `ok`, `empty`, `incomplete`, `parse_error`, `ignored` (recepción desactivada) y, desde la Etapa 2, `overlong` (línea de más de 1.024 bytes: solo sus primeros 1.024 bytes) | Una carpeta por sesión: se abre con la primera línea y se cierra con "Reiniciar" o al salir. Se vacía cada segundo |
 | `<datos>/sessions/<inicio UTC>/samples.csv` | `SessionWriter` | Esquema v1: `seq,t_rx_utc,t_rx_mono_ns,gps_date,gps_time,t_rel_s,lat,lon,sats,hdop,roll,pitch,yaw,servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,suspect`. Números con la representación más corta que conserva el valor exacto; vacío = sin dato; `invalid`/`suspect` = nombres de campo separados por `\|` | Ídem |
 | `<datos>/recordings/rec_<inicio UTC>.csv` | `SessionWriter` (botón Grabar) | Mismo esquema que `samples.csv`, sin línea previa | Desde Grabar hasta Detener o la salida de la app; no depende de la ventana 2D |
 | `<datos>/errores_sensores.csv` | `SessionWriter` | Mismo encabezado de 7 columnas, valores con precisión completa | Acumulativo |

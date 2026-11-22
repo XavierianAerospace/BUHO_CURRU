@@ -81,6 +81,36 @@ Total orientativo: **16–23,5 ps**. Las etapas 3–5 pueden solaparse parcialme
 | Resultado esperado | Núcleo testeable sin GUI; GUI libre de E/S |
 | Criterios de finalización | Test de dependencias: `core` no incluye QtWidgets/QtNetwork/FFmpeg; 0 singletons; ninguna función nueva > 80 líneas; GUI p95 < 16 ms con simulador a 50 Hz |
 
+**Estado (2026-11-22):** ejecutada **en parte** en la rama `feature/modernizacion`, que no está fusionada. Commits `8cc66ae` (núcleo), `7a71938` (bus), `f32721e` (raíz de composición), `93cb058` (hilo de adquisición), `cf335a0` (diálogo serie) y `366de9f` (comprobaciones de arquitectura). Resultados en [Test_Results §5](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22) y estado por hallazgo en el [registro](../01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
+
+| Criterio | Estado |
+|---|---|
+| Test de dependencias del núcleo | ✅ `core_dependencies` en CTest; detecta un núcleo con violaciones (R-54) |
+| 0 singletons | ✅ `no_singletons` en CTest (R-55) |
+| Ninguna función nueva > 80 líneas | ✅ 0 de 179, con un conteo heurístico (R-67). Las 5 funciones largas ya existían; partir la ventana 2D es COD-01, pendiente |
+| GUI p95 < 16 ms con el simulador a 50 Hz | ⏸️ no medido (R-69). Sí se midió que un bloqueo de 500 ms de la interfaz no retrasa ni pierde muestras a 200 Hz (R-56) |
+| Unitarias del núcleo (≥ 80 % de líneas en `core`) | ✅ 97,7 % (R-66) |
+| Contrato v1 | ⏸️ no iniciado (COM-03) |
+| Integración serie, replay y simulador | ⚠️ replay y enlace serie con el doble ✅; el simulador por un puerto virtual necesita com0com (TC-INT-01) |
+| Apagado sin procesos residuales | ⚠️ la adquisición (con su hilo) y el video se detienen en orden; la de adquisición está probada en un proceso aparte. Sin `ProcessSupervisor` (COM-10) y sin medir procesos huérfanos (TC-DIST-04) |
+
+| Cambio previsto | Estado en la rama |
+|---|---|
+| Extraer muestra, parser, reglas y sesión a `buho_core` | ✅ `SensorData`, `TelemetryParser`, `DataCleaner`, `RangeChecker`, `SessionClock`, `TelemetryBus`, `LineFramer`. La escritura de la sesión (`SessionWriter`) es un adaptador en `buho_storage` |
+| Fuente serie en hilo con máquina de estados | ✅ `AcquisitionWorker` y `SerialReader` en el hilo `adquisicion`, con la fachada `SensorManager` |
+| Repositorio de sesión en hilo | ⚠️ escribe en el hilo de adquisición, no en uno propio |
+| `TelemetryBus` | ✅ |
+| Grabación, cronómetro y diálogo serie independientes de las vistas | ✅ `WindowManager`, `SessionClock`, `SerialConfigDialog`; sin renombrar a `AcquisitionService`/`SessionService` |
+| Eliminar singletons | ✅ |
+| Retirar código muerto verificado | ⚠️ parcial (COD-06, COD-09) |
+| `ProcessSupervisor` (Job Object) | ⏸️ pendiente (COM-10) |
+| `AppConfig` con perfiles | ⏸️ pendiente (COM-06, COM-09, ADR-0008): el puerto sigue siendo `COM3` por defecto |
+| Shell `QMainWindow` | ⏸️ pendiente |
+| PoC del mapa (ADR-0005) | ⏸️ necesita la decisión sobre ADR-0005 |
+| PoC Docker (ADR-0009) | ⏸️ necesita permiso para descargar imágenes |
+
+Hallazgos de la etapa aún abiertos: ARQ-03, ARQ-05, COD-01, COD-04, COD-05, COD-07, COM-03, COM-06, COM-09, COM-10, SEG-04 y SEG-05, más lo pendiente de COD-06, COD-10 y COM-05.
+
 ## Etapa 3 — Modernización de datos
 
 | Campo | Contenido |

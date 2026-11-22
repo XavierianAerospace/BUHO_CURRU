@@ -7,6 +7,7 @@ Lectura recomendada: primero el diagnóstico **AS-IS** (documentos 1–10), desp
 
 - **Etapa 0:** añadió [pruebas de caracterización](../tests/README.md), [herramientas de prueba](../tools/README.md), presets de CMake y CI. Resultados en [Test_Results §3](09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21).
 - **Etapa 1:** corrigió los problemas críticos de datos, comunicación, seguridad de red e indicadores. Resultados en [Test_Results §4](09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21); formatos nuevos en [Data_Dictionary §3.1](04-Data/Data_Dictionary.md#31-formatos-de-archivo-desde-la-etapa-1) y en el [ICD 0.2](05-Communication/ICD.md).
+- **Etapa 2 (en parte):** núcleo `buho_core` con regla de dependencias, bus de telemetría tipado, raíz de composición sin singletons, adquisición en su propio hilo con reconexión del puerto serie y límite de línea. Resultados en [Test_Results §5](09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22); lo hecho y lo pendiente, en el [plan](11-Roadmap/Modernization_Plan.md#etapa-2--reorganización-arquitectónica); interfaces en el [ICD 0.3](05-Communication/ICD.md).
 
 Estado de cada hallazgo en el [registro](01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
 

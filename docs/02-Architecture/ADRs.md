@@ -1,7 +1,7 @@
 # Architecture Decision Records (ADR)
 
 Formato: Identificador · Título · Estado · Contexto · Problema · Alternativas · Decisión · Justificación · Consecuencias.
-Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · Rechazado. Todas las ADR de este documento están en estado **Propuesto**.
+Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · Rechazado. Todas las ADR de este documento están en estado **Propuesto**. ADR-0001 y ADR-0003 están implementadas en parte en la rama `feature/modernizacion` (ver su línea **Implementación**); su aceptación formal queda para la revisión de esa rama.
 
 ---
 
@@ -15,6 +15,7 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 **Decisión:** (d) Bibliotecas CMake `buho_core` (QtCore), `buho_infra` (adaptadores), `buho_app` (GUI); puertos para fuente, repositorio, publicador, video, procesos y reloj; DI por constructor en `main.cpp`.
 **Justificación:** Variaciones reales por puerto (serie/replay/simulador, libav/CLI, CSV/SQLite); un proceso minimiza latencia y simplifica la distribución (RAS-03/04). Microservicios añadirían red, orquestación y fallos parciales sin beneficio para un operador.
 **Consecuencias:** + testabilidad y sustitución de tecnología; + elimina singletons. − Refactor incremental de 4–6 semanas (Etapa 2); − disciplina de dependencias (verificada en CI con un test de *include graph*).
+**Implementación (Etapa 2, sin fusionar):** `buho_core` (QtCore), tres adaptadores en lugar de un `buho_infra` (`buho_storage`, `buho_serial`, `buho_publish`) y `buho_app`; DI por constructor en `main.cpp`; prueba `core_dependencies` en CTest. Diferencias con la decisión: en las pruebas el puerto serie se sustituye en el enlace (un doble con la misma interfaz), no con una interfaz abstracta; aún no hay puertos para video, procesos ni reloj.
 
 ## ADR-0002
 
@@ -37,6 +38,7 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 **Decisión:** Internamente, `TelemetrySample` registrado como metatipo y distribuido por `TelemetryBus` (señales encoladas, colas acotadas). Externamente, JSON v1 (WebSocket o JSONL/TCP) en 127.0.0.1 con `v`, `session`, `seq`, `t_rx_*`, `mode`, `quality`, mensajes `hello`/`heartbeat`.
 **Justificación:** JSON es legible y trivial en Python/JS; el volumen (~decenas de Hz) no justifica binario; MQTT añadiría un broker.
 **Consecuencias:** + pruebas de contrato en ambos lenguajes; − los clientes actuales deben migrar (se mantiene un adaptador CSV legacy durante una versión).
+**Implementación (Etapa 2, sin fusionar):** solo el bus interno: `TelemetryBus` publica `SensorData` tipado y con precisión completa; las vistas y `DataTopic` se suscriben y ningún consumidor C++ reparsea el texto (REN-04). El contrato externo v1 (COM-03) no se ha iniciado: TCP 5000 sigue con el CSV de la Etapa 1.
 
 ## ADR-0004
 

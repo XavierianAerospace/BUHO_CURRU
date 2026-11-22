@@ -36,7 +36,7 @@
 
 ## Seguimiento de la modernización
 
-Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develop` ni en `main`: mientras no se fusione, estos hallazgos siguen abiertos en esas ramas. Los hallazgos que no aparecen en la tabla siguen abiertos. Evidencias en [Test_Results §3](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21).
+Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develop` ni en `main`: mientras no se fusione, estos hallazgos siguen abiertos en esas ramas. Los hallazgos que no aparecen en la tabla siguen abiertos. Evidencias en Test_Results: [§3 Etapa 0](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21), [§4 Etapa 1](../09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21) y [§5 Etapa 2](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22).
 
 | Hallazgo | Etapa | Estado | Evidencia |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | GIT-03 | E0 | **Resuelto en la rama**: archivos de IDE ignorados y fuera del índice | `aacb195` |
 | SEG-07 | E0 | **Parcial**: binarios, IDE y logs fuera del índice. Siguen en el historial, que no se reescribe por regla del encargo | `aacb195` |
 | GIT-02 | E0 | **Parcial**: tags locales `baseline-2026-11-develop` y `baseline-2026-11-main`, sin publicar. La sincronización de `main` por PR queda pendiente: el usuario pidió no tocar las ramas principales hasta revisar todo | — |
-| PRU-01 | E0 | **Parcial**: 100 pruebas de caracterización (72 C++, 28 Python) pasan en local. La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34 |
+| PRU-01 | E0 | **Parcial**: la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 2 pasan en local 150 casos C++, 2 comprobaciones de arquitectura y 37 pruebas Python. La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34, R-52, R-53 |
 | PRU-02 | E0 | **Resuelto en la rama**: herramientas parametrizadas y probadas en `tools/` | `tests/python/test_tools.py` |
 | BLD-03 | E0 | **Parcial**: `CMakePresets.json` verificado en un clon limpio. Falta verlo en la CI de GitHub | R-25, R-26, R-31 |
 | DOC-01 | E0 | **Parcial**: README mínimo. El criterio de aceptación exige que lo valide un integrante nuevo instalando desde cero | `README.md` |
@@ -58,7 +58,7 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | DAT-07 | E1 | **Resuelto en la rama**: `raw.log` con cada línea recibida (bytes exactos, `seq`, hora UTC y monótona, estado). El reproceso determinista desde `raw.log` es de la Etapa 3 | R-41, R-42 |
 | DAT-08 | E1 | **Resuelto en la rama**: parser estricto; nunca 0 implícito | R-42 |
 | DAT-09 | E1 | **Resuelto en la rama**: `gps_date`, `gps_time`, `t_rx_utc` y `t_rx_mono_ns` por muestra | R-41 |
-| DAT-10 | E1 | **Resuelto en la rama**: «Reiniciar» no publica datos | `tst_sensormanager` |
+| DAT-10 | E1 | **Resuelto en la rama**: «Reiniciar» no publica datos | `tst_acquisition_worker` (antes `tst_sensormanager`) |
 | DAT-11 | E1 | **Resuelto en la rama**: REC en formato `samples.csv`, independiente de la ventana 2D y reproducible. Sin prueba automatizada del cableado `WindowManager` | `tst_persistence` |
 | DAT-12 | E1 | **Resuelto en el código**: CSV del visor en la carpeta de datos del usuario. Falta comprobarlo con el `.exe` | `test_legacy_viewer_tcp.py` |
 | DAT-17 | E1 | **Resuelto en la rama**: umbrales con `BUHO_PRESSURE_WARN` y `BUHO_PRESSURE_CRIT`; los valores por defecto no cambian | `tst_rangechecker` |
@@ -67,12 +67,26 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | SEG-01 | E1 | **Resuelto en la rama**: 127.0.0.1 por defecto y límite de 8 clientes. El modo LAN con token es de la Etapa 2 | R-45 |
 | UI-01 | E1 | **Resuelto en el código**: indicadores medidos o «—». Falta la sesión guiada de GUI | — |
 | UI-03 | E1 | **Resuelto en el código**: «solo mapa» mantiene la app viva hasta cerrar el visor. Falta la sesión guiada de GUI | — |
-| UI-04 | E1 | **Resuelto en la rama**: estado de recepción único y restaurado tras «Ver antiguos»; una carga fallida no lo cambia | `tst_sensormanager` |
+| UI-04 | E1 | **Resuelto en la rama**: estado de recepción único y restaurado tras «Ver antiguos»; una carga fallida no lo cambia | `tst_acquisition_worker`, `tst_acquisition_thread` |
 | UI-10 | E1 | **Resuelto en el código**: confirmación al reiniciar | — |
-| REN-01 | E1 | **Resuelto en la rama**: 13–14 µs/muestra (objetivo ≤ 200 µs), en el hilo de la interfaz con escritura bufferizada; el hilo dedicado es de la Etapa 2 | R-44 |
+| REN-01 | E1, E2 | **Resuelto en la rama**: 13–14 µs/muestra con escritura bufferizada (objetivo ≤ 200 µs). Desde la Etapa 2 corre en el hilo de adquisición: 14,2 µs conectado a la red y 47–78 µs en batería | R-44, R-58 |
 | COD-02 | E1 | **Resuelto en la rama**: ZYX en ambos visores (tolerancia 1e-3). Falta validar la convención con el computador de vuelo | R-47 |
 | ARQ-04 | E1 | **Parcial**: datos en `%LOCALAPPDATA%\BUHO_CURRU` o `BUHO_DATA_DIR`, recursos compilados, visor buscado sin depender del directorio de trabajo. El STL del visor heredado sigue buscándose relativo al directorio de trabajo | R-48 |
 | ARQ-08 | E1 | **Resuelto en la rama**: `resources.qrc` compilado | R-48 |
+| ARQ-01 | E2 | **Resuelto en la rama**: serie, parser, calidad, disco y publicación en el hilo `adquisicion`; la interfaz usa la fachada `SensorManager`. Con la interfaz bloqueada 500 ms, 0 muestras perdidas y marcas de recepción a tiempo. El disco se escribe en ese mismo hilo (sin escritor aparte) y la cola hacia la interfaz no está acotada. Falta el p95 de la GUI | R-56, R-57, R-62 · `93cb058` |
+| ARQ-02 | E2 | **Resuelto en la rama**: cronómetro y «señal perdida» en `SessionClock`; diálogo serie independiente de las ventanas; REC ya lo era desde la Etapa 1. Probado sin ninguna ventana | R-63 · `f32721e`, `cf335a0` |
+| ARQ-06 | E2 | **Resuelto en la rama**: `RangeChecker` por `SensorField` (mismos umbrales); el prefijo `#ID:` se quita en el parser | `tst_rangechecker`, `tst_parser` · `7a71938` |
+| ARQ-07 | E2 | **Resuelto en la rama**: raíz de composición con propietario explícito. Cierre ordenado: grabación, adquisición (se espera a su hilo, 5 s como máximo) y video (5 s como máximo) | R-43, R-55 · `f32721e`, `93cb058` |
+| ARQ-09 | E2 | **Resuelto en la rama**: Qt 3D retirado de la compilación y de la CI | R-54 · `8cc66ae` |
+| COD-03 | E2 | **Resuelto en la rama**: los `static` locales con estado de la ventana 2D (índice, `RangeChecker`, contador de colores) pasan a miembros y la instancia única forzada se retiró con COD-08. Quedan solo dos tablas constantes (paleta y escala de tiempo) | `7a71938`, `f32721e` |
+| COD-06 | E2 | **Parcial**: retirados `TopToolbar::updateSerialConfig`, `WindowManager::isMapActive` y el diálogo serie duplicado. Quedan de la lista `abrirVentana3DDesdeExterno`, `decodeRawPacket`, `InicioWindow::onError/onFinished` y la señal `serialConfigChanged` sin receptores; `getVectorData` sigue en la fachada y solo lo usan las pruebas | `8cc66ae`, `f32721e` |
+| COD-08 | E2 | **Resuelto en la rama**: el constructor de la ventana 2D ya no hace `close(); return;` | `f32721e` |
+| COD-09 | E2 | **Resuelto en la rama**: prototipo «Atenea» retirado; archivado en la etiqueta local `archive/legacy-2026-11` | `8cc66ae` |
+| COD-10 | E2 | **Parcial**: `-Wall -Wextra` en todos los objetivos con 0 avisos, y `-Werror` en el preset de CI. Lo demás del hallazgo (QObjects con lógica en cabeceras) no se ha revisado | R-51 · `8cc66ae` |
+| COM-04 | E2 | **Resuelto en la rama**: más de 1 MB pendiente para un cliente → sus mensajes se descartan y se cuentan | `tst_datatopic` · `7a71938` |
+| COM-05 | E2 | **Parcial**: máquina de estados del enlace con reintento 1–8 s, errores del puerto tratados y estado visible. Probado con el doble y con el adaptador real sobre un puerto inexistente. Falta: la desconexión física del USB y la selección recordada del puerto (sigue `COM3` por defecto, COM-06/COM-09) | R-59, R-60, R-63 · `93cb058` |
+| COM-13 | E2 | **Resuelto en la rama**: líneas de más de 1 KB descartadas, contadas y registradas como `overlong`; memoria acotada | R-61 · `93cb058` |
+| REN-04 | E2 | **Resuelto en la rama**: las vistas reciben la muestra tipada del bus; ningún consumidor C++ reparsea el texto | R-63 · `7a71938` |
 
 ---
 

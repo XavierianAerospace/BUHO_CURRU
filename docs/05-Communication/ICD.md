@@ -4,6 +4,7 @@
 |---|---|---|
 | 0.1 (AS-IS) | Reconstruido desde el código de `develop @ 5b9843f` | §1–§4 describen lo que **existe hoy**. §5 es una **propuesta** (TO-BE) sujeta a aprobación. |
 | 0.2 (Etapa 1) | Implementado en la rama `feature/modernizacion` (sin fusionar) | Cambios en IF-SER, IF-TCP e IF-FILE: [§2.1](#21-cambios-de-la-etapa-1-if-ser) y [§3.1](#31-cambios-de-la-etapa-1-if-tcp). El resto de §1–§4 sigue vigente. |
+| 0.3 (Etapa 2) | Implementado en la misma rama (sin fusionar) | Enlace serie en hilo propio, con estados, reintento y límite de línea ([§2.2](#22-cambios-de-la-etapa-2-if-ser)); memoria acotada por cliente TCP ([§3.2](#32-cambios-de-la-etapa-2-if-tcp)); señales internas ([IF-SIG desde la Etapa 2](#if-sig--señales-internas-desde-la-etapa-2)). |
 
 > Donde el código no permite conocer la especificación del emisor (firmware, transmisores de video), el campo se marca **[PENDIENTE: validar con el equipo de aviónica]**.
 
@@ -66,7 +67,20 @@ Reglas de aceptación actuales: se descarta la línea si tiene < 15 campos; los 
 | Líneas descartadas | Sin registro | Todas quedan en `raw.log` con su estado (`empty`, `incomplete`, `parse_error`, `ignored` si la recepción está desactivada) | `SensorManager.cpp` |
 | Campos adicionales (> 17) | Ignorados | Ignorados (sin cambio) | — |
 
-El puerto por defecto (`COM3`), la velocidad y el formato 8N1 no cambian (Etapa 2).
+El puerto por defecto (`COM3`), la velocidad y el formato 8N1 no cambian en la Etapa 1.
+
+### 2.2 Cambios de la Etapa 2 (IF-SER)
+
+| Aspecto | Antes (0.2) | Etapa 2 (0.3) | Código |
+|---|---|---|---|
+| Hilo | Lectura, parser, calidad, disco y publicación en el hilo de la interfaz | Hilo propio `adquisicion`. La interfaz usa la fachada `SensorManager` | `AcquisitionWorker.cpp`, `SensorManager.cpp` |
+| Apertura | Una vez, 200 ms después de crear `SensorManager`; sin reintento | Al iniciar la adquisición (`start()`). Si falla, reintento con espera 1 → 2 → 4 → 8 s (máximo 8 s) hasta que abra | `AcquisitionWorker::openPort`, `scheduleReconnect` |
+| Errores con el puerto abierto | Sin tratar (`errorOccurred` sin conectar) | `ResourceError` (desconexión), `DeviceNotFoundError`, `PermissionError` y `ReadError` cierran el puerto y pasan a «reconectando» con espera desde 1 s. Los demás se notifican sin cerrar | `SerialReader::onErrorOccurred`, `AcquisitionWorker::onLinkError` |
+| Estado visible | No | `Closed`, `Opening`, `Open`, `Reconnecting` con detalle (señal `linkStateChanged`): indicador COM de la ventana 2D y su *tooltip* | `widget.cpp` |
+| Longitud máxima | Sin límite (COM-13) | 1.024 bytes por línea sin contar el `\n` (el `\r` cuenta). Una línea más larga se descarta hasta el siguiente `\n`, se cuenta como descartada y sus primeros 1.024 bytes quedan en `raw.log` con estado `overlong` | `LineFramer.cpp` |
+| Prefijo `#ID:` | El parser C++ no lo admitía | Se quita en el parser si hay `:` antes de la primera `,` | `TelemetryParser.cpp` (ARQ-06) |
+
+El puerto por defecto sigue siendo `COM3` (`/dev/pts/3` fuera de Windows): la configuración persistente del puerto (COM-06/COM-09) está pendiente. La reconexión está probada con un doble del puerto y con el adaptador real sobre un puerto inexistente. **[PENDIENTE: validar con el hardware la desconexión física del USB]**.
 
 ## 3. IF-TCP — Difusión de telemetría (puerto 5000)
 
@@ -100,7 +114,14 @@ Ejemplo real de mensaje (generado por `serialize()` con datos del simulador):
 | Dato ausente o inválido | Valor fabricado (0, 1013,25, 90…) | **Campo vacío** = "sin dato válido". `PyWindow/main.py` rechaza el registro si falta un campo 0–14; el visor heredado actualiza posición y actitud por separado |
 | "Reiniciar" | Publicaba un registro en ceros | No publica nada |
 
-Ejemplo con presión ausente (trama de 15 campos) y latitud fuera de rango:
+### 3.2 Cambios de la Etapa 2 (IF-TCP)
+
+| Aspecto | Antes (0.2) | Etapa 2 (0.3) |
+|---|---|---|
+| Origen de los datos | `SensorManager` llamaba al singleton `DataTopic` | `DataTopic` se suscribe al `TelemetryBus` y lo crea la raíz de composición (`main.cpp`) al pulsar «Iniciar». Mismo texto por línea |
+| Cliente que no lee | La cola de salida crecía sin límite (COM-04) | Con más de 1 MB pendiente para un cliente, sus mensajes se descartan y se cuentan (`droppedMessages`); los demás clientes no se ven afectados |
+
+Ejemplo de la Etapa 1 con presión ausente (trama de 15 campos) y latitud fuera de rango:
 
 ```
 ,-74.06412345,2001-02-03,04:05:06.000,1.00,9,0.90,1.50,-2.25,10.00,45.00,45.00,45.00,45.00,123.45,,
@@ -148,6 +169,19 @@ Ver [Data_Dictionary §3](../04-Data/Data_Dictionary.md#3-formatos-de-archivo-as
 | `recordingStatusChanged`, `recordingTimerUpdated`, `sessionTimerUpdated`, `receptionStatusChanged`, `modoArchivoChanged`, `dataResetRequested` | `WindowManager` | `TopToolbar`, `Widget`, `Graph3DWindow` | Directa |
 | `connectionStatusChanged(bool)` | `VideoManager` | **ninguno** | — |
 | `rawPacketReceived(QByteArray)` | **nunca emitida** | `VideoDecoder::decodeRawPacket` (genera frames simulados) | — |
+
+### IF-SIG — Señales internas desde la Etapa 2
+
+| Señal | Emisor (hilo) | Receptores | Tipo de conexión |
+|---|---|---|---|
+| `dataReceived(QByteArray)`, `lineTooLong(QByteArray)`, `linkError(QString, bool)` | `SerialReader` (adquisición) | `AcquisitionWorker` | Directa, en el hilo de adquisición |
+| `samplePublished(SensorData)` | `TelemetryBus` (adquisición) | `Widget`, `Graph3DWindow`, `DataTopic` (hilo de la interfaz) | Encolada: la muestra viaja tipada y con precisión completa |
+| `sampleProcessed`, `sessionCleared`, `linkStateChanged`, `receivingEnabledChanged`, `serialReconfigured` | `AcquisitionWorker` (adquisición) | Fachada `SensorManager`, que las reemite | Encolada; `sessionCleared` llega después de cualquier muestra anterior |
+| Las mismas, reemitidas | `SensorManager` (interfaz) | `WindowManager` (grabación, cronómetro, reinicio), `Widget` (indicadores COM y baudios) | Directa |
+| `serialConfigChanged` | `WindowManager` | **ninguno** (sin cambio) | — |
+| `dataPublished(QString)` | — | — | Retirada: las vistas ya no reparsean el texto TCP (REN-04) |
+
+Las órdenes de la interfaz (`setSerial`, «Reiniciar», recepción, «Ver antiguos», consultas) se ejecutan en el hilo de adquisición y la interfaz espera su resultado (`Qt::BlockingQueuedConnection`). El hilo de adquisición nunca espera a la interfaz, de modo que no hay bloqueo mutuo.
 
 ## 5. Propuesta de contrato v1 (TO-BE)
 

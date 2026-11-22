@@ -1,6 +1,6 @@
 # Resultados de pruebas
 
-Secciones: [Auditoría AS-IS (2026-11-20)](#1-ejecutadas) · [Etapa 0: red de pruebas de caracterización (2026-11-21)](#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21) · [Etapa 1: corrección de problemas críticos (2026-11-21)](#4-etapa-1--corrección-de-problemas-críticos-2026-11-21)
+Secciones: [Auditoría AS-IS (2026-11-20)](#1-ejecutadas) · [Etapa 0: red de pruebas de caracterización (2026-11-21)](#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21) · [Etapa 1: corrección de problemas críticos (2026-11-21)](#4-etapa-1--corrección-de-problemas-críticos-2026-11-21) · [Etapa 2: reorganización arquitectónica (2026-11-22)](#5-etapa-2--reorganización-arquitectónica-2026-11-22)
 
 ## Auditoría AS-IS (2026-11-20)
 
@@ -101,4 +101,38 @@ Rama `feature/modernizacion`, commit `3e4b93a`, mismo equipo y kit. Las pruebas 
 - **SEG-01 con la aplicación completa** (`Get-NetTCPConnection` con la app en marcha): la clase real está probada. La app crea el servidor al abrir una ventana de gráficas.
 - **DAT-12 con el `.exe` de PyInstaller:** el código ya no usa `__file__`, pero falta compilar `FRECCIA_XAE.exe` y comprobarlo.
 - **Rendimiento con clientes TCP reales y con hardware.**
+- **CI de GitHub:** sin publicar la rama.
+
+## 5. Etapa 2 — reorganización arquitectónica (2026-11-22)
+
+Rama `feature/modernizacion`, mismo equipo y kit. Commits `8cc66ae` (núcleo `buho_core` y regla de dependencias), `7a71938` (bus tipado y publicador inyectado), `f32721e` (raíz de composición sin singletons), `93cb058` (hilo de adquisición, enlace serie y límite de línea), `cf335a0` (diálogo serie) y `366de9f` (comprobaciones de arquitectura).
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-50 | Compilación desde un clon limpio (`win-release`) de `366de9f` | 0 avisos; app, 13 ejecutables de prueba y el proceso auxiliar de cierre. 562 s con el portátil en batería (CPU a 1,2 de 3,0 GHz); 89 s en un clon anterior de `93cb058`. Árbol limpio tras compilar y probar; `git ls-files build` vacío | ✅ |
+| R-51 | Compilación con avisos como errores (`BUHO_WARNINGS_AS_ERRORS=ON`: `-Wall -Wextra -Werror`) | 0 avisos | ✅ COD-10 |
+| R-52 | Pruebas C++: 13 suites de Qt Test y 2 comprobaciones de arquitectura (15 entradas de `ctest`) | **150/150** casos, también en el clon limpio | ✅ |
+| R-53 | Pruebas Python | **37/37** (sin cambios en la etapa) | ✅ |
+| R-54 | Regla de dependencias del núcleo (`core_dependencies`) | 12 archivos de `src/core`, sin violaciones. Un núcleo de prueba que incluye `QtWidgets` y un adaptador falla con ambas líneas señaladas | ✅ ADR-0001, ARQ-09 |
+| R-55 | «0 singletons» (`no_singletons`) | 0 en 47 archivos de la aplicación. Un archivo con `static T* instance()` falla. Una ruta inexistente también falla (antes pasaba con 0 archivos) | ✅ ARQ-02, ARQ-07 |
+| R-56 | Hilo de adquisición: interfaz bloqueada 500 ms mientras llegan 2 s de datos a 200 Hz | 400/400 muestras, en orden. Hueco máximo entre marcas de recepción: **16–25 ms** en 7 ejecuciones. Prueba de control sin hilo: **514–530 ms** | ✅ ARQ-01 |
+| R-57 | Ráfaga de 5.000 líneas lo más rápido posible | 5.000/5.000 en el bus y en `samples.csv`, en orden | ✅ ARQ-01 |
+| R-58 | Coste por muestra (3.000 muestras, ya en el hilo de adquisición) | **14,2 µs** con el portátil conectado a la red; **47–78 µs** en batería (22 %, CPU a 1,2 de 3,0 GHz). Objetivo ≤ 200 µs | ✅ REN-01 |
+| R-59 | Enlace serie con el doble de `SerialReader` | Sin dispositivo: reintentos a 1 s y 2 s, espera siguiente 4 s. Desconexión simulada con el puerto abierto: «reconectando», un reintento fallido y apertura al volver el dispositivo. Cambio de puerto en caliente con resultado. Un error no fatal no cierra el enlace. `shutdown()` detiene los reintentos. Lo mismo con el hilo en marcha | ✅ COM-05 |
+| R-60 | `SerialReader` real (`QSerialPort`) movido a un hilo, con un puerto inexistente | Falla con el mensaje del sistema («El sistema no puede encontrar el archivo especificado.»), 2 errores fatales notificados (uno por intento), 0 avisos de Qt (la prueba falla con cualquier aviso), destruido en su hilo | ✅ |
+| R-61 | `LineFramer`: líneas largas | Una línea de 1.024 bytes se acepta; de 1.025 o más, se descarta y se cuenta. 500 KB sin `\n`: memoria pendiente ≤ 1.024 bytes y un solo descarte. `overlong` en `raw.log` con sus primeros 1.024 bytes | ✅ COM-13 |
+| R-62 | «Reiniciar» con 50 muestras aún en cola | El aviso llega después de las 50. El cronómetro queda parado (antes las muestras viejas lo volvían a arrancar) | ✅ ARQ-01 |
+| R-63 | Servicios e interfaz offscreen (biblioteca `buho_app`) | Grabación REC, cronómetro y diálogo serie sin ninguna ventana. Ventana 2D alimentada por el bus; un dato inválido no se grafica. Indicador COM con el estado del enlace, también si la ventana se abre con el enlace ya establecido | ✅ ARQ-02, REN-04, COM-05 |
+| R-64 | Estabilidad: las 4 suites con hilos o temporización, 10 veces seguidas | 40/40 | ✅ |
+| R-65 | Sensibilidad: 8 mutaciones (sin límite de línea, sin reconexión tras perder el enlace, sin espera creciente, adquisición en el hilo de la interfaz, fachada sin actualizar el puerto, reinicio del cronómetro antes de las muestras en cola, sin cierre en `aboutToQuit` con hilo, diálogo que ignora la velocidad elegida) | **8/8 detectadas** | ✅ |
+| R-66 | Cobertura de líneas de `src/core` (gcov de MinGW 11.2, compilación Debug `--coverage`, las 15 entradas de `ctest`, combinando todas las unidades de compilación) | **97,7 %** (384/393 líneas). Por archivo: 95,6–100 % | ✅ objetivo ≥ 80 % |
+| R-67 | Funciones nuevas de más de 80 líneas (conteo de llaves en los 21 `.cpp` de la aplicación tocados desde `74eb14d`) | 0 de 179. Cinco funciones superan 80 líneas y existían en la línea base: el constructor de la ventana 2D (543 líneas; ~566 antes), el de `Graph3DWindow` (148), `Graph3DWindow::applyLayout` (93), el constructor de `InicioWindow` (108) y `TopToolbar::setupUI` (108) | ✅ (heurística) |
+| R-68 | Arranque de `GUI_FRECCIA.exe` (`offscreen`, 4 s) | Proceso vivo, 38,1 MB; solo el aviso de fuentes de la plataforma `offscreen` | ✅ |
+| R-69 | Tiempo de cuadro de la interfaz p95 < 16 ms con el simulador a 50 Hz | **No medido**: requiere una sesión de escritorio con la interfaz instrumentada | Pendiente |
+
+**Pendiente de validación** (no se pudo comprobar en esta sesión):
+
+- **Hardware real:** desconexión y reconexión física del USB (COM-05) y adquisición a 200 Hz con el computador de vuelo. Sin un par de puertos virtuales (com0com) tampoco se probó la lectura real de datos (`SerialReader::onReadyRead`).
+- **Interfaz:** el p95 del tiempo de cuadro (R-69) y la sesión guiada de GUI con el equipo.
+- **Cola hacia la interfaz:** las muestras viajan al hilo de la interfaz por la cola de eventos de Qt, que no está acotada. Si la interfaz se bloquea mucho tiempo, esa cola crece (a 200 Hz, unas 12.000 muestras por minuto). La adquisición y el disco no se ven afectados. No se ha medido el consumo de memoria en ese caso.
 - **CI de GitHub:** sin publicar la rama.

@@ -56,7 +56,7 @@ El ejecutable queda en `out\build\win-release\GUI_FRECCIA.exe`. Para depuración
 - **Datos:** cada sesión se guarda en `%LOCALAPPDATA%\BUHO_CURRU\sessions\<inicio UTC>\`, con `raw.log` (todo lo recibido, byte a byte) y `samples.csv` (muestras con precisión completa y banderas de calidad). Las grabaciones del botón Grabar van a `recordings\`. «Ver antiguos» abre esa carpeta y también reproduce los CSV anteriores. Formatos en [Data_Dictionary §3.1](docs/04-Data/Data_Dictionary.md#31-formatos-de-archivo-desde-la-etapa-1).
 - **Visor del mapa** (`FRECCIA_XAE.exe`): se busca en `BUHO_VIEWER_PATH`, junto al ejecutable, en `Source_Py/dist` y en el árbol de fuentes. Si no aparece, la aplicación lo avisa.
 - **Video:** hace falta `ffmpeg.exe`. Se busca en la variable `FRECCIA_FFMPEG_PATH`, en el `PATH`, junto al ejecutable y en `C:/ffmpeg/bin`.
-- **Puerto serie:** al pulsar «Iniciar» se intenta abrir `COM3` (fijo en el código). El puerto se cambia con la acción de configuración COM de la barra superior, que solo funciona si está abierta la ventana principal de gráficas.
+- **Puerto serie:** al pulsar «Iniciar» se intenta abrir `COM3` (valor por defecto fijo en el código). Si no abre, o si el dispositivo se desconecta, se reintenta solo cada 1, 2, 4 y luego 8 s; el indicador COM de la ventana de gráficas muestra «abriendo», «reconectando» o el puerto abierto. El puerto se cambia con la acción de configuración COM de la barra superior, desde cualquier ventana. La lectura corre en un hilo propio: la interfaz no la frena.
 
 Variables de entorno opcionales:
 
@@ -70,7 +70,7 @@ Variables de entorno opcionales:
 
 ## Pruebas
 
-Las pruebas fijan el comportamiento del código. Las de los defectos corregidos en la Etapa 1 exigen el comportamiento correcto; las demás caracterizan el comportamiento actual. Ver [`tests/README.md`](tests/README.md).
+Las pruebas fijan el comportamiento del código. Las de los defectos corregidos (Etapas 1 y 2) exigen el comportamiento correcto; las demás caracterizan el comportamiento actual. Dos comprobaciones de arquitectura hacen cumplir la regla de dependencias del núcleo y la ausencia de singletons. Ver [`tests/README.md`](tests/README.md).
 
 C++ (Qt Test + CTest):
 
@@ -98,9 +98,9 @@ La CI de GitHub ([`.github/workflows/ci-windows.yml`](.github/workflows/ci-windo
 
 | Carpeta | Contenido |
 |---|---|
-| `src/core/` | Núcleo `buho_core`: telemetría y calidad. Solo QtCore; la prueba `core_dependencies` lo comprueba |
-| `src/infrastructure/` | Adaptadores: persistencia (`buho_storage`), puerto serie, publicación TCP |
-| `Source_Files/`, `Header_Files/` | Aplicación Qt Widgets: ventanas, adquisición, video |
+| `src/core/` | Núcleo `buho_core`: telemetría (parser, troceado de líneas), calidad, bus de telemetría y reloj de sesión. Solo QtCore; la prueba `core_dependencies` lo comprueba |
+| `src/infrastructure/` | Adaptadores: persistencia (`buho_storage`), puerto serie (`buho_serial`), publicación TCP (`buho_publish`) |
+| `Source_Files/`, `Header_Files/` | Aplicación Qt Widgets (`buho_app`): ventanas, adquisición en su hilo (`AcquisitionWorker` y la fachada `SensorManager`), video. `main.cpp` es la raíz de composición |
 | `Source_Files/PyWindow/` | Mapa offline (Flask + pywebview + CesiumJS) |
 | `Source_Py/` | Visor heredado `FRECCIA_XAE` (PyQt6) |
 | `assets/` | Recursos gráficos y modelo STL |
