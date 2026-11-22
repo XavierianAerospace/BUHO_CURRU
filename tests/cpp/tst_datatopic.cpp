@@ -7,6 +7,9 @@
 #include "BuhoTestSupport.h"
 #include "infrastructure/publish/DataTopic.h"
 
+#include <QElapsedTimer>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTcpSocket>
 #include <QtTest>
 
@@ -144,6 +147,62 @@ private slots:
         DataTopic loopback(&m_bus, QStringLiteral("127.0.0.1"), 0);
         QVERIFY(loopback.isListening());
         QCOMPARE(loopback.serverAddress(), QHostAddress(QHostAddress::LocalHost));
+    }
+
+    // COM-03: el contrato v1 por TCP. Al conectarse, hello; con el primer dato,
+    // session_started y telemetry; cada segundo, heartbeat; si la secuencia vuelve
+    // a empezar ("Reiniciar"), otra sesión.
+    void jsonV1ContractOverTcp()
+    {
+        TelemetryBus bus;
+        DataTopic v1(&bus, QStringLiteral("127.0.0.1"), 0, DataTopic::Format::JsonV1);
+        QVERIFY(v1.isListening());
+        QTcpSocket client;
+        client.connectToHost(QHostAddress::LocalHost, v1.serverPort());
+        QVERIFY(client.waitForConnected(5000));
+        auto next = [&client](const QString& skipType = QString()) {
+            for (;;) {
+                if (!QTest::qWaitFor([&client] { return client.canReadLine(); }, 3000))
+                    return QJsonObject();
+                const QJsonObject m = QJsonDocument::fromJson(client.readLine()).object();
+                if (m.value("type").toString() != skipType)
+                    return m;
+            }
+        };
+
+        const QJsonObject hello = next();
+        QCOMPARE(hello.value("type").toString(), QString("hello"));
+        QCOMPARE(hello.value("v").toInt(), 1);
+
+        bus.publish(sample(0));   // seq 1
+        const QJsonObject started = next("heartbeat");
+        QCOMPARE(started.value("type").toString(), QString("session_started"));
+        QCOMPARE(started.value("mode").toString(), QString("live"));
+        const QString session = started.value("session").toString();
+        QVERIFY(!session.isEmpty());
+        const QJsonObject first = next("heartbeat");
+        QCOMPARE(first.value("type").toString(), QString("telemetry"));
+        QCOMPARE(first.value("session").toString(), session);
+        QCOMPARE(first.value("seq").toInt(), 1);
+        QCOMPARE(first.value("fields").toObject().value("lat").toDouble(), 4.62834567);
+
+        bus.publish(sample(1));   // seq 2: misma sesión
+        QCOMPARE(next("heartbeat").value("session").toString(), session);
+
+        QElapsedTimer t;
+        t.start();
+        QJsonObject beat;
+        while (t.elapsed() < 3000 && beat.value("type").toString() != "heartbeat")
+            beat = next();
+        QCOMPARE(beat.value("type").toString(), QString("heartbeat"));
+        QCOMPARE(beat.value("clients").toInt(), 1);
+        QCOMPARE(beat.value("session").toString(), session);
+
+        bus.publish(sample(0));   // seq 1 otra vez: "Reiniciar"
+        const QJsonObject restarted = next("heartbeat");
+        QCOMPARE(restarted.value("type").toString(), QString("session_started"));
+        QVERIFY(restarted.value("session").toString() != session);
+        client.disconnectFromHost();
     }
 };
 

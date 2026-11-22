@@ -73,7 +73,7 @@ bool checkLimits(const QString& key, const QJsonValue& v, QString* why)
         *why = QStringLiteral("debe ser un entero entre 1 y 4000000");
         return false;
     }
-    if (key == QLatin1String("topic.port")) {
+    if (key == QLatin1String("topic.port") || key == QLatin1String("topic.v1Port")) {
         if (integerIn(v, 0, 65535)) return true;
         *why = QStringLiteral("debe ser un entero entre 0 y 65535");
         return false;
@@ -405,6 +405,8 @@ int AppConfig::serialBaud() const { return value(QStringLiteral("serial.baud")).
 QString AppConfig::topicBind() const { return value(QStringLiteral("topic.bind")).toString().trimmed(); }
 
 quint16 AppConfig::topicPort() const { return quint16(value(QStringLiteral("topic.port")).toInt()); }
+
+quint16 AppConfig::topicV1Port() const { return quint16(value(QStringLiteral("topic.v1Port")).toInt()); }
 
 QList<quint16> AppConfig::videoPorts() const
 {

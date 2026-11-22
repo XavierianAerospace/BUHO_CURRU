@@ -70,6 +70,7 @@ public:
     int serialBaud() const;
     QString topicBind() const;
     quint16 topicPort() const;
+    quint16 topicV1Port() const;
     QList<quint16> videoPorts() const;
     QString ffmpegPath() const;
     QString viewerPath() const;

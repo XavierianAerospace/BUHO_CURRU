@@ -78,6 +78,8 @@ DataTopic* iniciarServicios(QApplication& a, const AppConfig& config, WindowMana
     // visores Python (127.0.0.1:5000, SEG-01).
     auto* bus = new TelemetryBus(&a);
     auto* topic = new DataTopic(bus, config.topicBind(), config.topicPort(), &a);
+    // Contrato v1 (COM-03) para consumidores nuevos; el CSV del 5000 sigue igual.
+    new DataTopic(bus, config.topicBind(), config.topicV1Port(), DataTopic::Format::JsonV1, &a);
     auto* manager = new SensorManager(bus, &a);
     manager->setSerialDefaults(config.serialPort(), config.serialBaud());
     windows->setSensorManager(manager);

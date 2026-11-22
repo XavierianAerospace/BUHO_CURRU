@@ -56,6 +56,7 @@ struct SensorData {
     uint64_t seq = 0;           // secuencia de recepción dentro de la sesión
     int64_t rxUtcMs = 0;        // hora UTC de recepción, ms desde 1970
     int64_t rxMonoNs = 0;       // reloj monótono desde el inicio de la sesión
+    bool replayed = false;      // muestra de "Ver antiguos" (modo replay del contrato v1)
 
     bool isInvalid(SensorField f) const { return (invalidMask & fieldBit(f)) != 0; }
     bool isSuspect(SensorField f) const { return (suspectMask & fieldBit(f)) != 0; }

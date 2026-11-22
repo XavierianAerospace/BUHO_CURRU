@@ -204,7 +204,8 @@ bool AcquisitionWorker::loadFromCsv(const QString& path)
     setReceivingEnabled(false);
 
     vectorData.clear();
-    for (const SensorData& s : file.rows) {
+    for (SensorData s : file.rows) {
+        s.replayed = true;   // contrato v1: mode = "replay"
         vectorData.push_back(s);
         if (m_bus)
             m_bus->publish(s);

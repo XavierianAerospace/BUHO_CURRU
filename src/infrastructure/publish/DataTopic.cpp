@@ -1,8 +1,12 @@
 #include "infrastructure/publish/DataTopic.h"
 
 #include "core/bus/TelemetryBus.h"
+#include "core/telemetry/TelemetryV1.h"
 
+#include <QDateTime>
 #include <QDebug>
+#include <QTimer>
+#include <QUuid>
 
 QHostAddress DataTopic::parseBindAddress(const QString& text) {
     const QString bind = text.trimmed();
@@ -34,12 +38,21 @@ quint16 DataTopic::configuredPort() {
 DataTopic::DataTopic(TelemetryBus* bus, QObject* parent)
     : DataTopic(bus, qEnvironmentVariable("BUHO_TOPIC_BIND"), configuredPort(), parent) {}
 
-DataTopic::DataTopic(TelemetryBus* bus, const QString& bind, quint16 port, QObject* parent) : QObject(parent) {
+DataTopic::DataTopic(TelemetryBus* bus, const QString& bind, quint16 port, QObject* parent)
+    : DataTopic(bus, bind, port, Format::LegacyCsv, parent) {}
+
+DataTopic::DataTopic(TelemetryBus* bus, const QString& bind, quint16 port, Format format, QObject* parent)
+    : QObject(parent), m_format(format) {
     m_tcpServer = new QTcpServer(this);
     connect(m_tcpServer, &QTcpServer::newConnection, this, &DataTopic::onNewConnection);
-    if (bus) {
+    if (bus && m_format == Format::LegacyCsv) {
         connect(bus, &TelemetryBus::samplePublished, this,
                 [this](const SensorData& sample) { publish(sample.serialize()); });
+    } else if (bus) {
+        connect(bus, &TelemetryBus::samplePublished, this, &DataTopic::onSampleV1);
+        m_heartbeat = new QTimer(this);
+        connect(m_heartbeat, &QTimer::timeout, this, &DataTopic::onHeartbeat);
+        m_heartbeat->start(kHeartbeatMs);
     }
     listenOn(parseBindAddress(bind), port);
 }
@@ -72,7 +85,32 @@ quint16 DataTopic::serverPort() const { return m_tcpServer ? m_tcpServer->server
 int DataTopic::clientCount() const { return int(m_clients.size()); }
 
 void DataTopic::publish(const QString& line) {
-    const QByteArray msg = (line + "\n").toUtf8();
+    sendToAll((line + "\n").toUtf8());
+}
+
+// Una sesión nueva empieza con el primer dato, tras "Reiniciar" (la secuencia
+// vuelve a empezar) o al pasar de datos en vivo a una reproducción o al revés.
+void DataTopic::onSampleV1(const SensorData& sample) {
+    if (m_session.isEmpty() || sample.replayed != m_replay || sample.seq <= m_lastSeq) {
+        m_session = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        m_replay = sample.replayed;
+        sendToAll(TelemetryV1::sessionStarted(m_session, m_replay, QDateTime::currentDateTimeUtc()));
+    }
+    m_lastSeq = sample.seq;
+    ++m_samplesThisSecond;
+    m_sinceLastSample.start();
+    sendToAll(TelemetryV1::telemetry(sample, m_session));
+}
+
+void DataTopic::onHeartbeat() {
+    const qint64 age = m_sinceLastSample.isValid() ? m_sinceLastSample.elapsed() : -1;
+    sendToAll(TelemetryV1::heartbeat(QDateTime::currentDateTimeUtc(), m_session,
+                                     m_samplesThisSecond * 1000.0 / kHeartbeatMs, age,
+                                     int(m_clients.size()), m_dropped));
+    m_samplesThisSecond = 0;
+}
+
+void DataTopic::sendToAll(const QByteArray& msg) {
     for (QTcpSocket* client : m_clients) {
         if (client->state() != QAbstractSocket::ConnectedState)
             continue;
@@ -98,6 +136,12 @@ void DataTopic::onNewConnection() {
         }
         m_clients << client;
         connect(client, &QTcpSocket::disconnected, this, &DataTopic::onClientDisconnected);
+        if (m_format == Format::JsonV1) {
+            client->write(TelemetryV1::hello(QDateTime::currentDateTimeUtc(), kHeartbeatMs));
+            if (!m_session.isEmpty())
+                client->write(TelemetryV1::sessionStarted(m_session, m_replay, QDateTime::currentDateTimeUtc()));
+            client->flush();
+        }
         qDebug() << "DataTopic: Nuevo cliente conectado";
     }
 }

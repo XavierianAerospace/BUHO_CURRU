@@ -73,6 +73,11 @@ buho_add_qtest(tst_lineframer
     SOURCES cpp/tst_lineframer.cpp
     LIBS buho_core)
 
+# Contrato de telemetría v1 (COM-03); referencia compartida con la prueba Python.
+buho_add_qtest(tst_telemetry_v1
+    SOURCES cpp/tst_telemetry_v1.cpp
+    LIBS buho_core)
+
 # Supervisor de procesos externos (ADR-0007) con un proceso auxiliar real.
 add_executable(buho_process_probe cpp/process_probe.cpp)
 target_link_libraries(buho_process_probe PRIVATE buho_process)

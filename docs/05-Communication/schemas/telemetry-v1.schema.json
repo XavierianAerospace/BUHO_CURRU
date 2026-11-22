@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Contrato de telemetría v1 de BUHO_CURRU",
+  "description": "Un objeto JSON por línea (UTF-8, terminado en \\n) en TCP, puerto topic.v1Port (5010 por defecto), en la dirección topic.bind (127.0.0.1). Lo genera core/telemetry/TelemetryV1.cpp. Un dato ausente o inválido es null y su calidad lo explica; nunca se envía un valor inventado. Los cambios compatibles añaden campos; los incompatibles incrementan v.",
+  "oneOf": [
+    {"$ref": "#/$defs/hello"},
+    {"$ref": "#/$defs/session_started"},
+    {"$ref": "#/$defs/telemetry"},
+    {"$ref": "#/$defs/heartbeat"}
+  ],
+  "$defs": {
+    "utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"
+    },
+    "quality": {
+      "type": "string",
+      "enum": ["ok", "missing", "out_of_range", "suspect"]
+    },
+    "number_or_null": {"type": ["number", "null"]},
+    "hello": {
+      "description": "Primer mensaje a cada cliente.",
+      "type": "object",
+      "required": ["v", "type", "server", "t", "fields", "heartbeat_ms"],
+      "properties": {
+        "v": {"const": 1},
+        "type": {"const": "hello"},
+        "server": {"type": "string"},
+        "t": {"$ref": "#/$defs/utc"},
+        "fields": {"type": "array", "items": {"type": "string"}},
+        "heartbeat_ms": {"type": "integer", "minimum": 1}
+      }
+    },
+    "session_started": {
+      "description": "Empieza una sesión: primer dato, tras «Reiniciar» o al pasar de datos en vivo a una reproducción (o al revés). También se envía al conectarse si ya hay una sesión.",
+      "type": "object",
+      "required": ["v", "type", "session", "mode", "t"],
+      "properties": {
+        "v": {"const": 1},
+        "type": {"const": "session_started"},
+        "session": {"type": "string"},
+        "mode": {"enum": ["live", "replay"]},
+        "t": {"$ref": "#/$defs/utc"}
+      }
+    },
+    "telemetry": {
+      "description": "Una muestra aceptada.",
+      "type": "object",
+      "required": ["v", "type", "session", "seq", "mode", "t_rx_utc", "t_rx_mono_ns", "t_gps", "fields", "quality"],
+      "properties": {
+        "v": {"const": 1},
+        "type": {"const": "telemetry"},
+        "session": {"type": "string"},
+        "seq": {"type": "integer", "minimum": 1, "description": "Línea recibida dentro de la sesión; un hueco indica líneas descartadas (raw.log)."},
+        "mode": {"enum": ["live", "replay"]},
+        "t_rx_utc": {"$ref": "#/$defs/utc"},
+        "t_rx_mono_ns": {"type": "integer", "minimum": 0},
+        "t_gps": {"oneOf": [{"type": "string"}, {"type": "null"}], "description": "Fecha y hora del GPS tal como llegan en la trama (AAAA-MM-DDThh:mm:ss[.zzz]Z)."},
+        "fields": {
+          "type": "object",
+          "required": ["lat", "lon", "sats", "hdop", "roll", "pitch", "yaw", "servo", "alt_rel_m", "press_hpa", "temp_c"],
+          "properties": {
+            "lat": {"$ref": "#/$defs/number_or_null"},
+            "lon": {"$ref": "#/$defs/number_or_null"},
+            "sats": {"$ref": "#/$defs/number_or_null"},
+            "hdop": {"$ref": "#/$defs/number_or_null"},
+            "roll": {"$ref": "#/$defs/number_or_null"},
+            "pitch": {"$ref": "#/$defs/number_or_null"},
+            "yaw": {"$ref": "#/$defs/number_or_null"},
+            "servo": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/number_or_null"}},
+            "alt_rel_m": {"$ref": "#/$defs/number_or_null"},
+            "press_hpa": {"$ref": "#/$defs/number_or_null"},
+            "temp_c": {"$ref": "#/$defs/number_or_null"}
+          }
+        },
+        "quality": {
+          "type": "object",
+          "required": ["lat", "lon", "sats", "hdop", "roll", "pitch", "yaw", "servo", "alt_rel_m", "press_hpa", "temp_c"],
+          "properties": {
+            "lat": {"$ref": "#/$defs/quality"},
+            "lon": {"$ref": "#/$defs/quality"},
+            "sats": {"$ref": "#/$defs/quality"},
+            "hdop": {"$ref": "#/$defs/quality"},
+            "roll": {"$ref": "#/$defs/quality"},
+            "pitch": {"$ref": "#/$defs/quality"},
+            "yaw": {"$ref": "#/$defs/quality"},
+            "servo": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/quality"}},
+            "alt_rel_m": {"$ref": "#/$defs/quality"},
+            "press_hpa": {"$ref": "#/$defs/quality"},
+            "temp_c": {"$ref": "#/$defs/quality"}
+          }
+        }
+      }
+    },
+    "heartbeat": {
+      "description": "Cada segundo, haya o no datos.",
+      "type": "object",
+      "required": ["v", "type", "t", "session", "rate_hz", "last_sample_age_ms", "clients", "dropped"],
+      "properties": {
+        "v": {"const": 1},
+        "type": {"const": "heartbeat"},
+        "t": {"$ref": "#/$defs/utc"},
+        "session": {"type": ["string", "null"]},
+        "rate_hz": {"type": "number", "minimum": 0},
+        "last_sample_age_ms": {"type": ["integer", "null"], "minimum": 0},
+        "clients": {"type": "integer", "minimum": 0},
+        "dropped": {"type": "integer", "minimum": 0, "description": "Mensajes descartados para clientes que no leen (más de 1 MB pendiente)."}
+      }
+    }
+  }
+}

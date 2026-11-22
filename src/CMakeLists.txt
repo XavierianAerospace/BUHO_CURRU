@@ -16,6 +16,8 @@ add_library(buho_core STATIC
     core/telemetry/TelemetryParser.cpp
     core/telemetry/LineFramer.h
     core/telemetry/LineFramer.cpp
+    core/telemetry/TelemetryV1.h
+    core/telemetry/TelemetryV1.cpp
     core/quality/DataCleaner.h
     core/quality/DataCleaner.cpp
     core/quality/RangeChecker.h

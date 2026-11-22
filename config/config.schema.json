@@ -31,7 +31,7 @@
     "topic": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["bind", "port"],
+      "required": ["bind", "port", "v1Port"],
       "properties": {
         "bind": {
           "description": "Dirección de escucha de la telemetría TCP. Otra distinta de 127.0.0.1 la expone en la red sin autenticación. Variable: BUHO_TOPIC_BIND.",
@@ -39,6 +39,12 @@
         },
         "port": {
           "description": "Puerto de la telemetría TCP; también lo leen los visores Python. 0 = lo asigna el sistema. Variable: BUHO_TOPIC_PORT.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "v1Port": {
+          "description": "Puerto del contrato de telemetría v1 (JSON por línea, ICD §5; misma dirección de escucha). 0 = lo asigna el sistema.",
           "type": "integer",
           "minimum": 0,
           "maximum": 65535
