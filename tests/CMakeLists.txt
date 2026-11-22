@@ -182,6 +182,17 @@ buho_add_qtest(tst_dashboard_snapshot
 target_include_directories(tst_dashboard_snapshot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
 set_tests_properties(tst_dashboard_snapshot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Tiempo de cuadro de la ventana 2D a 50 Hz (opcional: BUHO_GUI_BENCH=1).
+buho_add_qtest(tst_gui_frametime
+    SOURCES
+        cpp/tst_gui_frametime.cpp
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_gui_frametime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+set_tests_properties(tst_gui_frametime PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS "performance")
+
 # Mapa offline REAL en modo --headless (opcional: BUHO_MAP_SMOKE=1). Sin esa
 # variable se omite, como en la CI.
 buho_add_qtest(tst_offline_map_smoke
