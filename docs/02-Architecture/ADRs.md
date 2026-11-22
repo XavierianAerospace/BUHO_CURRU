@@ -50,6 +50,7 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 **Decisión:** Capas 0–3; persistir capa 0 (bytes + tiempos + seq) y capa 2 (valor original + banderas + motivo); filtros (Hampel, límites de tasa, ángulos circulares) solo marcan o alimentan la visualización.
 **Justificación:** Requisito explícito de conservar originales y reproducibilidad; permite reprocesar con nuevas reglas.
 **Consecuencias:** + trazabilidad y reproceso; − ~2× espacio en disco por sesión (orden de MB/h, despreciable).
+**Implementación (Etapas 1 y 3, sin fusionar):** capas 0 y 2 persistidas (`raw.log`, `samples.csv` con columna `quality` de motivos), reglas configurables en la sección `quality` (rango, tasa, Hampel con ventana 21 y k = 4, sin fix), `manifest.json` con las reglas y su SHA-256, `events.jsonl`, reproceso determinista verificado por prueba (`buho_data reprocess`), conversor de formatos anteriores, exportación al CSV de 17 columnas y esquemas publicados en `docs/04-Data/schemas`. Diferencias: estado `open`/`closed` en el manifiesto en lugar de carpeta `.partial`; sin Parquet (dependencia nueva, pendiente de autorización); los valores por defecto de las reglas siguen pendientes de validar con datos reales.
 
 ## ADR-0005
 

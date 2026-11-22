@@ -1,6 +1,8 @@
-# Diccionario de datos (AS-IS, con propuesta v1)
+# Diccionario de datos (AS-IS y v1)
 
 > Reconstruido desde el código y el simulador. Los elementos marcados **[PENDIENTE]** requieren confirmación del equipo de aviónica (especificación del firmware).
+>
+> **Desde la Etapa 3 (rama `feature/modernizacion`, sin fusionar)** el formato de sesión v1 está publicado y validado: esquemas en [`schemas/`](schemas/) (§3.2), reglas de calidad configurables (§1.2) y validador `tools/validate_session.py`. Las secciones marcadas AS-IS describen el estado anterior a la modernización.
 
 ## 1. Campos de la trama de telemetría
 
@@ -57,7 +59,38 @@ Desde la Etapa 1 (rama `feature/modernizacion`): "Conexión" = tramas por segund
 
 Cambios respecto a las reglas anteriores: 0 satélites es una medición (sin fix), no un error; un servo en 0° es válido (DAT-05); HDOP > 20 es válido. Un valor ausente (NaN; satélites negativos) no se evalúa ni se inventa. El registro `errores_sensores.csv` conserva sus reglas: latitud, longitud, satélites ≤ 0, HDOP ≤ 0 o > 20.
 
-Efecto medido sobre el ascenso de +3 m/muestra de E1 (pruebas `tst_datacleaner`): las 120 muestras conservan su valor (antes 1/120); quedan marcadas como atípicas 10 (plataforma con ruido) o 9 (plataforma constante), todas en las primeras 10 muestras del ascenso. La Etapa 3 sustituye el 3σ por Hampel con límites de tasa por perfil.
+Efecto medido sobre el ascenso de +3 m/muestra de E1 (pruebas `tst_datacleaner`): las 120 muestras conservan su valor (antes 1/120); quedan marcadas como atípicas 10 (plataforma con ruido) o 9 (plataforma constante), todas en las primeras 10 muestras del ascenso. La Etapa 3 sustituye el 3σ por Hampel con límites de tasa por perfil (§1.2).
+
+### 1.2 Reglas de calidad desde la Etapa 3 (`QualityRules`, `DataCleaner`)
+
+Las reglas salen del código y pasan a la sección `quality` de la configuración (`config/defaults.json`; se cambian por perfil o en el archivo del usuario como cualquier otra clave, ADR-0008; esquema en `config/config.schema.json`). **Ninguna regla cambia un valor**: solo lo marcan. Cada sesión guarda en `manifest.json` las reglas que se le aplicaron y su SHA-256.
+
+| Regla | Marca (`samples.csv`) | Efecto | Parámetros |
+|---|---|---|---|
+| Rango físico [mín, máx], cerrado | `invalid` · motivo `out_of_range` | Se guarda; no se publica ni se grafica | `quality.fields.<campo>.range` |
+| Tasa: \|Δx\|/Δt > `maxRate`, con Δt del reloj de recepción y nunca menor que `rateMinDtS` (las líneas llegan en ráfagas por USB) | `suspect` · `rate_exceeded` | Se guarda y se publica marcado | `quality.fields.<campo>.maxRate` (unidades/s; 0 = sin regla); `quality.rateMinDtS` = 0,02 s |
+| Pico (Hampel): \|x − mediana\| > k · máx(1,4826 · MAD, `spikeFloor`) sobre los últimos `window` valores crudos válidos | `suspect` · `spike` | Ídem | `quality.spike.window` = 21; `quality.spike.k` = 4; `quality.fields.<campo>.spikeFloor` (escala mínima; 0 = sin regla) |
+| Sin fix: menos de `minSats` satélites | `suspect` · `no_fix` en `lat` y `lon` | Ídem: la posición se conserva y se publica marcada | `quality.fix.minSats` = 4 (0 = sin regla) |
+
+Valores por defecto por campo:
+
+| Campo | Rango | `maxRate` | `spikeFloor` |
+|---|---|---|---|
+| `lat` | [−90, 90] | 0,05 °/s | 0,00001 ° |
+| `lon` | [−180, 180] | 0,05 °/s | 0,00001 ° |
+| `sats` | [0, 100] | — | — |
+| `hdop` | [0,01, 1000] | — | — |
+| `roll`, `pitch`, `yaw` | [−360, 360] | 2000 °/s | 0,5 ° |
+| `servo1`…`servo4` | [0, 180] | — | — |
+| `alt_rel_m` | [−50 000, 50 000] | 1000 m/s | 0,5 m |
+| `press_hpa` | [0,01, 2000] | 150 hPa/s | 0,1 hPa |
+| `temp_c` | [−50, 85] | 10 °C/s | 0,1 °C |
+
+- **Cómo se eligieron.** `window` y `k` se fijaron midiendo el algoritmo ([Test_Results §6](../09-Testing/Test_Results.md#6-etapa-3--modernización-de-datos-2026-11-22)): con ruido normal se marca como pico el 0,40 % de las muestras (con ventana 15 y k = 3 era el 2,6 %), un escalón real queda marcado 11 muestras y el ascenso de E1, 11 de 120. Los rangos son los de la Etapa 1. Las tasas máximas son límites físicos generosos (el giróscopo típico mide ±2000 °/s) para detectar saltos imposibles. **[PENDIENTE: validar todas las reglas con sesiones reales de vuelo o de banco.]** El simulador (`tools/serial_simulator.py`) genera valores aleatorios en cada trama, que superan esas tasas: sus sesiones salen con muchas marcas `rate_exceeded`, sin que cambie ningún valor.
+- **Cambios respecto a la Etapa 1:** el atípico pasa de 3σ (media y desviación de los últimos 50 valores) a Hampel (mediana y MAD de los últimos 21); HDOP y presión pasan de «> 0» a un rango cerrado que empieza en 0,01, y HDOP gana un máximo de 1.000; las marcas de tasa y sin fix son nuevas.
+- **Detalles del algoritmo** (`QualityRules::kAlgorithmVersion` = 2): roll, pitch y yaw usan diferencias circulares y la ventana de Hampel se desenvuelve muestra a muestra (un giro continuo es una rampa, aunque cruce 360°). No hay funciones trigonométricas: mismo resultado en cualquier plataforma. El historial solo guarda valores crudos válidos; la tasa se mide contra el valor válido anterior, así que un pico aislado es `spike` una vez y `rate_exceeded` dos (el pico y la vuelta). Sin tiempos de recepción (sesiones convertidas) la tasa no se evalúa.
+- **Contrato v1:** `rate_exceeded`, `spike` y `no_fix` se publican como calidad `suspect` (el contrato no cambia); el motivo está en la columna `quality` de `samples.csv`.
+- `errores_sensores.csv` conserva sus reglas de siempre.
 
 ## 2. Reglas de alerta actuales (`RangeChecker.h:24-31`)
 
@@ -105,6 +138,31 @@ Raíz de datos `<datos>` = variable `BUHO_DATA_DIR` o `%LOCALAPPDATA%\BUHO_CURRU
 | `<datos>/visor/visor_lineas_tcp.csv` y `visor_posicion_actitud.csv` | Visor heredado | Líneas recibidas por TCP / lat, lon, roll, pitch, yaw (vacío = sin dato) | Acumulativos (antes `raw_telemetry_py.csv` y `processed_telemetry_py.csv` junto al `.py`, o en `_MEI*` dentro del `.exe`) |
 
 Sustituyen a `raw_telemetry.csv`, `processed_telemetry.csv` y `clean_session_*.csv`, que dejan de escribirse; en el repositorio no había ningún lector de esos archivos. "Ver antiguos" (`TelemetryCsv::readFile`) reproduce `samples.csv` y las grabaciones v1, y también los formatos anteriores: `clean_session_*.csv` (lat/lon con 3 decimales), `rec_*.csv` (con o sin la línea "Tiempo de grabación"), `raw_telemetry.csv` y `processed_telemetry.csv` (sin encabezado).
+
+### 3.2 Sesión v1 desde la Etapa 3 (DAT-14, DAT-15, DAT-18)
+
+Cada carpeta `<datos>/sessions/<inicio UTC>/` es una sesión autocontenida. Todos los formatos tienen esquema publicado en [`schemas/`](schemas/) y se validan con `python tools/validate_session.py <carpeta>` (solo biblioteca estándar; la CI lo ejecuta sobre las sesiones de referencia de `tests/fixtures/session_v1`).
+
+| Archivo | Contenido | Esquema |
+|---|---|---|
+| `manifest.json` | Identificador (UUID), tipo (`live`, `converted`, `reprocessed`), estado (`open` hasta el cierre ordenado, `closed` después: una sesión interrumpida queda en `open`), inicio y fin, origen (puerto y baudios; sesión original; o CSV con su SHA-256), operador (`session.operator`), archivos con formato y versión, reglas de calidad con su SHA-256 y versión del algoritmo, y recuento (líneas por estado, muestras, eventos). La aplicación no declara número de versión: `app.commit` es el commit con el que se configuró la compilación | [`session-manifest-v1.schema.json`](schemas/session-manifest-v1.schema.json) |
+| `raw.log` | Capa 0 (§3.1, sin cambios) | [`raw-log-v1.tableschema.json`](schemas/raw-log-v1.tableschema.json) |
+| `samples.csv` | Capa 2: el esquema v1 de §3.1 más la columna `quality`, con el motivo de cada marca: `campo:motivo` separados por `\|` (p. ej. `yaw:rate_exceeded\|lat:no_fix`). `suspect` sin motivo = archivo anterior a la Etapa 3. Sin hora de recepción, `t_rx_utc` y `t_rx_mono_ns` quedan vacíos (antes se habría escrito 1970-01-01) | [`samples-v1.tableschema.json`](schemas/samples-v1.tableschema.json) |
+| `events.jsonl` | Un objeto JSON por línea: `seq`, `t_utc`, `t_mono_ns` (el reloj de `raw.log`), `type` y sus datos. Tipos: `session_opened`, `link`, `receiving`, `serial_reconfigured`, `recording_started`, `recording_stopped`, `replay_started`, `replay_finished`, `session_closed` (motivo `reset` o `shutdown`). Solo se anota con la sesión abierta | [`session-events-v1.schema.json`](schemas/session-events-v1.schema.json) |
+
+Los esquemas de CSV usan el formato Table Schema de Frictionless (JSON, sin necesidad de su biblioteca); los de JSON, JSON Schema 2020-12. Las grabaciones REC (`rec_*.csv`) usan el esquema de `samples.csv` y no tienen manifiesto propio: los eventos de la sesión anotan su inicio y su fin.
+
+**Herramientas** (`buho_data`, solo QtCore; nunca modifican la entrada ni sobrescriben una salida):
+
+| Orden | Qué hace |
+|---|---|
+| `buho_data reprocess <sesión> [--rules <perfil.json>] [--out <carpeta>]` | Reproceso de `raw.log` con el mismo camino que la adquisición (`SamplePipeline`). Sin `--rules` usa las reglas del manifiesto y `samples.csv` sale **idéntico byte a byte** (TC-REG-02); con otras reglas cambian solo las marcas. Crea una sesión `reprocessed` |
+| `buho_data convert <archivo.csv> [--rules …] [--out …]` | Convierte cualquier CSV legible (`clean_session_*`, `rec_*`, `raw_telemetry.csv`, `processed_telemetry.csv` o samples-v1) en una sesión `converted`: valores intactos, marcas recalculadas, sin `raw.log` (los formatos anteriores no guardaban las líneas recibidas). El manifiesto anota el formato, el SHA-256 del original, de dónde sale la hora de inicio (`gps` o fecha del archivo) y las limitaciones (3 decimales de `clean_session_*`, posible limpieza antigua) |
+| `buho_data export <sesión\|csv> [--out <archivo>] [--keep-invalid]` | Exporta al CSV de 17 columnas de `raw_telemetry.csv` (para las herramientas que lo esperan [PENDIENTE: confirmar cuáles usa el equipo]), con precisión completa; sin dato o inválido = vacío. La exportación a Parquet **no se implementó**: necesita una dependencia nueva (pyarrow o Apache Arrow) y su descarga requiere autorización |
+
+**Reproducción («Ver antiguos», REN-06):** el archivo se lee fila a fila y un reloj propio publica cada fila según su `t_rx_mono_ns` y la velocidad elegida (0,5× a 10×, o «Máx»: lo más rápido que acepte la interfaz, el valor por defecto, para que el archivo aparezca enseguida como antes). Los formatos anteriores a la Etapa 1 no guardan tiempos ni secuencia: se reproducen a 5 Hz (el intervalo del simulador), con el número de fila como `seq`, y en el contrato v1 llevan `t_rx_utc` = `null`, `t_rx_mono_ns` = tiempo de reproducción y `mode` = `replay` (DAT-16).
+
+**Eje de tiempo de las vistas (DAT-13):** segundos desde la primera muestra de la línea de tiempo (la sesión en vivo o el archivo reproducido), medidos con `t_rx_mono_ns`; nunca va hacia atrás. Al entrar en modo archivo las vistas se vacían y cada vista muestra solo la línea de tiempo actual.
 
 ## 4. Correspondencia con el contrato v1 (propuesta)
 

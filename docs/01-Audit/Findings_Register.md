@@ -44,18 +44,18 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | GIT-03 | E0 | **Resuelto en la rama**: archivos de IDE ignorados y fuera del índice | `aacb195` |
 | SEG-07 | E0 | **Parcial**: binarios, IDE y logs fuera del índice. Siguen en el historial, que no se reescribe por regla del encargo | `aacb195` |
 | GIT-02 | E0 | **Parcial**: tags locales `baseline-2026-11-develop` y `baseline-2026-11-main`, sin publicar. La sincronización de `main` por PR queda pendiente: el usuario pidió no tocar las ramas principales hasta revisar todo | — |
-| PRU-01 | E0 | **Parcial**: la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 2 pasan en local 150 casos C++, 2 comprobaciones de arquitectura y 37 pruebas Python. La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34, R-52, R-53 |
+| PRU-01 | E0 | **Parcial**: la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 3 pasan en local 299 casos C++, 2 comprobaciones de arquitectura y 111 pruebas Python, también en un clon limpio. La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34, R-52, R-53, R-105, R-106 |
 | PRU-02 | E0 | **Resuelto en la rama**: herramientas parametrizadas y probadas en `tools/` | `tests/python/test_tools.py` |
 | BLD-03 | E0 | **Parcial**: `CMakePresets.json` verificado en un clon limpio. Falta verlo en la CI de GitHub | R-25, R-26, R-31 |
 | DOC-01 | E0 | **Parcial**: README mínimo. El criterio de aceptación exige que lo valide un integrante nuevo instalando desde cero | `README.md` |
 | DEP-02 | E0 | **Parcial**: `requirements.txt` por componente con versiones observadas. Los bloqueos con hashes son de la Etapa 6 | `Source_Py/`, `Source_Files/PyWindow/`, `tools/`, `tests/python/` |
 | DAT-01 | E1 | **Resuelto en la rama**: la limpieza marca y no sustituye; historial con valores crudos, sin realimentación. Ascenso conservado 120/120 | R-38 · `eecf83f` |
 | DAT-02 | E1 | **Resuelto en la rama**: `samples.csv` con precisión completa; ida y vuelta exacta | R-41 |
-| DAT-03 | E1 | **Resuelto en la rama**: cierre en `aboutToQuit` y vaciado cada segundo; prueba en proceso aparte (normal y forzado). Sin archivo `.partial` recuperable, que queda para la Etapa 6 (TC-DIST-08) | R-43 |
+| DAT-03 | E1 | **Resuelto en la rama**: cierre en `aboutToQuit` y vaciado cada segundo; prueba en proceso aparte (normal y forzado). Desde la Etapa 3 el manifiesto distingue una sesión interrumpida (`state: open`). Sin archivo `.partial` recuperable, que queda para la Etapa 6 (TC-DIST-08) | R-43, R-90 |
 | DAT-04 | E1 | **Resuelto en la rama**: valor original más bandera `invalid`, sin publicar; sin constantes fabricadas | R-40 |
 | DAT-05 | E1 | **Resuelto en la rama**: servo 0° válido | R-40 |
-| DAT-06 | E1 | **Resuelto en la rama**: estadística circular para roll, pitch y yaw | R-39 |
-| DAT-07 | E1 | **Resuelto en la rama**: `raw.log` con cada línea recibida (bytes exactos, `seq`, hora UTC y monótona, estado). El reproceso determinista desde `raw.log` es de la Etapa 3 | R-41, R-42 |
+| DAT-06 | E1, E3 | **Resuelto en la rama**: estadística circular para roll, pitch y yaw; desde la Etapa 3, diferencias circulares sin trigonometría y ventana de Hampel desenvuelta (giros de más de media vuelta en la ventana) | R-39, R-87 |
+| DAT-07 | E1, E3 | **Resuelto en la rama**: `raw.log` con cada línea recibida (bytes exactos, `seq`, hora UTC y monótona, estado). Desde la Etapa 3 se reprocesa de forma determinista (`buho_data reprocess`) | R-41, R-42, R-91 |
 | DAT-08 | E1 | **Resuelto en la rama**: parser estricto; nunca 0 implícito | R-42 |
 | DAT-09 | E1 | **Resuelto en la rama**: `gps_date`, `gps_time`, `t_rx_utc` y `t_rx_mono_ns` por muestra | R-41 |
 | DAT-10 | E1 | **Resuelto en la rama**: «Reiniciar» no publica datos | `tst_acquisition_worker` (antes `tst_sensormanager`) |
@@ -101,6 +101,13 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | COM-03 | E2 | **Resuelto en la rama**: contrato v1 (JSON por línea en `topic.v1Port`) publicado en el ICD y en un esquema, con pruebas de contrato en C++ y Python. Los visores actuales aún no lo consumen | R-78 · `371cd66` |
 | SEG-04 | E2 | **Resuelto en el código**: ajustes seguros de WebEngine (solo se mantiene lo que el mapa en línea necesita), sin agente de usuario falso y Leaflet de la CDN con SRI. Falta abrir el visor para confirmar que el mapa carga igual | R-79 · `70eef82` |
 | SEG-05 | E2 | **Resuelto en la rama**: sin flags de Chromium inseguros ni importaciones de WebEngine sin uso | R-79 · `70eef82` |
+| DAT-13 | E3 | **Resuelto en la rama**: eje en segundos desde la primera muestra (`t_rx_mono_ns`) en la ventana 2D y en la vista 3D; a 5 Hz la ventana de 5 s muestra 5 s. La vista 3D (OpenGL) no se prueba offscreen | R-97 · `0597970` |
+| DAT-14 | E3 | **Resuelto en la rama, pendiente de la CI de GitHub**: `samples.csv` v1 y `raw.log` con esquema publicado (Table Schema) y validador (`tools/validate_session.py`) que la CI ejecuta sobre sesiones de referencia generadas por el código. Los archivos antiguos (encabezado duplicado, sin encabezado, `Presion`/`Presión`) se siguen leyendo y se convierten con `buho_data convert`. Se escribe UTF-8 sin BOM, como el resto de formatos (el lector acepta BOM) | R-98 · `d956719` |
+| DAT-15 | E3 | **Resuelto en la rama**: el motivo de cada marca por campo queda en la columna `quality` (`out_of_range`, `rate_exceeded`, `spike`, `no_fix`) y las reglas aplicadas, con su SHA-256, en el manifiesto | R-86, R-90 · `afd8e4b` |
+| DAT-16 | E2, E3 | **Resuelto en la rama**: `mode: replay` en el contrato v1 (Etapa 2); desde la Etapa 3 la reproducción va a su ritmo, sin hora de recepción inventada (`t_rx_utc` null) y con secuencia también en los formatos que no la guardaban (antes el contrato v1 anunciaba una sesión por muestra) | R-78, R-99 · `c9da206`, `f2ccea6` |
+| DAT-18 | E3 | **Resuelto en la rama**: diccionario y esquemas versionados, identificador de sesión, manifiesto y eventos; `seq` por línea desde la Etapa 1 y en el contrato v1. ⚠️ La sesión del contrato v1 y la de disco aún no comparten identificador | R-90, R-98 · `ad6075a`, `d956719` |
+| DAT-19 | E3 | **Resuelto en la rama**: historial acotado a 10.000 muestras (solo diagnóstico y pruebas) | R-100 · `c9da206` |
+| REN-06 | E3 | **Resuelto en la rama**: reproducción con reloj, velocidad, pausa y control de flujo, en el hilo de adquisición y sin cargar el archivo en memoria; con 1 h de datos ningún evento de la interfaz espera más de 16 ms. Falta usar los controles con una persona | R-94, R-95, R-96 · `c9da206` |
 
 ---
 

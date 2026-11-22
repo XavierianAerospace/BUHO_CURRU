@@ -111,6 +111,22 @@ flowchart LR
 
 `<DataRoot>` = `QStandardPaths::AppLocalDataLocation` (Windows: `%LOCALAPPDATA%\BUHO_CURRU`) o ruta elegida por el usuario. Escritura en hilo dedicado, archivo abierto durante la sesión, `flush` cada ≤ 1 s, cierre en `aboutToQuit`, nombre `.partial` hasta el cierre limpio. Exportación a CSV "legacy" (compatibilidad con herramientas actuales) y, opcionalmente, Parquet.
 
+### 4.3 Estado tras la Etapa 3 (rama `feature/modernizacion`, sin fusionar)
+
+| Elemento de §4 | Estado |
+|---|---|
+| Capas 0–2 persistidas | ✅ `raw.log` (capa 0) y `samples.csv` con valor original, marcas y motivo (capa 2). La capa 3 (filtros para la vista, ENU) no se persiste, como pide el ADR |
+| Reglas por campo de configuración versionada | ✅ sección `quality` de la configuración; hash y versión del algoritmo en el manifiesto |
+| Algoritmo §4.1 | ✅ plausibilidad, tasa, Hampel sobre valores crudos, ángulos circulares, `no_fix`. El punto 6 (mantener el último válido con indicador «obsoleto») no se implementó: las vistas no dibujan lo inválido |
+| `manifest.json` + `events.jsonl` | ✅ con una diferencia: en lugar de renombrar la carpeta `.partial`, el manifiesto dice `state: open` hasta el cierre ordenado (en Windows no se puede renombrar una carpeta con archivos abiertos) |
+| Fuente replay con la misma interfaz que la serie | ✅ `ReplaySource` publica en el mismo bus; la fuente simulada sigue siendo `tools/serial_simulator.py` |
+| Lectores legacy y conversor | ✅ `TelemetryCsv::Reader` y `buho_data convert` |
+| Exportación CSV legacy / Parquet | ✅ CSV de 17 columnas / ⏳ Parquet pendiente (dependencia nueva, requiere autorización) |
+| `TelemetrySample` con `std::optional`, `SessionRepository` y SQLite | ⏳ No se hizo: `SensorData` (NaN = sin dato, máscaras de calidad) cubre el uso actual y el CSV v1 es suficiente; se reevaluará si aparece una necesidad (consultas, varios clientes) |
+| Escritura en hilo dedicado, `flush` ≤ 1 s, cierre en `aboutToQuit` | ✅ (Etapas 1 y 2) |
+
+Detalle en el [diccionario](Data_Dictionary.md) §1.2 y §3.2.
+
 ## 5. Diccionario de datos
 
 Ver [Data_Dictionary.md](Data_Dictionary.md).

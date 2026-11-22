@@ -7,6 +7,7 @@ Versiones parametrizadas de las herramientas manuales que ya había en el reposi
 | `serial_simulator.py` | `Others/simulador_serial.py` | Genera la misma trama de 17 campos (trayectoria circular sobre Bogotá) y la envía por un puerto serie o a la salida estándar |
 | `mock_telemetry_server.py` | `Source_Files/PyWindow/mock_telemetry.py` | Sustituye a la app C++ como publicador TCP para probar los visores Python |
 | `telemetry_subscriber.py` | `verify_topic.py` | Se suscribe al puerto TCP de la app y reensambla las líneas partidas entre lecturas |
+| `validate_session.py` | — (Etapa 3) | Valida una carpeta de sesión contra los esquemas de `docs/04-Data/schemas`: `manifest.json`, `samples.csv`, `raw.log`, `events.jsonl`, SHA-256 de las reglas y recuento. Solo biblioteca estándar |
 
 ## Uso
 

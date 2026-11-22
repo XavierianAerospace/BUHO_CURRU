@@ -53,7 +53,9 @@ El ejecutable queda en `out\build\win-release\GUI_FRECCIA.exe`. Para depuración
 
 ## Ejecutar
 
-- **Datos:** cada sesión se guarda en `%LOCALAPPDATA%\BUHO_CURRU\sessions\<inicio UTC>\`, con `raw.log` (todo lo recibido, byte a byte) y `samples.csv` (muestras con precisión completa y banderas de calidad). Las grabaciones del botón Grabar van a `recordings\`. «Ver antiguos» abre esa carpeta y también reproduce los CSV anteriores. Formatos en [Data_Dictionary §3.1](docs/04-Data/Data_Dictionary.md#31-formatos-de-archivo-desde-la-etapa-1).
+- **Datos:** cada sesión se guarda en `%LOCALAPPDATA%\BUHO_CURRU\sessions\<inicio UTC>\`, con `manifest.json` (identificador, origen, reglas de calidad aplicadas, recuento), `raw.log` (todo lo recibido, byte a byte), `samples.csv` (muestras con precisión completa, marcas de calidad y su motivo) y `events.jsonl` (conexión, recepción, grabación, reproducción, cierre). Las grabaciones del botón Grabar van a `recordings\`. Formatos y esquemas en [Data_Dictionary §3.2](docs/04-Data/Data_Dictionary.md#32-sesión-v1-desde-la-etapa-3-dat-14-dat-15-dat-18).
+- **Ver antiguos:** reproduce una sesión o grabación (y los CSV anteriores) sin congelar la ventana. La barra superior muestra la velocidad («Máx», el archivo entero enseguida; o 0,5× a 10× con su reloj), la pausa y el progreso. Las gráficas usan el tiempo real en segundos y empiezan vacías con cada archivo.
+- **Reglas de calidad:** marcan, nunca corrigen: fuera de rango (no se grafica), tasa excesiva, pico (Hampel) y posición sin fix (se grafican marcadas). Están en la sección `quality` de la configuración y se pueden cambiar por perfil (`--profile <nombre>` lee `config/profiles/<nombre>.json` junto al ejecutable) o en el archivo del usuario. Los valores por defecto están pendientes de validar con datos reales ([Data_Dictionary §1.2](docs/04-Data/Data_Dictionary.md#12-reglas-de-calidad-desde-la-etapa-3-qualityrules-datacleaner)).
 - **Visores externos:** la ventana de inicio ofrece el visor `FRECCIA_XAE.exe` (se busca en `viewer.path`/`BUHO_VIEWER_PATH`, junto al ejecutable, en `Source_Py/dist` y en el árbol de fuentes) y el **mapa offline 3D (Cesium)**, `Source_Files/PyWindow/main.py`, que necesita Python con Flask y pywebview, TileServer-GL y un `.mbtiles` (claves `map.*`). La aplicación los lanza sin bloquearse, los reinicia si fallan, guarda su salida en `<datos>\logs\` y los detiene al salir: en Windows mueren con ella aunque se cierre de forma anómala.
 - **Contrato de telemetría v1:** además del texto del puerto 5000, la aplicación publica cada muestra en JSON por línea en el puerto 5010 (`topic.v1Port`), con versión, secuencia, tiempos y calidad por campo ([ICD §5](docs/05-Communication/ICD.md#5-contrato-v1)). Para verlo: `python tools/telemetry_subscriber.py --v1`.
 - **Ventana principal (en prueba):** con `--set ui.shell=true` las gráficas 2D y 3D se abren como pestañas de una sola ventana con barra de estado.
@@ -96,16 +98,33 @@ python -m pytest tests/python
 
 La CI de GitHub ([`.github/workflows/ci-windows.yml`](.github/workflows/ci-windows.yml)) compila con el mismo kit y ejecuta ambas suites.
 
+## Herramientas de datos
+
+`buho_data` (se compila junto a la aplicación; solo QtCore) trabaja sobre sesiones guardadas y nunca modifica la entrada ni sobrescribe una salida:
+
+```powershell
+buho_data reprocess "$env:LOCALAPPDATA\BUHO_CURRU\sessions\2026-11-21T153012Z"
+```
+
+reprocesa `raw.log` con las reglas de su manifiesto (sale el mismo `samples.csv`) o con otras (`--rules perfil.json`, con la forma `{"quality": {...}}`); `convert <archivo.csv>` convierte un CSV anterior en una sesión v1, y `export <sesión>` lo exporta al CSV de 17 columnas de antes. Ver `buho_data --help`.
+
+Para comprobar que una sesión cumple sus esquemas (solo biblioteca estándar de Python):
+
+```powershell
+python tools/validate_session.py "$env:LOCALAPPDATA\BUHO_CURRU\sessions\2026-11-21T153012Z"
+```
+
 ## Herramientas de prueba
 
-[`tools/`](tools/README.md): un simulador serie, un publicador TCP simulado y un suscriptor TCP, todos parametrizados.
+[`tools/`](tools/README.md): un simulador serie, un publicador TCP simulado, un suscriptor TCP y el validador de sesiones, todos parametrizados.
 
 ## Estructura
 
 | Carpeta | Contenido |
 |---|---|
-| `src/core/` | Núcleo `buho_core`: telemetría (parser, troceado de líneas), calidad, bus de telemetría y reloj de sesión. Solo QtCore; la prueba `core_dependencies` lo comprueba |
-| `src/infrastructure/` | Adaptadores: persistencia (`buho_storage`), puerto serie (`buho_serial`), publicación TCP (`buho_publish`), procesos externos (`buho_process`) |
+| `src/core/` | Núcleo `buho_core`: telemetría (parser, troceado de líneas, contrato v1), calidad (reglas configurables, camino línea → muestra validada), bus de telemetría, reloj de sesión y eje de tiempo, configuración. Solo QtCore; la prueba `core_dependencies` lo comprueba |
+| `src/infrastructure/` | Adaptadores: persistencia, reproducción y herramientas de sesión (`buho_storage`), puerto serie (`buho_serial`), publicación TCP (`buho_publish`), procesos externos (`buho_process`) |
+| `src/tools/` | `buho_data` (reproceso, conversión y exportación de sesiones) |
 | `Source_Files/`, `Header_Files/` | Aplicación Qt Widgets (`buho_app`): ventanas, adquisición en su hilo (`AcquisitionWorker` y la fachada `SensorManager`), video. `main.cpp` es la raíz de composición |
 | `Source_Files/PyWindow/` | Mapa offline (Flask + pywebview + CesiumJS) |
 | `Source_Py/` | Visor heredado `FRECCIA_XAE` (PyQt6) |
@@ -113,7 +132,7 @@ La CI de GitHub ([`.github/workflows/ci-windows.yml`](.github/workflows/ci-windo
 | `tests/` | Pruebas C++ y Python, *fixtures* |
 | `tools/` | Herramientas de prueba |
 | `config/` | Valores por defecto y esquema de la configuración |
-| `docs/` | Auditoría, arquitectura objetivo, plan de modernización |
+| `docs/` | Auditoría, arquitectura objetivo, plan de modernización; esquemas de la sesión en `docs/04-Data/schemas` y del contrato v1 en `docs/05-Communication/schemas` |
 | `Others/` | Notas sobre puertos serie virtuales (socat, COM) |
 
 El prototipo «Atenea» (`src/*.cpp`, `include/`, `data/gps_log.csv`), que no se compilaba, se retiró en la Etapa 2 (COD-09); queda archivado en la etiqueta `archive/legacy-2026-11`.

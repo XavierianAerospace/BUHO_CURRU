@@ -77,6 +77,8 @@
 | TC-REG-02 | Reproceso determinista de `raw.log` | Mismo resultado en Windows y Linux |
 | TC-REG-03 | Datos versionados del simulador (`build/Source_Py/raw_telemetry.csv`, 1.888 filas) como *fixture* | Conversión legacy sin errores |
 
+Estado tras la Etapa 3 (rama `feature/modernizacion`): **TC-REG-02** se cumple en Windows (`tst_session_tools`: `raw.log` y `samples.csv` idénticos byte a byte; las reglas no usan funciones trigonométricas, para que el resultado no dependa de la biblioteca matemática), Linux sin probar. **TC-REG-03** se cumple: las 1.888 filas se convierten con todos sus valores idénticos bit a bit. **TC-REG-01** está cubierto en parte: las sesiones de referencia `tests/fixtures/session_v1` son deterministas y se comparan byte a byte, pero son cortas (40 líneas) y no salen del simulador. Ver [Test_Results §6](Test_Results.md#6-etapa-3--modernización-de-datos-2026-11-22).
+
 ## 7. Pruebas de rendimiento
 
 | ID | Caso | Criterio de aceptación |

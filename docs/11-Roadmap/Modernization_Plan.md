@@ -127,6 +127,25 @@ Hallazgos de la etapa que quedan abiertos o parciales: ARQ-03 (resto de ADR-0005
 | Resultado esperado | Sesiones reproducibles y auditables |
 | Criterios de finalización | Diccionario y esquemas publicados; reproceso determinista verificado en CI |
 
+**Estado (2026-11-22):** ejecutada en la rama `feature/modernizacion`, que no está fusionada, con lo pendiente que se indica abajo. Commits: `afd8e4b` (reglas de calidad), `ad6075a` (manifiesto y eventos), `07451b8` (reproceso, conversor, exportación y `buho_data`), `c9da206` (reproducción), `0597970` (eje de tiempo), `d956719`, `93e9b33` y `0e1dc1d` (esquemas, validador y sesiones de referencia) y `f2ccea6` (secuencia en la reproducción). Resultados en [Test_Results §6](../09-Testing/Test_Results.md#6-etapa-3--modernización-de-datos-2026-11-22).
+
+| Criterio | Estado |
+|---|---|
+| Diccionario y esquemas publicados | ✅ [Data_Dictionary §1.2 y §3.2](../04-Data/Data_Dictionary.md#32-sesión-v1-desde-la-etapa-3-dat-14-dat-15-dat-18) y cuatro esquemas en `docs/04-Data/schemas`, validados contra sesiones generadas por el código (R-98) |
+| Reproceso determinista verificado en CI | ⚠️ la prueba existe y pasa en local y en un clon limpio (R-91, R-105): mismo `raw.log` + mismas reglas = mismo `samples.csv`, byte a byte. La CI de GitHub no se ha ejecutado (la rama no se ha publicado) y TC-REG-02 pide además Linux, no probado |
+
+| Cambio previsto | Estado en la rama |
+|---|---|
+| `raw.log` + `samples.csv` v1 + `manifest.json` + `events.jsonl` | ✅ con la columna `quality` de motivos. En lugar de la carpeta `.partial`, el manifiesto dice `state: open` hasta el cierre ordenado |
+| Reglas configurables (Hampel, tasa, rangos por perfil) | ✅ sección `quality` de la configuración, con esquema; ventana 21 y k = 4 elegidos midiendo el algoritmo (R-88). ⚠️ Valores pendientes de validar con datos reales |
+| `ReplaySource` con velocidad y `mode=replay` | ✅ reloj, velocidad, pausa, control de flujo, lectura fila a fila (R-94…R-96) |
+| Conversor de sesiones legacy | ✅ `buho_data convert` (R-92) |
+| Exportación CSV/Parquet | ⚠️ CSV de 17 columnas ✅; Parquet ⏳: necesita una dependencia nueva (pyarrow o Apache Arrow) y su descarga, que requieren autorización |
+| Eje temporal real en las gráficas | ✅ ventana 2D y vista 3D (R-97) |
+| Capa 3 (vista): `unwrap`, ENU local, decimación | ⏳ solo el eje de tiempo; el resto encaja con la Etapa 4 (interfaz) |
+
+Hallazgos de la etapa resueltos en la rama: DAT-13, DAT-14 (falta verlo en la CI de GitHub), DAT-15, DAT-16, DAT-18 (la sesión del contrato v1 y la de disco aún no comparten identificador), DAT-19 y REN-06 (falta la sesión guiada). Riesgo de la etapa sin cerrar: **validar las reglas con sesiones reales de vuelo o de banco [PENDIENTE: obtenerlas]**.
+
 ## Etapa 4 — Modernización de interfaces
 
 | Campo | Contenido |
