@@ -9,6 +9,9 @@
 
 # Datos tabulares: bytes exactos (los fixtures de pruebas dependen de ello)
 *.csv  -text
+# Sesiones de referencia (Etapa 3): raw.log, events.jsonl y manifest.json tal como
+# los escribe la aplicación, también con core.autocrlf.
+/tests/fixtures/session_v1/** -text
 
 # Binarios
 *.png     binary
