@@ -10,11 +10,18 @@
 // La referencia (tests/fixtures/dashboard_snapshot.txt) se generó con el código
 // anterior a la división (BUHO_RECORD_SNAPSHOT=1). La hora y la fecha locales y
 // la tasa de tramas se normalizan porque dependen del reloj.
+//
+// Regrabada a propósito en la Etapa 3: al entrar en modo archivo las gráficas se
+// vacían (REN-06) y el eje X está en segundos (DAT-13). Para que el eje sea
+// reproducible, las tramas pasan por el mismo camino que en la adquisición
+// (parser y reglas de calidad: validateLine) con tiempos de recepción fijos a
+// 5 Hz, el ritmo del simulador, y se publican en el bus.
 #include "BuhoTestSupport.h"
 #include "FakeProbes.h"
 #include "SensorManager.h"
 #include "WindowManager.h"
 #include "widget.h"
+#include "core/quality/SamplePipeline.h"
 
 #include <QFile>
 #include <QFrame>
@@ -148,6 +155,35 @@ QString dump(const QString& step, const Widget& w)
     return parts.join('\n');
 }
 
+// Tramas -> muestras validadas con tiempos de recepción a 5 Hz.
+class FrameFeeder
+{
+public:
+    explicit FrameFeeder(TelemetryBus* bus) : m_bus(bus) {}
+    void feed(QByteArray frame)
+    {
+        if (frame.endsWith('\n'))
+            frame.chop(1);
+        SensorData s;
+        s.seq = ++m_seq;
+        s.rxMonoNs = int64_t(m_seq - 1) * 200000000;
+        s.rxUtcMs = 1795000000000 + int64_t(m_seq - 1) * 200;
+        if (validateLine(frame, s, m_cleaner).accepted())
+            m_bus->publish(s);
+    }
+    // "Reiniciar": sesión nueva.
+    void restart()
+    {
+        m_seq = 0;
+        m_cleaner.reset();
+    }
+
+private:
+    TelemetryBus* m_bus;
+    DataCleaner m_cleaner;
+    uint64_t m_seq = 0;
+};
+
 QByteArray frameWith(const QList<QPair<int, QByteArray>>& replacements, int fields = 17)
 {
     QList<QByteArray> parts = frame17().split(',');
@@ -188,6 +224,7 @@ private slots:
         dashboard.show();
         QTest::qWait(50);
 
+        FrameFeeder feeder(&bus);
         QStringList steps;
         steps << dump("inicial", dashboard);
 
@@ -204,7 +241,7 @@ private slots:
             frames << frameWith({{7, QByteArray::number(5 + i) + ".00"}, {15, "1013.25"}, {14, QByteArray::number(100 + 10 * i) + ".00"}});
         frames << frameWith({{7, "31.00"}, {9, "70.00"}, {5, "4"}});
         for (const QByteArray& f : std::as_const(frames))
-            manager.processRawData(f);
+            feeder.feed(f);
         auto* roll = qobject_cast<QLineSeries*>(viewFor(dashboard, "Roll")->chart()->series().value(0));
         QTRY_COMPARE(roll->count(), 10);   // las muestras llegan encoladas a la ventana
         steps << dump("diez muestras", dashboard);
@@ -218,8 +255,8 @@ private slots:
 
         hover(viewFor(dashboard, "Roll"), QPointF(1, 2.5));
         steps << dump("hover Roll t=1", dashboard);
-        hover(viewFor(dashboard, "AltDiff"), QPointF(6, 120));
-        steps << dump("hover AltDiff t=6", dashboard);
+        hover(viewFor(dashboard, "AltDiff"), QPointF(1.2, 120));   // 7.ª muestra: t = 1,2 s a 5 Hz
+        steps << dump("hover AltDiff t=1.2", dashboard);
 
         windows.setModoArchivo(true, "sesion.csv");
         steps << dump("modo archivo", dashboard);
@@ -229,7 +266,8 @@ private slots:
         windows.requestReset();
         QTest::qWait(50);
         steps << dump("reiniciar", dashboard);
-        manager.processRawData(frameWith({{7, "4.00"}}));
+        feeder.restart();
+        feeder.feed(frameWith({{7, "4.00"}}));
         QTRY_COMPARE(roll->count(), 1);
         steps << dump("muestra tras reiniciar", dashboard);
         manager.shutdown();

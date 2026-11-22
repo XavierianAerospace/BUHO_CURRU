@@ -2,6 +2,7 @@
 #define DASHBOARDVIEWMODEL_H
 
 #include "core/quality/RangeChecker.h"
+#include "core/session/Timeline.h"
 #include "core/telemetry/SensorData.h"
 
 #include <QString>
@@ -33,7 +34,7 @@ public:
 
     struct ChartUpdate {
         int chart;          // índice en charts()
-        double t;           // eje X: número de muestra desde el inicio o el reinicio
+        double t;           // eje X: segundos desde la primera muestra (t_rx_mono_ns), DAT-13
         double value;
         QString text;       // leyenda: "Roll: 2.500 °"
         int alertLevel;     // RangeChecker::AlertLevel
@@ -46,10 +47,10 @@ public:
     };
 
     void setRangeChecker(const RangeChecker& checker) { m_checker = checker; }
-    // Calcula lo que muestra la ventana para una muestra y avanza el índice.
+    // Calcula lo que muestra la ventana para una muestra.
     SampleUpdate onSample(const SensorData& sample);
-    // "Reiniciar": la siguiente muestra vuelve a t = 0.
-    void reset() { m_restart = true; }
+    // "Reiniciar" o modo archivo: la siguiente muestra vuelve a t = 0.
+    void reset() { m_timeline.reset(); }
 
     static QString emptyText(const ChartSpec& spec);              // "Roll: — °"
     static QString valueText(const ChartSpec& spec, double value);  // "Roll: 2.500 °"
@@ -72,8 +73,7 @@ public:
 
 private:
     RangeChecker m_checker;
-    int m_index = 0;
-    bool m_restart = false;
+    Timeline m_timeline;
 };
 
 #endif // DASHBOARDVIEWMODEL_H

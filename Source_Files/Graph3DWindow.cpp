@@ -98,7 +98,7 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
     scatterGraph->addSeries(trailSeries);
 
     scatterGraph->axisX()->setTitle("Longitud");
-    scatterGraph->axisY()->setTitle("Tiempo");
+    scatterGraph->axisY()->setTitle("Tiempo (s)");
     scatterGraph->axisZ()->setTitle("Latitud");
     scatterGraph->axisX()->setTitleVisible(true);
     scatterGraph->axisY()->setTitleVisible(true);
@@ -132,11 +132,10 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
         // punto: antes se dibujaba en (0, 0).
         const double lat = d.numeric(SensorField::Latitude);
         const double lon = d.numeric(SensorField::Longitude);
-        if (!std::isfinite(lat) || !std::isfinite(lon)) {
-            xIndex3D++;
+        const double t = m_timeline.secondsFor(d);
+        if (!std::isfinite(lat) || !std::isfinite(lon))
             return;
-        }
-        QVector3D pos(lon, xIndex3D, lat);
+        QVector3D pos(lon, float(t), lat);
         pointHistory.append(pos);
 
         const int N = 2;
@@ -159,8 +158,6 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
             (*trailArray)[i - startTrail] = item;
         }
         trailSeries->dataProxy()->resetArray(trailArray);
-
-        xIndex3D++;
     });
 
     connect(m_wm, &WindowManager::dataResetRequested, this, &Graph3DWindow::resetData);
@@ -169,7 +166,7 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
 void Graph3DWindow::resetData()
 {
     pointHistory.clear();
-    xIndex3D = 0;
+    m_timeline.reset();
 
     if (mainSeries) { scatterGraph->removeSeries(mainSeries); delete mainSeries; mainSeries = nullptr; }
     if (trailSeries){ scatterGraph->removeSeries(trailSeries); delete trailSeries; trailSeries = nullptr; }

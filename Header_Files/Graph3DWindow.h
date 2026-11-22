@@ -1,6 +1,7 @@
 #ifndef GRAPH3DWINDOW_H
 #define GRAPH3DWINDOW_H
 
+#include "core/session/Timeline.h"
 #include "SensorManager.h"
 #include "TopToolbar.h"
 #include "CameraWidget.h"
@@ -135,7 +136,7 @@ private:
     QScatter3DSeries* mainSeries;
     QScatter3DSeries* trailSeries;
     QVector<QVector3D> pointHistory;
-    int xIndex3D = 0;
+    Timeline m_timeline;   // eje vertical: segundos (DAT-13); antes, número de muestra
 
 
     // === Series y ejes para gráfica 3D ===

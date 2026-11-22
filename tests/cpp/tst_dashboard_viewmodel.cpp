@@ -9,6 +9,8 @@
 
 #include <QtTest>
 
+#include <vector>
+
 #include <cmath>
 #include <limits>
 
@@ -71,8 +73,37 @@ private slots:
         QCOMPARE(first.gpsDate, QString("2001-02-03"));
         QVERIFY(first.packet.startsWith("Paquete: 4.62834567,-74.06412345,2001-02-03"));
 
+        // DAT-13 invertida (Etapa 3): el eje X está en segundos (sample(1) llega
+        // 200 ms después), no en número de muestra.
         const auto second = model.onSample(sample(1));
-        QCOMPARE(find(second, "Roll")->t, 1.0);
+        QCOMPARE(find(second, "Roll")->t, 0.2);
+    }
+
+    // DAT-13 (criterio): con el simulador a 5 Hz, la ventana de 5 s muestra 5 s de
+    // datos (26 muestras, de t - 5 a t). Antes mostraba 5 muestras: 1 s.
+    void fiveSecondWindowShowsFiveSeconds()
+    {
+        DashboardViewModel model;
+        std::vector<double> times;
+        for (int i = 0; i < 60; ++i)   // 12 s a 5 Hz
+            times.push_back(find(model.onSample(sample(i)), "Roll")->t);
+        QCOMPARE(times.back(), 11.8);
+        const auto range = DashboardViewModel::xRange(times.back(), DashboardViewModel::windowSecondsAt(0));
+        QCOMPARE(range.second - range.first, 5.0);
+        int visible = 0;
+        for (double t : times)
+            visible += (t >= range.first - 1e-9 && t <= range.second + 1e-9) ? 1 : 0;
+        QCOMPARE(visible, 26);
+    }
+
+    // El tiempo nunca va hacia atrás (las gráficas necesitan X ordenado).
+    void timeNeverGoesBackwards()
+    {
+        DashboardViewModel model;
+        model.onSample(sample(5));
+        SensorData earlier = sample(2);
+        QCOMPARE(find(model.onSample(sample(7)), "Roll")->t, 0.4);
+        QCOMPARE(find(model.onSample(earlier), "Roll")->t, 0.4);
     }
 
     // DAT-08: un dato inválido o ausente no se grafica (antes se dibujaba un 0).
@@ -120,7 +151,7 @@ private slots:
         model.onSample(sample(1));
         model.reset();
         QCOMPARE(find(model.onSample(sample(2)), "Roll")->t, 0.0);
-        QCOMPARE(find(model.onSample(sample(3)), "Roll")->t, 1.0);
+        QCOMPARE(find(model.onSample(sample(3)), "Roll")->t, 0.2);
     }
 
     void textsMatchTheView()

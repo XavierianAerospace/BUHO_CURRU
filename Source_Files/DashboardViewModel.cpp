@@ -25,10 +25,8 @@ const QVector<ChartSpec>& DashboardViewModel::charts()
 
 DashboardViewModel::SampleUpdate DashboardViewModel::onSample(const SensorData& d)
 {
-    if (m_restart) {
-        m_index = 0;
-        m_restart = false;
-    }
+    // DAT-13: segundos reales, no número de muestra.
+    const double t = m_timeline.secondsFor(d);
     SampleUpdate update;
     const QVector<ChartSpec>& specs = charts();
     for (int i = 0; i < specs.size(); ++i) {
@@ -38,14 +36,13 @@ DashboardViewModel::SampleUpdate DashboardViewModel::onSample(const SensorData& 
         if (std::isnan(value) || std::isinf(value))
             continue;
         // Reglas por campo de la trama, no por el rótulo de la UI (ARQ-06).
-        update.charts.push_back({i, double(m_index), value, valueText(specs[i], value),
+        update.charts.push_back({i, t, value, valueText(specs[i], value),
                                  int(m_checker.check(specs[i].field, value))});
     }
     for (SensorField servo : {SensorField::Servo1, SensorField::Servo2, SensorField::Servo3, SensorField::Servo4})
         update.servos << servoText(d.numeric(servo));
     update.gpsDate = d.date.empty() ? QStringLiteral("—") : QString::fromStdString(d.date);
     update.packet = QStringLiteral("Paquete: ") + d.serialize();
-    ++m_index;
     return update;
 }
 

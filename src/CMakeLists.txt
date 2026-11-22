@@ -28,6 +28,7 @@ add_library(buho_core STATIC
     core/bus/TelemetryBus.h
     core/bus/TelemetryBus.cpp
     core/session/SessionClock.h
+    core/session/Timeline.h
     core/session/SessionClock.cpp
     core/config/AppConfig.h
     core/config/AppConfig.cpp
