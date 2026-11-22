@@ -8,6 +8,7 @@
 
 #include <vector>
 #include <QElapsedTimer>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 
@@ -60,6 +61,9 @@ public:
     // guarda las que se usaron.
     void setQualityRules(const QualityRules& rules);
     const QualityRules& qualityRules() const { return cleaner.rules(); }
+    // Operador que figura en el manifiesto de cada sesión (session.operator).
+    void setSessionOperator(const QString& name) { m_operator = name.trimmed(); }
+    QString sessionId() const { return m_session.sessionId(); }
 
 public slots:
     // Abre el puerto configurado; si falla, reintenta. Antes lo hacía el
@@ -87,6 +91,10 @@ public slots:
     // Cierre ordenado: detiene reintentos y puerto, vacía y cierra los archivos.
     void shutdown();
 
+    // Anota un evento en events.jsonl de la sesión abierta (p. ej. la grabación,
+    // que lleva WindowManager). Sin sesión abierta no se anota.
+    void logEvent(const QString& type, const QJsonObject& data);
+
 signals:
     // UI: notificar reconfiguración del puerto
     void serialReconfigured(QString port, int baud, bool ok);
@@ -101,7 +109,7 @@ signals:
 
 private:
     void openSessionIfNeeded(const QDateTime& nowUtc);
-    void closeSession();
+    void closeSession(const char* reason);
     void logRaw(const char* status, const QByteArray& payload);
     void openPort();
     void scheduleReconnect(const QString& reason);
@@ -133,6 +141,7 @@ private:
     bool m_replaying = false;
     bool m_receivingBeforeReplay = true;
     QString m_lastError;
+    QString m_operator;
 };
 
 #endif // ACQUISITIONWORKER_H

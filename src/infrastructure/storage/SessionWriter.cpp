@@ -5,8 +5,15 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QSaveFile>
+#include <QUuid>
 
 #include <filesystem>
+
+#ifndef BUHO_GIT_COMMIT
+#define BUHO_GIT_COMMIT ""
+#endif
 
 namespace {
 
@@ -26,11 +33,30 @@ QString uniquePath(const QString& base, const QString& suffix)
     return candidate;
 }
 
+QString iso(const QDateTime& utc)
+{
+    return QString::fromStdString(TelemetryCsv::isoUtc(utc.toMSecsSinceEpoch()));
+}
+
+QJsonObject fileEntry(const char* name, const char* format)
+{
+    return QJsonObject{{QStringLiteral("name"), QLatin1String(name)},
+                       {QStringLiteral("format"), QLatin1String(format)},
+                       {QStringLiteral("version"), 1}};
+}
+
 } // namespace
 
 SessionWriter::~SessionWriter()
 {
     close();
+}
+
+QJsonObject SessionWriter::appInfo()
+{
+    const QString commit = QStringLiteral(BUHO_GIT_COMMIT);
+    return QJsonObject{{QStringLiteral("name"), QStringLiteral("BUHO_CURRU")},
+                       {QStringLiteral("commit"), commit.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(commit)}};
 }
 
 bool SessionWriter::openStream(std::ofstream& stream, std::vector<char>& buffer, const QString& path,
@@ -49,6 +75,11 @@ bool SessionWriter::openStream(std::ofstream& stream, std::vector<char>& buffer,
 
 bool SessionWriter::openSession(const QDateTime& startUtc, QString* error)
 {
+    return openSession(startUtc, Manifest{}, error);
+}
+
+bool SessionWriter::openSession(const QDateTime& startUtc, const Manifest& manifest, QString* error)
+{
     close();
     const QString root = DataPaths::sessionsDir();
     if (!QDir().mkpath(root)) {
@@ -56,20 +87,51 @@ bool SessionWriter::openSession(const QDateTime& startUtc, QString* error)
             *error = QStringLiteral("No se pudo crear %1").arg(root);
         return false;
     }
-    dir_ = uniquePath(root + "/" + timestampName(startUtc), QString());
+    return openFiles(uniquePath(root + "/" + timestampName(startUtc), QString()), startUtc, manifest, error);
+}
+
+bool SessionWriter::openSessionAt(const QString& directory, const QDateTime& startUtc, const Manifest& manifest,
+                                  QString* error)
+{
+    close();
+    const QDir dir(directory);
+    if (dir.exists() && !dir.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("%1 ya existe y no está vacía: no se sobrescribe una sesión").arg(directory);
+        return false;
+    }
+    return openFiles(QDir::cleanPath(dir.absolutePath()), startUtc, manifest, error);
+}
+
+bool SessionWriter::openFiles(const QString& directory, const QDateTime& startUtc, const Manifest& manifest,
+                              QString* error)
+{
+    dir_ = directory;
     if (!QDir().mkpath(dir_)) {
         if (error)
             *error = QStringLiteral("No se pudo crear %1").arg(dir_);
+        dir_.clear();
         return false;
     }
-    rawPath_ = dir_ + "/raw.log";
+    manifest_ = manifest;
+    startUtc_ = startUtc.toUTC();
+    sessionId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    rawStatus_.clear();
+    rawLines_ = sampleCount_ = eventCount_ = 0;
+
+    rawPath_ = manifest.withRawLog ? dir_ + "/raw.log" : QString();
     samplesPath_ = dir_ + "/samples.csv";
-    if (!openStream(raw_, rawBuf_, rawPath_, false, error)
-        || !openStream(samples_, samplesBuf_, samplesPath_, false, error)) {
+    const bool ok = (!manifest.withRawLog || openStream(raw_, rawBuf_, rawPath_, false, error))
+                    && openStream(samples_, samplesBuf_, samplesPath_, false, error)
+                    && (!manifest.withEvents || openStream(events_, eventsBuf_, dir_ + "/events.jsonl", false, error))
+                    && writeManifest(QStringLiteral("open"), error);
+    if (!ok) {
+        sessionId_.clear();   // sin manifiesto de cierre para una sesión que no llegó a abrirse
         close();
         return false;
     }
-    raw_ << TelemetryCsv::kRawLogHeader << '\n';
+    if (raw_.is_open())
+        raw_ << TelemetryCsv::kRawLogHeader << '\n';
     samples_ << TelemetryCsv::kSamplesHeader << '\n';
     return true;
 }
@@ -85,6 +147,7 @@ bool SessionWriter::openRecording(const QDateTime& startUtc, QString* error)
     }
     dir_.clear();
     rawPath_.clear();
+    sessionId_.clear();
     samplesPath_ = uniquePath(root + "/rec_" + timestampName(startUtc), QStringLiteral(".csv"));
     if (!openStream(samples_, samplesBuf_, samplesPath_, false, error))
         return false;
@@ -92,17 +155,83 @@ bool SessionWriter::openRecording(const QDateTime& startUtc, QString* error)
     return true;
 }
 
+bool SessionWriter::writeManifest(const QString& state, QString* error)
+{
+    const bool closed = state == QLatin1String("closed");
+    QJsonObject status;
+    for (auto it = rawStatus_.begin(); it != rawStatus_.end(); ++it)
+        status.insert(it.key(), it.value());
+    QJsonObject m{
+        {QStringLiteral("schema"), QStringLiteral("buho-session-manifest")},
+        {QStringLiteral("schema_version"), 1},
+        {QStringLiteral("session_id"), sessionId_},
+        {QStringLiteral("kind"), manifest_.kind},
+        {QStringLiteral("state"), state},
+        {QStringLiteral("app"), appInfo()},
+        {QStringLiteral("started_utc"), iso(startUtc_)},
+        {QStringLiteral("ended_utc"), closed ? QJsonValue(iso(QDateTime::currentDateTimeUtc())) : QJsonValue(QJsonValue::Null)},
+        {QStringLiteral("source"), manifest_.source},
+        {QStringLiteral("operator"), manifest_.operatorName.isEmpty() ? QJsonValue(QJsonValue::Null)
+                                                                     : QJsonValue(manifest_.operatorName)},
+        {QStringLiteral("files"), QJsonObject{
+            {QStringLiteral("raw"), manifest_.withRawLog ? QJsonValue(fileEntry("raw.log", "buho-raw-log"))
+                                                         : QJsonValue(QJsonValue::Null)},
+            {QStringLiteral("samples"), fileEntry("samples.csv", "buho-samples")},
+            {QStringLiteral("events"), manifest_.withEvents ? QJsonValue(fileEntry("events.jsonl", "buho-events"))
+                                                            : QJsonValue(QJsonValue::Null)}}},
+        {QStringLiteral("quality"), QJsonObject{
+            {QStringLiteral("algorithm"), QualityRules::kAlgorithmVersion},
+            {QStringLiteral("sha256"), manifest_.rules.sha256()},
+            {QStringLiteral("rules"), manifest_.rules.toJson()}}},
+        {QStringLiteral("counts"), QJsonObject{
+            {QStringLiteral("raw_lines"), rawLines_},
+            {QStringLiteral("raw_status"), status},
+            {QStringLiteral("samples"), sampleCount_},
+            {QStringLiteral("events"), eventCount_}}},
+    };
+    if (closed && endUtc_.isValid())
+        m.insert(QStringLiteral("ended_utc"), iso(endUtc_));
+
+    // QSaveFile: tras un corte de luz queda el manifiesto anterior completo, nunca
+    // uno a medias.
+    QSaveFile out(dir_ + QStringLiteral("/manifest.json"));
+    if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(m).toJson(QJsonDocument::Indented)) < 0
+        || !out.commit()) {
+        if (error)
+            *error = QStringLiteral("No se pudo escribir %1: %2").arg(out.fileName(), out.errorString());
+        return false;
+    }
+    return true;
+}
+
 void SessionWriter::writeRaw(uint64_t seq, int64_t rxUtcMs, int64_t rxMonoNs, const char* status,
                              const QByteArray& line)
 {
-    if (raw_.is_open())
-        raw_ << TelemetryCsv::formatRaw(seq, rxUtcMs, rxMonoNs, status, line);
+    if (!raw_.is_open())
+        return;
+    raw_ << TelemetryCsv::formatRaw(seq, rxUtcMs, rxMonoNs, status, line);
+    ++rawLines_;
+    ++rawStatus_[QString::fromLatin1(status)];
 }
 
 void SessionWriter::writeSample(const SensorData& d)
 {
-    if (samples_.is_open())
-        samples_ << TelemetryCsv::formatSample(d);
+    if (!samples_.is_open())
+        return;
+    samples_ << TelemetryCsv::formatSample(d);
+    ++sampleCount_;
+}
+
+void SessionWriter::writeEvent(int64_t utcMs, int64_t monoNs, const QString& type, const QJsonObject& data)
+{
+    if (!events_.is_open())
+        return;
+    QJsonObject e = data;
+    e.insert(QStringLiteral("seq"), ++eventCount_);
+    e.insert(QStringLiteral("t_utc"), QString::fromStdString(TelemetryCsv::isoUtc(utcMs)));
+    e.insert(QStringLiteral("t_mono_ns"), qint64(monoNs));
+    e.insert(QStringLiteral("type"), type);
+    events_ << QJsonDocument(e).toJson(QJsonDocument::Compact).toStdString() << '\n';
 }
 
 void SessionWriter::writeError(const SensorData& d, const std::string& detail)
@@ -123,7 +252,7 @@ void SessionWriter::writeError(const SensorData& d, const std::string& detail)
 
 void SessionWriter::flush()
 {
-    for (std::ofstream* s : {&raw_, &samples_, &errors_}) {
+    for (std::ofstream* s : {&raw_, &samples_, &errors_, &events_}) {
         if (s->is_open())
             s->flush();
     }
@@ -131,11 +260,22 @@ void SessionWriter::flush()
 
 void SessionWriter::close()
 {
-    for (std::ofstream* s : {&raw_, &samples_, &errors_}) {
+    close(QDateTime());
+}
+
+void SessionWriter::close(const QDateTime& endUtc)
+{
+    const bool wasSession = samples_.is_open() && !sessionId_.isEmpty();
+    for (std::ofstream* s : {&raw_, &samples_, &errors_, &events_}) {
         if (s->is_open()) {
             s->flush();
             s->close();
         }
         s->clear();
+    }
+    if (wasSession) {
+        endUtc_ = endUtc.toUTC();
+        writeManifest(QStringLiteral("closed"));   // con los archivos ya cerrados y completos
+        endUtc_ = QDateTime();
     }
 }

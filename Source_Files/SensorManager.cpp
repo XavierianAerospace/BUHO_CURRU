@@ -71,6 +71,32 @@ void SensorManager::setQualityRules(const QualityRules& rules)
     m_worker->setQualityRules(rules);
 }
 
+void SensorManager::setSessionOperator(const QString& name)
+{
+    if (m_started || !m_worker)
+        return;
+    m_worker->setSessionOperator(name);
+}
+
+void SensorManager::logEvent(const QString& type, const QJsonObject& data)
+{
+    if (!m_worker)
+        return;
+    if (!m_started || QThread::currentThread() == m_worker->thread()) {
+        m_worker->logEvent(type, data);
+        return;
+    }
+    QMetaObject::invokeMethod(m_worker, [this, type, data] { m_worker->logEvent(type, data); },
+                              Qt::QueuedConnection);
+}
+
+QString SensorManager::sessionId() const
+{
+    QString id;
+    runInWorker([this, &id] { id = m_worker->sessionId(); });
+    return id;
+}
+
 void SensorManager::start()
 {
     if (m_started || m_shutdown || !m_worker)

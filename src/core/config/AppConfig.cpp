@@ -496,6 +496,8 @@ std::pair<double, double> AppConfig::pressureCrit() const
     return {pair.at(0).toDouble(), pair.at(1).toDouble()};
 }
 
+QString AppConfig::sessionOperator() const { return value(QStringLiteral("session.operator")).toString().trimmed(); }
+
 int AppConfig::signalTimeoutMs() const { return value(QStringLiteral("session.signalTimeoutS")).toInt() * 1000; }
 
 bool AppConfig::shellEnabled() const { return value(QStringLiteral("ui.shell")).toBool(); }

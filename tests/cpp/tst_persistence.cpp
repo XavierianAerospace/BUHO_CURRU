@@ -200,6 +200,104 @@ private slots:
         QCOMPARE(next.rows[0].suspectMask, fieldBit(SensorField::Temperature));
     }
 
+    // DAT-18 (Etapa 3): manifest.json describe la sesión desde que se abre
+    // ("open") y, al cerrarla, su fin y lo que contiene ("closed").
+    void manifestDescribesTheSession()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        SessionWriter::Manifest m;
+        m.source = QJsonObject{{"kind", "serial"}, {"port", "COM7"}, {"baud", 57600}};
+        m.operatorName = "Operador de prueba";
+        SessionWriter w;
+        QVERIFY(w.openSession(kStart, m));
+        QVERIFY(QFileInfo::exists(w.directory() + "/events.jsonl"));
+        const QJsonObject open = readJsonObject(w.directory() + "/manifest.json");
+        QCOMPARE(open.value("schema").toString(), QString("buho-session-manifest"));
+        QCOMPARE(open.value("schema_version").toInt(), 1);
+        QCOMPARE(open.value("state").toString(), QString("open"));
+        QCOMPARE(open.value("kind").toString(), QString("live"));
+        QCOMPARE(open.value("session_id").toString(), w.sessionId());
+        QVERIFY(QRegularExpression("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+                    .match(w.sessionId()).hasMatch());
+        QCOMPARE(open.value("started_utc").toString(), QString("2026-11-21T15:30:12.345Z"));
+        QVERIFY(open.value("ended_utc").isNull());
+        QCOMPARE(open.value("source").toObject(), m.source);
+        QCOMPARE(open.value("operator").toString(), m.operatorName);
+        QCOMPARE(open.value("app").toObject().value("name").toString(), QString("BUHO_CURRU"));
+        const QJsonObject files = open.value("files").toObject();
+        QCOMPARE(files.value("raw").toObject().value("name").toString(), QString("raw.log"));
+        QCOMPARE(files.value("samples").toObject().value("format").toString(), QString("buho-samples"));
+        QCOMPARE(files.value("events").toObject().value("version").toInt(), 1);
+        const QJsonObject quality = open.value("quality").toObject();
+        QCOMPARE(quality.value("algorithm").toInt(), QualityRules::kAlgorithmVersion);
+        QCOMPARE(quality.value("sha256").toString(), QualityRules().sha256());
+        QCOMPARE(quality.value("rules").toObject(), QualityRules().toJson());
+
+        w.writeRaw(1, kStart.toMSecsSinceEpoch(), 10, "ok", "a");
+        w.writeRaw(2, kStart.toMSecsSinceEpoch(), 20, "parse_error", "b");
+        w.writeRaw(3, kStart.toMSecsSinceEpoch(), 30, "ok", "c");
+        w.writeSample(sample(1));
+        w.writeEvent(kStart.toMSecsSinceEpoch(), 15, "receiving", QJsonObject{{"enabled", false}});
+        w.close(kStart.addSecs(90));
+        const QJsonObject closed = readJsonObject(w.directory() + "/manifest.json");
+        QCOMPARE(closed.value("state").toString(), QString("closed"));
+        QCOMPARE(closed.value("ended_utc").toString(), QString("2026-11-21T15:31:42.345Z"));
+        QCOMPARE(closed.value("session_id").toString(), open.value("session_id").toString());
+        const QJsonObject counts = closed.value("counts").toObject();
+        QCOMPARE(counts.value("raw_lines").toInt(), 3);
+        QCOMPARE(counts.value("raw_status").toObject(), (QJsonObject{{"ok", 2}, {"parse_error", 1}}));
+        QCOMPARE(counts.value("samples").toInt(), 1);
+        QCOMPARE(counts.value("events").toInt(), 1);
+        w.close();   // un segundo cierre no reescribe el manifiesto
+        QCOMPARE(readJsonObject(w.directory() + "/manifest.json"), closed);
+    }
+
+    // events.jsonl: un objeto JSON por línea con secuencia, hora UTC, reloj
+    // monótono y tipo; los datos del evento no pueden pisar esos campos.
+    void eventsAreJsonLines()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        SessionWriter w;
+        QVERIFY(w.openSession(kStart));
+        w.writeEvent(kStart.toMSecsSinceEpoch(), 5, "session_opened", QJsonObject{{"port", "COM3"}});
+        w.writeEvent(kStart.toMSecsSinceEpoch() + 1500, 1500000000, "link",
+                     QJsonObject{{"state", "open"}, {"type", "otro"}, {"seq", 99}});
+        w.close();
+        const QList<QJsonObject> events = readJsonLines(w.directory() + "/events.jsonl");
+        QCOMPARE(events.size(), 2);
+        QCOMPARE(events[0].value("seq").toInt(), 1);
+        QCOMPARE(events[0].value("type").toString(), QString("session_opened"));
+        QCOMPARE(events[0].value("t_utc").toString(), QString("2026-11-21T15:30:12.345Z"));
+        QCOMPARE(events[0].value("t_mono_ns").toInteger(), qint64(5));
+        QCOMPARE(events[0].value("port").toString(), QString("COM3"));
+        QCOMPARE(events[1].value("seq").toInt(), 2);
+        QCOMPARE(events[1].value("type").toString(), QString("link"));
+        QCOMPARE(events[1].value("t_mono_ns").toInteger(), qint64(1500000000));
+    }
+
+    // Las grabaciones no tienen manifiesto propio (los eventos de la sesión las
+    // anotan); una sesión en una carpeta concreta nunca sobrescribe otra.
+    void recordingsHaveNoManifestAndSessionsAreNeverOverwritten()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        SessionWriter rec;
+        QVERIFY(rec.openRecording(kStart));
+        rec.close();
+        QVERIFY(rec.sessionId().isEmpty());
+        QCOMPARE(filesIn(ws.dataDir() + "/recordings", "*.json").size(), 0);
+
+        SessionWriter w;
+        QString error;
+        QVERIFY(w.openSessionAt(ws.path("convertida"), kStart, SessionWriter::Manifest{}, &error));
+        w.close();
+        QVERIFY(!w.openSessionAt(ws.path("convertida"), kStart, SessionWriter::Manifest{}, &error));
+        QVERIFY(error.contains("no se sobrescribe"));
+        QCOMPARE(readJsonObject(ws.path("convertida/manifest.json")).value("state").toString(), QString("closed"));
+    }
+
     // DAT-07: raw.log guarda cada línea con sus bytes exactos (escape reversible).
     void rawLogKeepsExactBytes()
     {

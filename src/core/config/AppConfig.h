@@ -81,6 +81,7 @@ public:
     std::pair<double, double> pressureWarn() const;
     std::pair<double, double> pressureCrit() const;
     int signalTimeoutMs() const;
+    QString sessionOperator() const;   // vacío: sin operador en el manifiesto
     bool shellEnabled() const;
 
 private:

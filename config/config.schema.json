@@ -143,13 +143,17 @@
     "session": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["signalTimeoutS"],
+      "required": ["signalTimeoutS", "operator"],
       "properties": {
         "signalTimeoutS": {
           "description": "Segundos sin datos tras los que el cronómetro de sesión se detiene y muestra «Señal perdida».",
           "type": "integer",
           "minimum": 1,
           "maximum": 3600
+        },
+        "operator": {
+          "description": "Nombre del operador, que se guarda en el manifest.json de cada sesión (Etapa 3). Vacío: null.",
+          "type": "string"
         }
       }
     },

@@ -31,7 +31,8 @@
     }
   },
   "session": {
-    "signalTimeoutS": 30
+    "signalTimeoutS": 30,
+    "operator": ""
   },
   "ui": {
     "shell": false

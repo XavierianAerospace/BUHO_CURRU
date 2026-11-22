@@ -84,6 +84,7 @@ DataTopic* iniciarServicios(QApplication& a, const AppConfig& config, WindowMana
     auto* manager = new SensorManager(bus, &a);
     manager->setSerialDefaults(config.serialPort(), config.serialBaud());
     manager->setQualityRules(QualityRules::fromConfig(config));   // Etapa 3: reglas por perfil
+    manager->setSessionOperator(config.sessionOperator());
     windows->setSensorManager(manager);
     manager->start();   // hilo de adquisición propio (ARQ-01)
     auto* video = new VideoSubsystem(&a);

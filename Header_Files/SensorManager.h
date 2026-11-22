@@ -40,6 +40,11 @@ public:
     void setSerialDefaults(const QString& portName, int baud);
     // Reglas de calidad (AppConfig, sección quality). Solo antes de start().
     void setQualityRules(const QualityRules& rules);
+    // Operador del manifiesto de cada sesión (session.operator). Solo antes de start().
+    void setSessionOperator(const QString& name);
+    // Anota un evento en la sesión abierta sin esperar al hilo de adquisición.
+    void logEvent(const QString& type, const QJsonObject& data = {});
+    QString sessionId() const;
     // Arranca el hilo de adquisición y abre el puerto configurado.
     void start();
     bool isThreaded() const { return m_started; }

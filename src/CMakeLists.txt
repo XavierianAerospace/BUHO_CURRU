@@ -55,6 +55,22 @@ add_library(buho_storage STATIC
 target_link_libraries(buho_storage PUBLIC buho_core Qt6::Core)
 buho_enable_warnings(buho_storage)
 
+# Commit del árbol al configurar CMake (manifest.json: app.commit). El proyecto no
+# declara un número de versión. Se vuelve a configurar en cada commit o cambio de
+# rama (.git/logs/HEAD); los cambios sin commit no se reflejan.
+set(BUHO_GIT_COMMIT "")
+find_package(Git QUIET)
+if(GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+    execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short=12 HEAD
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        OUTPUT_VARIABLE BUHO_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(EXISTS "${PROJECT_SOURCE_DIR}/.git/logs/HEAD")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/.git/logs/HEAD")
+    endif()
+endif()
+set_source_files_properties(infrastructure/storage/SessionWriter.cpp PROPERTIES
+    COMPILE_DEFINITIONS "BUHO_GIT_COMMIT=\"${BUHO_GIT_COMMIT}\"")
+
 # Adaptadores de hardware y red, en bibliotecas propias para que las pruebas los
 # sustituyan por dobles sin abrir puertos (COM3, TCP 5000).
 add_library(buho_serial STATIC

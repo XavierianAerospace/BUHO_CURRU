@@ -9,6 +9,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -161,6 +163,11 @@ inline bool writeFile(const QString& path, const QByteArray& content)
     return f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(content) == content.size();
 }
 
+inline QJsonObject readJsonObject(const QString& path)
+{
+    return QJsonDocument::fromJson(readAll(path)).object();
+}
+
 // Líneas del archivo en UTF-8, sin la línea vacía final.
 inline QStringList readLines(const QString& path)
 {
@@ -170,6 +177,15 @@ inline QStringList readLines(const QString& path)
     if (!lines.isEmpty() && lines.last().isEmpty())
         lines.removeLast();
     return lines;
+}
+
+// Cada línea de un archivo JSON Lines (events.jsonl).
+inline QList<QJsonObject> readJsonLines(const QString& path)
+{
+    QList<QJsonObject> out;
+    for (const QString& line : readLines(path))
+        out << QJsonDocument::fromJson(line.toUtf8()).object();
+    return out;
 }
 
 inline QFileInfoList filesIn(const QString& dir, const QString& nameFilter)

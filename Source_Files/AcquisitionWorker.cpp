@@ -5,7 +5,22 @@
 
 #include <QDateTime>
 #include <QDebug>
+#include <QFileInfo>
 #include <QTimer>
+
+namespace {
+
+const char* linkName(int state)
+{
+    switch (state) {
+    case AcquisitionWorker::Opening: return "opening";
+    case AcquisitionWorker::Open: return "open";
+    case AcquisitionWorker::Reconnecting: return "reconnecting";
+    default: return "closed";
+    }
+}
+
+} // namespace
 
 AcquisitionWorker::AcquisitionWorker(TelemetryBus* bus, QObject* parent) : QObject(parent), m_bus(bus) {
     m_serialReader = new SerialReader(this);
@@ -56,7 +71,13 @@ void AcquisitionWorker::setLink(LinkState state, const QString& detail) {
     if (m_link == state)
         return;
     m_link = state;
+    logEvent(QStringLiteral("link"), {{"state", linkName(state)}, {"detail", detail}});
     emit linkStateChanged(state, detail);
+}
+
+void AcquisitionWorker::logEvent(const QString& type, const QJsonObject& data) {
+    if (m_sessionActive)
+        m_session.writeEvent(QDateTime::currentMSecsSinceEpoch(), m_sessionClock.nsecsElapsed(), type, data);
 }
 
 void AcquisitionWorker::openPort() {
@@ -98,6 +119,7 @@ bool AcquisitionWorker::setSerial(const QString& portName, int baud) {
     m_retryMs = 1000;
     openPort();
     const bool ok = (m_link == Open);
+    logEvent(QStringLiteral("serial_reconfigured"), {{"port", portName}, {"baud", baud}, {"ok", ok}});
     emit serialReconfigured(portName, baud, ok);
     return ok;
 }
@@ -108,9 +130,17 @@ void AcquisitionWorker::openSessionIfNeeded(const QDateTime& nowUtc) {
     m_sessionActive = true;
     m_seq = 0;
     m_sessionClock.start();
+    // DAT-18: manifiesto con el origen y las reglas de calidad de esta sesión.
+    SessionWriter::Manifest manifest;
+    manifest.source = {{"kind", "serial"}, {"port", currentPort_}, {"baud", currentBaud_}};
+    manifest.operatorName = m_operator;
+    manifest.rules = cleaner.rules();
     QString error;
-    if (m_session.openSession(nowUtc, &error)) {
+    if (m_session.openSession(nowUtc, manifest, &error)) {
         m_flushTimer->start();
+        logEvent(QStringLiteral("session_opened"), {{"port", currentPort_}, {"baud", currentBaud_},
+                                                    {"link", linkName(m_link)}, {"receiving", receivingEnabled_},
+                                                    {"replaying", m_replaying}});
     } else {
         // Sin persistencia la adquisición continúa (las vistas siguen recibiendo
         // datos), pero se informa: nunca se pierde en silencio. Se reintenta en
@@ -120,8 +150,9 @@ void AcquisitionWorker::openSessionIfNeeded(const QDateTime& nowUtc) {
     }
 }
 
-void AcquisitionWorker::closeSession() {
+void AcquisitionWorker::closeSession(const char* reason) {
     m_flushTimer->stop();
+    logEvent(QStringLiteral("session_closed"), {{"reason", reason}});
     m_session.close();
     m_sessionActive = false;
 }
@@ -175,7 +206,7 @@ void AcquisitionWorker::logRaw(const char* status, const QByteArray& payload) {
 }
 
 void AcquisitionWorker::clearData() {
-    closeSession();
+    closeSession("reset");
     vectorData.clear();
     cleaner.reset();
     m_seq = 0;
@@ -188,6 +219,7 @@ void AcquisitionWorker::setReceivingEnabled(bool enabled) {
     if (receivingEnabled_ == enabled)
         return;
     receivingEnabled_ = enabled;
+    logEvent(QStringLiteral("receiving"), {{"enabled", enabled}});
     emit receivingEnabledChanged(enabled);
 }
 
@@ -230,5 +262,5 @@ void AcquisitionWorker::shutdown() {
     m_reconnectTimer->stop();
     m_serialReader->stop();
     setLink(Closed, QString());
-    closeSession();
+    closeSession("shutdown");
 }

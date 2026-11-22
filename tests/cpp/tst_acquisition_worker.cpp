@@ -18,9 +18,11 @@
 #include "BuhoTestSupport.h"
 #include "FakeProbes.h"
 #include "AcquisitionWorker.h"
+#include "core/config/AppConfig.h"
 #include "infrastructure/storage/TelemetryCsv.h"
 
 #include <QElapsedTimer>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QtTest>
 
@@ -364,6 +366,71 @@ private slots:
         QVERIFY(worker.sessionDirectory() != firstSession);
         QCOMPARE(ws.sessions().size(), 2);
         QCOMPARE(worker.getVectorData().back().seq, uint64_t(1));
+    }
+
+    // DAT-18 (Etapa 3): la sesión real lleva manifiesto (origen, operador, reglas
+    // aplicadas) y eventos: recepción, grabación y cierre con su motivo.
+    void sessionHasManifestAndEvents()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        AcquisitionWorker worker(&bus);
+        worker.setSerialDefaults("COM7", 57600);
+        worker.setSessionOperator("  Operador de prueba ");
+        AppConfig config;
+        config.applyObject("perfil", QJsonObject{{"quality", QJsonObject{{"fix", QJsonObject{{"minSats", 6}}}}}}, nullptr);
+        const QualityRules rules = QualityRules::fromConfig(config);
+        QVERIFY(rules.sha256() != QualityRules().sha256());
+        worker.setQualityRules(rules);
+
+        worker.processRawData(frame17() + "\n");
+        const QString dir = worker.sessionDirectory();
+        const QJsonObject open = readJsonObject(dir + "/manifest.json");
+        QCOMPARE(open.value("state").toString(), QString("open"));
+        QCOMPARE(open.value("session_id").toString(), worker.sessionId());
+        QCOMPARE(open.value("source").toObject(), (QJsonObject{{"kind", "serial"}, {"port", "COM7"}, {"baud", 57600}}));
+        QCOMPARE(open.value("operator").toString(), QString("Operador de prueba"));
+        QCOMPARE(open.value("quality").toObject().value("sha256").toString(), rules.sha256());
+
+        worker.setReceivingEnabled(false);
+        worker.processRawData(frame17() + "\n");   // ignorada: solo raw.log
+        worker.setReceivingEnabled(true);
+        worker.logEvent("recording_started", {{"file", "rec_x.csv"}});
+        worker.clearData();
+        worker.logEvent("recording_stopped", {});   // sin sesión abierta: no se anota
+
+        const QJsonObject closed = readJsonObject(dir + "/manifest.json");
+        QCOMPARE(closed.value("state").toString(), QString("closed"));
+        QCOMPARE(closed.value("counts").toObject().value("raw_status").toObject(),
+                 (QJsonObject{{"ok", 1}, {"ignored", 1}}));
+        QCOMPARE(closed.value("counts").toObject().value("samples").toInt(), 1);
+        const QList<QJsonObject> events = readJsonLines(dir + "/events.jsonl");
+        QStringList types;
+        qint64 lastMono = -1;
+        for (const QJsonObject& e : events) {
+            types << e.value("type").toString();
+            QVERIFY(e.value("t_mono_ns").toInteger() >= lastMono);
+            lastMono = e.value("t_mono_ns").toInteger();
+        }
+        QCOMPARE(types, (QStringList{"session_opened", "receiving", "receiving", "recording_started", "session_closed"}));
+        QCOMPARE(events[0].value("port").toString(), QString("COM7"));
+        QCOMPARE(events[1].value("enabled").toBool(), false);
+        QCOMPARE(events[4].value("reason").toString(), QString("reset"));
+        QCOMPARE(closed.value("counts").toObject().value("events").toInt(), 5);
+    }
+
+    void shutdownClosesTheSessionAndSaysWhy()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        AcquisitionWorker worker(&bus);
+        worker.processRawData(frame17() + "\n");
+        const QString dir = worker.sessionDirectory();
+        worker.shutdown();
+        QCOMPARE(readJsonObject(dir + "/manifest.json").value("state").toString(), QString("closed"));
+        QCOMPARE(readJsonLines(dir + "/events.jsonl").last().value("reason").toString(), QString("shutdown"));
     }
 
     // E5 invertida — DAT-02/UI-04: reproducir una sesión v1 conserva la precisión

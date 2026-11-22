@@ -6,6 +6,7 @@
 #include "core/session/SessionClock.h"
 #include <QApplication>
 #include <QDateTime>
+#include <QFileInfo>
 #include <QJsonObject>
 #include <QTimer>
 #include <QDebug>
@@ -127,6 +128,9 @@ void WindowManager::iniciarGrabacion() {
     m_tiempoGrabacion = QTime(0, 0, 0);
     m_timerGrabacion->start(1000);
     m_recording = true;
+    // DAT-18: la grabación queda anotada en los eventos de la sesión.
+    if (m_sensorManager)
+        m_sensorManager->logEvent("recording_started", {{"file", QFileInfo(m_recordingWriter.samplesPath()).fileName()}});
 
     emit recordingStatusChanged(true);
     emit recordingTimerUpdated("00:00:00");
@@ -138,6 +142,8 @@ void WindowManager::detenerGrabacion() {
     m_recordingWriter.close();
     m_timerGrabacion->stop();
     m_recording = false;
+    if (m_sensorManager)
+        m_sensorManager->logEvent("recording_stopped", {{"file", QFileInfo(m_recordingWriter.samplesPath()).fileName()}});
 
     emit recordingStatusChanged(false);
 }
