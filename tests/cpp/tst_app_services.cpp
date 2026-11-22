@@ -13,11 +13,18 @@
 #include "widget.h"
 #include "core/session/SessionClock.h"
 
+#include <QApplication>
+#include <QComboBox>
+#include <QDialog>
+#include <QElapsedTimer>
 #include <QLabel>
 #include <QSignalSpy>
+#include <QTimer>
 #include <QtCharts/QChartView>
 #include <QtCharts/QLineSeries>
 #include <QtTest>
+
+#include <functional>
 
 using namespace buho_test;
 
@@ -62,6 +69,30 @@ bool hasLabelStartingWith(const QWidget& root, const QString& prefix)
         if (l->text().startsWith(prefix))
             return true;
     return false;
+}
+
+// Ejecuta `act` sobre el diálogo modal en cuanto aparezca. Si no aparece en 5 s
+// cierra los diálogos abiertos para que la prueba falle sin quedarse en exec().
+void whenModalDialogShows(std::function<void(QDialog*)> act)
+{
+    auto* timer = new QTimer;
+    QElapsedTimer started;
+    started.start();
+    QObject::connect(timer, &QTimer::timeout, timer, [timer, started, act] {
+        if (auto* dlg = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+            timer->stop();
+            timer->deleteLater();
+            act(dlg);
+        } else if (started.elapsed() > 5000) {
+            timer->stop();
+            timer->deleteLater();
+            const auto tops = QApplication::topLevelWidgets();
+            for (QWidget* w : tops)
+                if (auto* d = qobject_cast<QDialog*>(w))
+                    d->reject();
+        }
+    });
+    timer->start(10);
 }
 
 } // namespace
@@ -138,6 +169,41 @@ private slots:
         QTest::qWait(100);   // nada más en camino
         QVERIFY(!windows.sessionClock()->isRunning());
         QCOMPARE(windows.sessionTimerTexto(), QString("00:00:00"));
+        manager.shutdown();
+    }
+
+    // ARQ-02: el diálogo de puerto serie funciona sin ninguna ventana abierta
+    // (antes era un método de la ventana 2D) y aplica el puerto elegido.
+    void serialDialogWorksWithoutAnyWindow()
+    {
+        serialOpenSucceeds() = true;
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        WindowManager windows;
+        windows.setSensorManager(&manager);
+
+        whenModalDialogShows([](QDialog* dlg) { dlg->reject(); });
+        windows.abrirDialogoSerial();
+        QVERIFY(serialStartCalls().isEmpty());   // cancelar no cambia nada
+
+        bool filled = false;
+        whenModalDialogShows([&filled](QDialog* dlg) {
+            const auto combos = dlg->findChildren<QComboBox*>();   // sistema, puerto, baudios
+            if (combos.size() == 3) {
+                combos[1]->setEditText("COM7");
+                combos[2]->setCurrentIndex(combos[2]->findData(57600));
+                filled = true;
+                dlg->accept();
+            } else {
+                dlg->reject();
+            }
+        });
+        windows.abrirDialogoSerial();
+        QVERIFY(filled);
+        QCOMPARE(serialStartCalls().size(), 1);
+        QCOMPARE(serialStartCalls().last(), (QPair<QString, int>("COM7", 57600)));
+        QCOMPARE(manager.currentPort(), QString("COM7"));
+        QCOMPARE(manager.currentBaud(), 57600);
         manager.shutdown();
     }
 
