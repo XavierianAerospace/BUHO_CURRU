@@ -1,102 +1,100 @@
 #ifndef SENSORMANAGER_H
 #define SENSORMANAGER_H
 
+#include "AcquisitionWorker.h"
 #include "core/telemetry/SensorData.h"
-#include "infrastructure/serial/SerialReader.h"
-#include "core/quality/DataCleaner.h"
-#include "infrastructure/storage/SessionWriter.h"
 
-#include <vector>
-#include <QElapsedTimer>
 #include <QObject>
 #include <QString>
+#include <QThread>
 
-class QTimer;
+#include <vector>
+
 class TelemetryBus;
 
-// Adquisición: puerto serie -> parser estricto -> calidad -> persistencia -> publicación.
+// Servicio de adquisición para la interfaz (Etapa 2, ARQ-01).
 //
-// Cada línea recibida (válida o no) queda en raw.log; cada muestra aceptada, en
-// samples.csv con precisión completa. Los archivos se vacían cada segundo y se
-// cierran al salir de la aplicación (aboutToQuit) o con "Reiniciar".
+// La adquisición (serie -> parser -> calidad -> sesión -> bus) corre en un hilo
+// propio dentro de AcquisitionWorker. Esta fachada vive en el hilo de la GUI,
+// conserva la API anterior y es segura desde ese hilo: las consultas devuelven
+// el estado replicado por señales y las órdenes se ejecutan en el hilo de
+// adquisición (las que devuelven un resultado esperan a que termine).
+//
+// Antes de start() no hay hilo: el trabajador se usa directamente en el hilo que
+// creó la fachada (así lo usan las pruebas que no necesitan hilos).
 class SensorManager : public QObject {
     Q_OBJECT
 
 public:
-    // Publica cada muestra aceptada en `bus` (Etapa 2: inyección por constructor;
-    // antes usaba el singleton DataTopic).
-    explicit SensorManager(TelemetryBus* bus, QObject* parent = nullptr);
-    ~SensorManager();
+    enum LinkState {
+        Closed = AcquisitionWorker::Closed,
+        Opening = AcquisitionWorker::Opening,
+        Open = AcquisitionWorker::Open,
+        Reconnecting = AcquisitionWorker::Reconnecting
+    };
 
-    // Entrada cruda desde SerialReader (una línea, con su terminador).
+    explicit SensorManager(TelemetryBus* bus, QObject* parent = nullptr);
+    ~SensorManager() override;
+
+    // Arranca el hilo de adquisición y abre el puerto configurado.
+    void start();
+    bool isThreaded() const { return m_started; }
+    // Hilo donde corre la adquisición (diagnóstico y pruebas).
+    QThread* acquisitionThread() const;
+
+    // Inyecta una línea como si llegara del puerto (pruebas y simuladores).
     void processRawData(const QByteArray& line);
 
-    // Histórico de muestras de la sesión (o del archivo reproducido).
-    const std::vector<SensorData>& getVectorData() const { return vectorData; }
-
-    quint64 acceptedLines() const { return m_accepted; }
-    quint64 discardedLines() const { return m_discarded; }
-    QString sessionDirectory() const { return m_session.directory(); }
-    bool isReplaying() const { return m_replaying; }
+    std::vector<SensorData> getVectorData() const;   // copia
+    quint64 acceptedLines() const;
+    quint64 discardedLines() const;
+    QString sessionDirectory() const;
+    bool isReplaying() const;
+    QString lastError() const;
     TelemetryBus* bus() const { return m_bus; }
-    QString currentPort() const { return currentPort_; }
-    int currentBaud() const { return currentBaud_; }
-    QString lastError() const { return m_lastError; }
+    QString currentPort() const { return m_port; }
+    int currentBaud() const { return m_baud; }
+    int linkState() const { return m_link; }
 
 public slots:
-    // Reconfigurar puerto/baud en caliente
     bool setSerial(const QString& portName, int baud = 115200);
-
-    // "Reiniciar": cierra la sesión y vacía el histórico. No publica ningún dato.
+    // "Reiniciar": cierra la sesión y vacía el histórico. sessionCleared() llega
+    // a la interfaz después de cualquier muestra anterior.
     void clearData();
-
-    // Habilitar/deshabilitar la recepción. Con la recepción deshabilitada las
-    // líneas se siguen guardando en raw.log con estado "ignored".
     void setReceivingEnabled(bool enabled);
-    bool isReceivingEnabled() const { return receivingEnabled_; }
-
-    // "Ver antiguos": reproduce un CSV (formato v1 o anterior). Si el archivo no
-    // se puede leer devuelve false sin cambiar el estado de recepción.
+    bool isReceivingEnabled() const { return m_receiving; }
     bool loadFromCsv(const QString& path);
-    // Fin de la reproducción: restaura el estado de recepción previo.
     void endReplay();
-
-    // Cierre ordenado (vacía y cierra los archivos). Se llama en aboutToQuit.
+    // Cierre ordenado: vacía y cierra los archivos y detiene el hilo. Se llama
+    // en aboutToQuit y en el destructor (idempotente).
     void shutdown();
 
 signals:
-    // UI: notificar reconfiguración del puerto
     void serialReconfigured(QString port, int baud, bool ok);
-    // Estado real de la recepción (UI-04).
     void receivingEnabledChanged(bool enabled);
-    // Cada muestra aceptada en vivo, con precisión completa (grabación REC).
     void sampleProcessed(const SensorData& sample);
+    void linkStateChanged(int state, const QString& detail);
+    void sessionCleared();
 
 private:
-    void openSessionIfNeeded(const QDateTime& nowUtc);
-    void closeSession();
+    // Ejecuta `f` en el hilo de adquisición y espera su resultado. Tras
+    // shutdown() con hilo no hace nada (las consultas devuelven valores vacíos).
+    template <typename F>
+    void runInWorker(F&& f) const;
 
     TelemetryBus* m_bus = nullptr;
-    SerialReader* m_serialReader = nullptr;
-    std::vector<SensorData> vectorData;
-    DataCleaner cleaner;
-    SessionWriter m_session;
-    QTimer* m_flushTimer = nullptr;
-    QElapsedTimer m_sessionClock;
+    // En el montón: si el hilo no termina a tiempo se abandona en lugar de
+    // destruir un QThread en marcha, que abortaría el proceso.
+    QThread* m_thread = nullptr;
+    AcquisitionWorker* m_worker = nullptr;
+    bool m_started = false;
+    bool m_shutdown = false;
 
-    bool m_sessionActive = false;   // sesión lógica en curso (aunque no se pueda escribir)
-    quint64 m_seq = 0;
-    quint64 m_accepted = 0;
-    quint64 m_discarded = 0;
-
-    // Config actual del puerto
-    QString currentPort_ = QString();
-    int     currentBaud_ = 115200;
-
-    bool receivingEnabled_ = true;
-    bool m_replaying = false;
-    bool m_receivingBeforeReplay = true;
-    QString m_lastError;
+    // Estado replicado (lo actualizan las señales del trabajador).
+    bool m_receiving = true;
+    QString m_port;
+    int m_baud = 115200;
+    int m_link = Closed;
 };
 
 #endif // SENSORMANAGER_H

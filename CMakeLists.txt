@@ -91,6 +91,7 @@ add_subdirectory(src)
 add_library(buho_app STATIC
   Source_Files/widget.cpp
   Source_Files/SensorManager.cpp
+  Source_Files/AcquisitionWorker.cpp
   Source_Files/Graph3DWindow.cpp
   Source_Files/InicioWindow.cpp
   Source_Files/WindowManager.cpp
@@ -103,6 +104,7 @@ add_library(buho_app STATIC
 
   Header_Files/widget.h
   Header_Files/SensorManager.h
+  Header_Files/AcquisitionWorker.h
   Header_Files/Graph3DWindow.h
   Header_Files/InicioWindow.h
   Header_Files/WindowManager.h

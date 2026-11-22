@@ -6,6 +6,7 @@ SerialReader::SerialReader(QObject* parent)
       port_(new QSerialPort(this))
 {
     connect(port_, &QSerialPort::readyRead, this, &SerialReader::onReadyRead);
+    connect(port_, &QSerialPort::errorOccurred, this, &SerialReader::onErrorOccurred);
 }
 
 bool SerialReader::start(const QString& portName, int baud) {
@@ -23,7 +24,7 @@ bool SerialReader::start(const QString& portName, int baud) {
         return false;
     }
 
-    buffer_.clear();
+    framer_.reset();
     return true;
 }
 
@@ -32,13 +33,35 @@ void SerialReader::stop() {
         port_->close();
 }
 
-void SerialReader::onReadyRead() {
-    buffer_.append(port_->readAll());
+bool SerialReader::isOpen() const { return port_->isOpen(); }
 
-    int idx = -1;
-    while ((idx = buffer_.indexOf('\n')) != -1) {
-        QByteArray line = buffer_.left(idx + 1);
-        buffer_.remove(0, idx + 1);
-        emit dataReceived(line); 
+QString SerialReader::errorString() const { return port_->errorString(); }
+
+void SerialReader::onReadyRead() {
+    const LineFramer::Result r = framer_.feed(port_->readAll());
+    for (const QByteArray& line : r.lines)
+        emit dataReceived(line);
+    for (const QByteArray& head : r.overlong)
+        emit lineTooLong(head);
+}
+
+void SerialReader::onErrorOccurred(QSerialPort::SerialPortError error) {
+    switch (error) {
+    case QSerialPort::NoError:
+        return;
+    case QSerialPort::ResourceError:          // dispositivo desconectado
+    case QSerialPort::DeviceNotFoundError:
+    case QSerialPort::PermissionError:
+    case QSerialPort::ReadError: {
+        const QString message = port_->errorString();   // antes de close(), que lo cambia
+        if (port_->isOpen())
+            port_->close();
+        framer_.reset();
+        emit linkError(message, true);
+        return;
+    }
+    default:
+        emit linkError(port_->errorString(), false);
+        return;
     }
 }

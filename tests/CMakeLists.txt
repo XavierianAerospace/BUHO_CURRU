@@ -1,10 +1,11 @@
-# Pruebas (Etapa 0: caracterización; Etapa 1: defectos corregidos; Etapa 2: núcleo).
+# Pruebas (Etapa 0: caracterización; Etapa 1: defectos corregidos; Etapa 2:
+# arquitectura, hilo de adquisición y enlace serie).
 #
 # Las pruebas enlazan las MISMAS bibliotecas que la aplicación (buho_core,
-# buho_storage): no hay copias del código de producción. Los bordes de hardware y
-# red de SensorManager (DataTopic y SerialReader) se sustituyen por dobles de
-# prueba que se enlazan en lugar de los originales: las pruebas nunca abren COM3
-# ni el puerto TCP 5000.
+# buho_storage, buho_publish, buho_app): no hay copias del código de producción.
+# El borde de hardware (SerialReader) se sustituye por un doble que se enlaza en
+# lugar del original: las pruebas nunca abren COM3. DataTopic se prueba real en
+# 127.0.0.1 con un puerto libre, nunca en el 5000.
 
 find_package(Qt6 REQUIRED COMPONENTS Core Network SerialPort Test)
 
@@ -68,6 +69,15 @@ buho_add_qtest(tst_sessionclock
     SOURCES cpp/tst_sessionclock.cpp
     LIBS buho_core)
 
+buho_add_qtest(tst_lineframer
+    SOURCES cpp/tst_lineframer.cpp
+    LIBS buho_core)
+
+# SerialReader REAL en un hilo propio, con un puerto que no existe (nunca COM3).
+buho_add_qtest(tst_serial_reader
+    SOURCES cpp/tst_serial_reader.cpp
+    LIBS buho_serial)
+
 buho_add_qtest(tst_persistence
     SOURCES cpp/tst_persistence.cpp
     LIBS buho_storage)
@@ -77,23 +87,34 @@ buho_add_qtest(tst_datatopic
     SOURCES cpp/tst_datatopic.cpp
     LIBS buho_publish)
 
-# SensorManager real + doble de SerialReader (sin puerto serie). Publica en el
-# TelemetryBus, que las pruebas observan directamente.
+# Adquisición real (AcquisitionWorker y su fachada SensorManager) + doble de
+# SerialReader (sin puerto serie). Publica en el TelemetryBus, que las pruebas
+# observan directamente.
 set(BUHO_SENSORMANAGER_WITH_FAKES
     cpp/fakes/FakeSerialReader.cpp
     cpp/fakes/FakeProbes.h
+    ${BUHO_ROOT}/Source_Files/AcquisitionWorker.cpp
+    ${BUHO_ROOT}/Header_Files/AcquisitionWorker.h
     ${BUHO_ROOT}/Source_Files/SensorManager.cpp
     ${BUHO_ROOT}/Header_Files/SensorManager.h
     ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h)
 
-buho_add_qtest(tst_sensormanager
-    SOURCES cpp/tst_sensormanager.cpp ${BUHO_SENSORMANAGER_WITH_FAKES}
+# El trabajador de adquisición, sin hilos (lógica, persistencia, enlace serie).
+buho_add_qtest(tst_acquisition_worker
+    SOURCES cpp/tst_acquisition_worker.cpp ${BUHO_SENSORMANAGER_WITH_FAKES}
     LIBS buho_storage Qt6::Network Qt6::SerialPort)
-target_include_directories(tst_sensormanager PRIVATE
+target_include_directories(tst_acquisition_worker PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes ${BUHO_ROOT}/Header_Files)
+
+# La fachada con el hilo de adquisición en marcha (ARQ-01).
+buho_add_qtest(tst_acquisition_thread
+    SOURCES cpp/tst_acquisition_thread.cpp ${BUHO_SENSORMANAGER_WITH_FAKES}
+    LIBS buho_storage Qt6::Network Qt6::SerialPort)
+target_include_directories(tst_acquisition_thread PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes ${BUHO_ROOT}/Header_Files)
 
 # Proceso auxiliar que reproduce el ciclo de vida de producción: SensorManager
-# se crea con new y nunca se destruye (main.cpp).
+# arranca su hilo de adquisición y el cierre llega por aboutToQuit (main.cpp).
 add_executable(buho_exit_probe cpp/exit_probe.cpp ${BUHO_SENSORMANAGER_WITH_FAKES})
 target_include_directories(buho_exit_probe PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/support ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes ${BUHO_ROOT}/Header_Files)

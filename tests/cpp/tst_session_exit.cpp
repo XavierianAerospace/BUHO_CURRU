@@ -2,7 +2,8 @@
 //
 // En la Etapa 0 esta prueba fijaba el defecto: al salir sin destruir los objetos
 // el CSV de sesión quedaba en 0 bytes. Ahora SensorManager cierra sus archivos en
-// aboutToQuit y los vacía cada segundo. Se ejecuta buho_exit_probe en un proceso
+// aboutToQuit y los vacía cada segundo; desde la Etapa 2 lo hace en el hilo de
+// adquisición, que se detiene y se espera antes de salir. Se ejecuta buho_exit_probe en un proceso
 // aparte y se revisan los archivos cuando ya terminó:
 //   - cierre normal (QCoreApplication::quit): archivos completos;
 //   - cierre forzado tras 1,5 s: lo vaciado por el temporizador está en disco.

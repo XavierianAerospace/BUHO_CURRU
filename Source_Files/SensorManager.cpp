@@ -1,177 +1,178 @@
 #include "SensorManager.h"
-#include "infrastructure/storage/TelemetryCsv.h"
-#include "core/telemetry/TelemetryParser.h"
-#include "core/bus/TelemetryBus.h"
 
 #include <QCoreApplication>
-#include <QDateTime>
 #include <QDebug>
-#include <QTimer>
+#include <QMetaObject>
 
-SensorManager::SensorManager(TelemetryBus* bus, QObject* parent) : QObject(parent), m_bus(bus) {
-    m_serialReader = new SerialReader(this);
-    connect(m_serialReader, &SerialReader::dataReceived,
-            this, &SensorManager::processRawData);
+SensorManager::SensorManager(TelemetryBus* bus, QObject* parent)
+    : QObject(parent), m_bus(bus), m_thread(new QThread), m_worker(new AcquisitionWorker(bus))
+{
+    m_thread->setObjectName("adquisicion");
+    m_port = m_worker->currentPort();
+    m_baud = m_worker->currentBaud();
 
-    // Vaciado periódico de los archivos de la sesión: tras un cierre forzado se
-    // pierde como máximo el último segundo (DAT-03).
-    m_flushTimer = new QTimer(this);
-    m_flushTimer->setInterval(1000);
-    connect(m_flushTimer, &QTimer::timeout, this, [this]() { m_session.flush(); });
+    // Señales del trabajador -> fachada (encoladas cuando hay hilo propio).
+    connect(m_worker, &AcquisitionWorker::sampleProcessed, this, &SensorManager::sampleProcessed);
+    connect(m_worker, &AcquisitionWorker::sessionCleared, this, &SensorManager::sessionCleared);
+    connect(m_worker, &AcquisitionWorker::receivingEnabledChanged, this, [this](bool enabled) {
+        m_receiving = enabled;
+        emit receivingEnabledChanged(enabled);
+    });
+    connect(m_worker, &AcquisitionWorker::serialReconfigured, this,
+            [this](const QString& port, int baud, bool ok) {
+                m_port = port;
+                m_baud = baud;
+                emit serialReconfigured(port, baud, ok);
+            });
+    connect(m_worker, &AcquisitionWorker::linkStateChanged, this,
+            [this](int state, const QString& detail) {
+                m_link = state;
+                emit linkStateChanged(state, detail);
+            });
 
-    // main.cpp crea este objeto con new y no lo destruye: el cierre ordenado se
-    // engancha a la salida de la aplicación (DAT-03).
+    // main.cpp crea este objeto y lo destruye al final; además se cierra en
+    // cuanto la aplicación empieza a salir, con el hilo de adquisición aún vivo (DAT-03).
     if (QCoreApplication* app = QCoreApplication::instance())
         connect(app, &QCoreApplication::aboutToQuit, this, &SensorManager::shutdown);
-
-#ifdef Q_OS_WIN
-    currentPort_ = "COM3";
-#else
-    currentPort_ = "/dev/pts/3";
-#endif
-    currentBaud_ = 115200;
-
-    QTimer::singleShot(200, this, [this]() {
-        m_serialReader->start(currentPort_, currentBaud_);
-    });
 }
 
-SensorManager::~SensorManager() {
+SensorManager::~SensorManager()
+{
     shutdown();
+    delete m_worker;   // solo si nunca hubo hilo; con hilo ya es nullptr
+    delete m_thread;   // terminado o nunca iniciado; nullptr si se abandonó
 }
 
-bool SensorManager::setSerial(const QString& portName, int baud) {
-    bool ok = false;
-    try {
-        if (m_serialReader) m_serialReader->stop();
-        ok = (m_serialReader && m_serialReader->start(portName, baud));
-        if (ok) {
-            currentPort_ = portName;
-            currentBaud_ = baud;
-        }
-    } catch (...) {
-        ok = false;
+template <typename F>
+void SensorManager::runInWorker(F&& f) const
+{
+    if (!m_worker)
+        return;   // tras shutdown() con hilo: el trabajador ya se destruyó
+    if (!m_started || QThread::currentThread() == m_worker->thread()) {
+        f();      // sin hilo propio (o ya dentro de él)
+        return;
     }
-    emit serialReconfigured(portName, baud, ok);
+    QMetaObject::invokeMethod(m_worker, std::forward<F>(f), Qt::BlockingQueuedConnection);
+}
+
+void SensorManager::start()
+{
+    if (m_started || m_shutdown || !m_worker)
+        return;
+    qRegisterMetaType<SensorData>("SensorData");
+    m_started = true;
+    m_worker->moveToThread(m_thread);
+    connect(m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
+    m_thread->start();
+    QMetaObject::invokeMethod(m_worker, &AcquisitionWorker::start, Qt::QueuedConnection);
+}
+
+QThread* SensorManager::acquisitionThread() const
+{
+    return m_worker ? m_worker->thread() : nullptr;
+}
+
+void SensorManager::processRawData(const QByteArray& line)
+{
+    runInWorker([this, line] { m_worker->processRawData(line); });
+}
+
+std::vector<SensorData> SensorManager::getVectorData() const
+{
+    std::vector<SensorData> copy;
+    runInWorker([this, &copy] { copy = m_worker->getVectorData(); });
+    return copy;
+}
+
+quint64 SensorManager::acceptedLines() const
+{
+    quint64 n = 0;
+    runInWorker([this, &n] { n = m_worker->acceptedLines(); });
+    return n;
+}
+
+quint64 SensorManager::discardedLines() const
+{
+    quint64 n = 0;
+    runInWorker([this, &n] { n = m_worker->discardedLines(); });
+    return n;
+}
+
+QString SensorManager::sessionDirectory() const
+{
+    QString dir;
+    runInWorker([this, &dir] { dir = m_worker->sessionDirectory(); });
+    return dir;
+}
+
+bool SensorManager::isReplaying() const
+{
+    bool replaying = false;
+    runInWorker([this, &replaying] { replaying = m_worker->isReplaying(); });
+    return replaying;
+}
+
+QString SensorManager::lastError() const
+{
+    QString error;
+    runInWorker([this, &error] { error = m_worker->lastError(); });
+    return error;
+}
+
+bool SensorManager::setSerial(const QString& portName, int baud)
+{
+    bool ok = false;
+    runInWorker([this, &ok, portName, baud] { ok = m_worker->setSerial(portName, baud); });
+    if (m_worker) {
+        // Ya aplicado en el trabajador; la señal encolada confirmará lo mismo.
+        m_port = portName;
+        m_baud = baud;
+    }
     return ok;
 }
 
-void SensorManager::openSessionIfNeeded(const QDateTime& nowUtc) {
-    if (m_sessionActive)
-        return;
-    m_sessionActive = true;
-    m_seq = 0;
-    m_sessionClock.start();
-    QString error;
-    if (m_session.openSession(nowUtc, &error)) {
-        m_flushTimer->start();
-    } else {
-        // Sin persistencia la adquisición continúa (las vistas siguen recibiendo
-        // datos), pero se informa: nunca se pierde en silencio. Se reintenta en
-        // la siguiente sesión, no en cada línea.
-        qWarning() << "SensorManager:" << error;
-        m_lastError = error;
-    }
+void SensorManager::clearData()
+{
+    runInWorker([this] { m_worker->clearData(); });
 }
 
-void SensorManager::closeSession() {
-    m_flushTimer->stop();
-    m_session.close();
-    m_sessionActive = false;
-}
-
-void SensorManager::processRawData(const QByteArray& line) {
-    const QDateTime nowUtc = QDateTime::currentDateTimeUtc();
-    openSessionIfNeeded(nowUtc);
-
-    SensorData sample;
-    sample.seq = ++m_seq;
-    sample.rxUtcMs = nowUtc.toMSecsSinceEpoch();
-    sample.rxMonoNs = m_sessionClock.nsecsElapsed();
-
-    QByteArray payload = line;
-    if (payload.endsWith('\n'))
-        payload.chop(1);
-
-    // 0. Bitácora cruda: toda línea recibida, también las que no se procesan (DAT-07).
-    if (!receivingEnabled_) {
-        m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, "ignored", payload);
-        return;
-    }
-    const ParseResult parsed = parseTelemetryLine(payload, sample);
-    m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, parseStatusName(parsed.status), payload);
-    if (parsed.status != ParseStatus::Ok) {
-        // Línea vacía, incompleta o ilegible: queda en raw.log, nunca como datos en cero (DAT-08).
-        ++m_discarded;
-        return;
-    }
-    ++m_accepted;
-
-    // 1. Calidad: marca inválidos y atípicos; no cambia ningún valor (DAT-01/04/05/06).
-    const std::string errorDetail = cleaner.assess(sample);
-    if (!errorDetail.empty())
-        m_session.writeError(sample, errorDetail);
-
-    // 2. Persistencia con precisión completa y tiempos por muestra (DAT-02/09).
-    m_session.writeSample(sample);
-
-    // 3. Historial, grabación (REC) y publicación en el bus (vistas y TCP).
-    vectorData.push_back(sample);
-    emit sampleProcessed(sample);
-    if (m_bus)
-        m_bus->publish(sample);
-}
-
-void SensorManager::clearData() {
-    closeSession();
-    vectorData.clear();
-    cleaner.reset();
-    m_seq = 0;
-    // Sin registro en ceros: el reinicio se comunica a las vistas por
-    // WindowManager::dataResetRequested, no como un dato (DAT-10).
-}
-
-void SensorManager::setReceivingEnabled(bool enabled) {
-    if (receivingEnabled_ == enabled)
-        return;
-    receivingEnabled_ = enabled;
-    emit receivingEnabledChanged(enabled);
+void SensorManager::setReceivingEnabled(bool enabled)
+{
+    runInWorker([this, enabled] { m_worker->setReceivingEnabled(enabled); });
+    m_receiving = enabled;   // la señal encolada confirmará el mismo valor
 }
 
 bool SensorManager::loadFromCsv(const QString& path)
 {
-    const TelemetryCsv::ReadResult file = TelemetryCsv::readFile(path);
-    if (file.rows.empty()) {
-        m_lastError = file.error;
-        return false;
-    }
-
-    // Detén la recepción en vivo mientras se reproduce y recuerda el estado previo
-    // para restaurarlo al salir del modo archivo (UI-04).
-    if (!m_replaying) {
-        m_receivingBeforeReplay = receivingEnabled_;
-        m_replaying = true;
-    }
-    setReceivingEnabled(false);
-
-    vectorData.clear();
-    for (const SensorData& s : file.rows) {
-        vectorData.push_back(s);
-        if (m_bus)
-            m_bus->publish(s);
-    }
-    if (file.skippedLines > 0)
-        qWarning() << "SensorManager: filas ilegibles omitidas en" << path << ":" << file.skippedLines;
-    return true;
+    bool ok = false;
+    runInWorker([this, &ok, path] { ok = m_worker->loadFromCsv(path); });
+    if (ok)
+        m_receiving = false;
+    return ok;
 }
 
-void SensorManager::endReplay() {
-    if (!m_replaying)
+void SensorManager::endReplay()
+{
+    bool receiving = m_receiving;
+    runInWorker([this, &receiving] {
+        m_worker->endReplay();
+        receiving = m_worker->isReceivingEnabled();
+    });
+    m_receiving = receiving;
+}
+
+void SensorManager::shutdown()
+{
+    if (m_shutdown)
         return;
-    m_replaying = false;
-    setReceivingEnabled(m_receivingBeforeReplay);
-}
-
-void SensorManager::shutdown() {
-    closeSession();
+    runInWorker([this] { m_worker->shutdown(); });
+    m_shutdown = true;
+    if (m_started) {
+        m_thread->quit();
+        if (!m_thread->wait(5000)) {
+            qWarning() << "SensorManager: el hilo de adquisición no terminó en 5 s; se abandona";
+            m_thread = nullptr;
+        }
+        m_worker = nullptr;   // se destruye en su hilo (QThread::finished -> deleteLater)
+    }
 }

@@ -115,6 +115,32 @@ private slots:
         manager.shutdown();
     }
 
+    // ARQ-01: con la adquisición en su hilo, las muestras que aún estaban en cola
+    // al pulsar "Reiniciar" llegan antes del aviso de reinicio y no vuelven a
+    // arrancar el cronómetro ni a rellenar las vistas con la sesión cerrada.
+    void resetIsNotUndoneByQueuedSamples()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        WindowManager windows;
+        windows.setSensorManager(&manager);
+        manager.start();
+        const QPointer<SerialReader> reader = lastSerialReader();
+        QVERIFY(reader);
+        QSignalSpy reset(&windows, &WindowManager::dataResetRequested);
+
+        for (int i = 0; i < 50; ++i)
+            emit reader->dataReceived(frame17() + "\n");   // en cola del hilo de adquisición
+        windows.requestReset();
+        QTRY_COMPARE(reset.count(), 1);
+        QTest::qWait(100);   // nada más en camino
+        QVERIFY(!windows.sessionClock()->isRunning());
+        QCOMPARE(windows.sessionTimerTexto(), QString("00:00:00"));
+        manager.shutdown();
+    }
+
     // La reproducción ("Ver antiguos") no hace avanzar el cronómetro de la sesión en vivo.
     void replayDoesNotDriveTheClock()
     {
@@ -159,6 +185,29 @@ private slots:
 
         windows.requestReset();
         QTRY_COMPARE(pointsOf(dashboard, "Roll"), 0);
+        manager.shutdown();
+    }
+
+    // COM-05: el indicador COM muestra el estado real del enlace, también en una
+    // ventana abierta cuando la adquisición ya estaba en marcha.
+    void dashboardShowsTheSerialLinkState()
+    {
+        serialOpenSucceeds() = true;
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        WindowManager windows;
+        windows.setSensorManager(&manager);
+        manager.start();
+        QTRY_COMPARE(manager.linkState(), int(SensorManager::Open));
+
+        Widget dashboard(&windows);   // abierta después de conectar
+        const QString port = manager.currentPort();
+        QVERIFY(hasLabel(dashboard, " " + port));
+        QVERIFY(hasLabel(dashboard, " 115200"));
+
+        serialOpenSucceeds() = false;
+        emit lastSerialReader()->linkError("dispositivo desconectado", true);
+        QTRY_VERIFY(hasLabel(dashboard, " " + port + " (reconectando)"));
         manager.shutdown();
     }
 };

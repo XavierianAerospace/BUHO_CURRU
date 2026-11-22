@@ -13,6 +13,8 @@ add_library(buho_core STATIC
     core/telemetry/SensorData.h
     core/telemetry/TelemetryParser.h
     core/telemetry/TelemetryParser.cpp
+    core/telemetry/LineFramer.h
+    core/telemetry/LineFramer.cpp
     core/quality/DataCleaner.h
     core/quality/DataCleaner.cpp
     core/quality/RangeChecker.h
@@ -44,7 +46,7 @@ add_library(buho_serial STATIC
     infrastructure/serial/SerialReader.cpp
 )
 target_include_directories(buho_serial PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(buho_serial PUBLIC Qt6::Core Qt6::SerialPort)
+target_link_libraries(buho_serial PUBLIC buho_core Qt6::Core Qt6::SerialPort)
 buho_enable_warnings(buho_serial)
 
 add_library(buho_publish STATIC

@@ -36,6 +36,7 @@ int main(int argc, char *argv[]) {
         new DataTopic(bus, &a);
         auto* manager = new SensorManager(bus, &a);
         windows->setSensorManager(manager);
+        manager->start();   // hilo de adquisición propio (ARQ-01)
         windows->setVideoSubsystem(new VideoSubsystem(&a));
 
         if (abrir2D) {

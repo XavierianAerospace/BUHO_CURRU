@@ -21,9 +21,11 @@ namespace buho_test {
 class BusRecorder
 {
 public:
+    // Las muestras se reciben en el hilo que crea el registrador (encoladas si el
+    // bus emite desde el hilo de adquisición).
     explicit BusRecorder(TelemetryBus* bus)
     {
-        m_connection = QObject::connect(bus, &TelemetryBus::samplePublished, [this](const SensorData& s) {
+        m_connection = QObject::connect(bus, &TelemetryBus::samplePublished, &m_context, [this](const SensorData& s) {
             lines << s.serialize();
             samples.push_back(s);
         });
@@ -36,6 +38,7 @@ public:
     std::vector<SensorData> samples;
 
 private:
+    QObject m_context;
     QMetaObject::Connection m_connection;
 };
 

@@ -441,6 +441,23 @@ Widget::Widget(WindowManager* windows, QWidget* parent)
         if (labelCom)  labelCom->setText(QString(" %1%2").arg(port, ok ? "" : " (error)"));
         if (labelBaud) labelBaud->setText(QString(" %1").arg(baud));
     });
+    // Estado del enlace serie (COM-05): abierto, abriendo o reconectando.
+    auto showLink = [this](int state, const QString& detail) {
+        if (!labelCom || labelCom->property("fileMode").toBool()) return;
+        const QString port = m_sensorManager->currentPort();
+        switch (state) {
+        case SensorManager::Open:         labelCom->setText(" " + port); break;
+        case SensorManager::Opening:      labelCom->setText(" " + port + " (abriendo)"); break;
+        case SensorManager::Reconnecting: labelCom->setText(" " + port + " (reconectando)"); break;
+        default:                          labelCom->setText(" " + port + " (cerrado)"); break;
+        }
+        labelCom->setToolTip(detail);
+    };
+    connect(m_sensorManager, &SensorManager::linkStateChanged, this, showLink);
+    // Una ventana abierta con la adquisición ya en marcha muestra el estado actual
+    // (antes quedaba en "—" hasta el siguiente cambio).
+    showLink(m_sensorManager->linkState(), QString());
+    if (labelBaud) labelBaud->setText(QString(" %1").arg(m_sensorManager->currentBaud()));
 
     // === Suscripción al bus de telemetría (Etapa 2, REN-04) ===
     // La muestra llega tipada y con precisión completa: ya no se reparsea el texto

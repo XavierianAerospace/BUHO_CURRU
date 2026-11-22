@@ -53,6 +53,13 @@ void WindowManager::setSensorManager(SensorManager* manager) {
         // Estado de recepción real, también tras "Ver antiguos" (UI-04).
         connect(m_sensorManager, &SensorManager::receivingEnabledChanged,
                 this, &WindowManager::receptionStatusChanged);
+        // "Reiniciar" llega al cronómetro y a las vistas cuando la adquisición
+        // terminó de cerrar la sesión y después de cualquier muestra que aún
+        // estuviera en cola (que, si no, volvería a arrancar el cronómetro).
+        connect(m_sensorManager, &SensorManager::sessionCleared, this, [this] {
+            m_clock->reset();
+            emit dataResetRequested();
+        });
     }
 }
 
@@ -124,10 +131,11 @@ void WindowManager::setSessionTimerText(const QString& text) {
 
 void WindowManager::requestReset() {
     if (m_sensorManager) {
-        m_sensorManager->clearData();
+        m_sensorManager->clearData();   // sessionCleared -> cronómetro a cero y dataResetRequested
+    } else {
+        m_clock->reset();
+        emit dataResetRequested();
     }
-    m_clock->reset();
-    emit dataResetRequested();
 }
 
 void WindowManager::procesarDatos(const SensorData& data) {
