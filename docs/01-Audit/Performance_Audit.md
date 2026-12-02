@@ -28,7 +28,7 @@
 
 Derivado de P1 (cálculo, no medición): con ~8 ms de E/S por muestra en el hilo GUI, el techo teórico es ≈ 120–135 muestras/s **antes** de dibujar nada; a 50 Hz la E/S consumiría ≈ 40 % del hilo GUI.
 
-## 3. CPU y memoria (análisis de código; medición pendiente en la Etapa 5)
+## 3. CPU y memoria (análisis de código; medido en la Etapa 5: ver §8)
 
 | Riesgo | Evidencia | Hallazgo |
 |---|---|---|
@@ -76,3 +76,16 @@ No aplica: no existe configuración Docker (DKR-01). Objetivos para la implement
 | Latencia extremo a extremo | `t_rx_mono` → render (marcadores en logs) | 50 Hz | p95 < 100 ms |
 | Video | fps de entrada vs fps mostrados, frames descartados | 4×30 fps | Descartes = 0 con GUI libre |
 | Cesium | CPU/GPU en reposo y con 10 Hz | Mapa abierto 30 min | Uso en reposo |
+
+## 8. Resultados de la Etapa 5
+
+Medido en la rama `feature/modernizacion`, offscreen, en el equipo de §1 conectado a la red. Detalle y método en [Test_Results §8](../09-Testing/Test_Results.md#8-etapa-5--optimización-2026-12-02).
+
+| Riesgo de §3–§5 | Antes (medido) | Después (medido) |
+|---|---|---|
+| Series 2D sin límite y con animaciones (REN-02) | 1 s de datos a 50 Hz costaba 0,3 s con 1 min de sesión y 0,6–0,76 s con 10 min; +140 MB a los 15 min | Un refresco de las 10 gráficas, 8–12 ms con 1 o 120 min de datos; +20 MB a las 2 h |
+| Actualización de widgets por muestra (§4) | 10 gráficas × (punto, leyenda, ejes) por muestra | Refresco agrupado, 40 Hz como máximo; latencia serie → gráfica p95 77–82 ms (antes 53 ms) |
+| Frames sin contrapresión (REN-05) | +396 MB con la interfaz bloqueada 5 s (4×30 fps) | +4 MB; con 4 flujos reales, 30 fps mostrados por cámara |
+| Trayectoria 3D reconstruida por muestra (REN-03) | O(n) por muestra | Carga por partes y acotada; dibujo sin medir |
+| Cesium dibujando sin parar (REN-07) | `requestRenderMode = false` | `true`, un dibujo por dato; CPU sin medir |
+| Soak 2 h | — | +21,9 MB, 0 muestras perdidas, CPU mediana 33 % de un núcleo sin crecer; episodios en los minutos 4–40 y 52–54 sin causa comprobada |

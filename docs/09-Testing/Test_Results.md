@@ -247,3 +247,55 @@ Commits `bb1a199` (sistema de diseño, avisos y centro de notificaciones) y `cb1
 - **UI-02 completo:** el visor y el mapa Python no envían sus fallos al centro de notificaciones; solo se ve si su proceso cae.
 - **Calibraciones:** ocultas tras `ui.showCalibration` hasta que exista el protocolo de comandos hacia el firmware.
 - La vista 3D (OpenGL) y el video no se prueban offscreen.
+
+## 8. Etapa 5 — optimización (2026-12-02)
+
+Commits `d41ac2d` (optimizaciones y mediciones), en la rama `feature/modernizacion` sin fusionar. Equipo de la auditoría (Intel Core i7-1185G7, 32 GB), Windows 11, Qt 6.7.3 MinGW 11.2, **conectado a la red**. Todas las mediciones de interfaz son **offscreen** (render por software, sin GPU ni sincronización vertical) y con las fuentes del sistema (`QT_QPA_FONTDIR`). La línea base es el código de `2b48e9d` (Etapa 4) con las mismas pruebas, medido en el mismo equipo y el mismo día. Ninguna cifra es una estimación.
+
+**Ventana 2D (REN-02).** Datos sintéticos a 50 Hz que se meten en la ventana 2D (1280×720) tan rápido como los procesa. A los 1, 10, 30, 60 y 120 minutos de datos se mide cuánto tarda en procesar 1 s de telemetría (50 muestras), el redibujado completo (`grab()`) y la memoria privada del proceso. La línea base se cortó por tiempo (600 s de medición) antes de llegar a los 30 minutos.
+
+| Datos en la ventana | Antes: 1 s de datos (p50) | Antes: redibujado p50 | Antes: memoria | Después: un refresco (p50) | Después: redibujado p50 | Después: memoria |
+|---|---|---|---|---|---|---|
+| 1 min, ventana «Máx» | 315–388 ms | 33–39 ms | +17–18 MB | 11,6 ms | 10,5 ms | +7 MB |
+| 10 min, «Máx» | 608–656 ms | 58–63 ms | +95–98 MB | 8,6 ms | 22,0 ms (p95 46,5) | +11 MB |
+| 14,4 min, «Máx» | corte por tiempo | — | +140 MB | — | — | — |
+| 30 min, «Máx» | no se alcanzó | — | — | 9,7 ms | 12,8 ms | +18 MB |
+| 60 min, «Máx» | no se alcanzó | — | — | 11,1 ms | 16,3 ms | +19 MB |
+| 120 min, «Máx» | no se alcanzó | — | — | 8,0 ms | 11,2 ms | +20 MB |
+| 1 min, ventana 60 s | 346 ms | 19 ms | +14 MB | 10,0 ms | 8,0 ms | +3 MB |
+| 10 min, 60 s | 762 ms | 57 ms | +89 MB | 11,9 ms | 8,1 ms | +8 MB |
+| 15,7 min, 60 s | corte por tiempo | — | +142 MB | — | — | — |
+| 120 min, 60 s | no se alcanzó | — | — | 9,9 ms | 7,5 ms | +16 MB |
+
+Antes, cada muestra pasaba por las 10 gráficas y procesar 1 s de datos costaba entre 0,3 s (1 min de sesión) y 0,76 s (10 min): a ese ritmo, la interfaz no habría seguido una sesión de 50 Hz mucho más allá del cuarto de hora. Ahora un refresco de las 10 gráficas cuesta 8–12 ms sin importar la duración, y la memoria se estabiliza en unos +20 MB.
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-123 | Búfer de las gráficas (`tst_view_buffers`, 14 casos) | Memoria acotada (recientes + 2 por cubeta; lo más antiguo se descarta con aviso); lo resumido son muestras reales (mínimo y máximo exactos de cada segundo, un pico de hace 400 s sigue); la reducción da como mucho el máximo de puntos, en orden, dentro del intervalo, con los picos y el último punto; el tiempo no retrocede; el cursor busca en todo el historial. Con 2 h a 50 Hz: 77.314 puntos guardados de 360.000 y **0,14 ms** por gráfica para reducir a 2.000 puntos (0,59 ms antes de usar el resumen por segundo para la ventana «Máx») | ✅ REN-02 |
+| R-124 | Coste según la duración (`tst_gui_frametime`, opcional) | Tabla de arriba: el refresco y la memoria no crecen entre 1 y 120 minutos de datos. El redibujado tiene ruido (una medida de 46,5 ms de p95 a los 10 min en «Máx») | ✅ REN-02 |
+| R-125 | Tiempo de cuadro a 50 Hz (`tst_gui_frametime`, 10 s, redibujado completo cada 16 ms) | Antes: p50 5,6 ms, p95 6,6–6,8 ms; 406–416 cuadros; retraso del bucle p95 17 ms. Después: p50 6,0 ms, p95 7,3–8,6 ms; 506–516 cuadros; retraso del bucle p95 16 ms. Igual de rápido y con el bucle algo más libre (más cuadros en 10 s). La primera ejecución de cada versión dio cifras peores (antes 11,2 / 15,5 ms; después 16,6 / 33,0 ms) que no se repitieron: se toman las ejecuciones emparejadas | ✅ RAS-02 (aproximación offscreen) |
+| R-126 | Latencia de extremo a extremo (serie → gráfica dibujada, 50 Hz) | Antes: p50 36 ms, p95 53 ms (cada muestra se dibujaba al llegar, con el coste de la tabla). Después: **p50 53 ms, p95 77–82 ms**, máx. 99–101 ms. De serie al hilo de la interfaz: p50 15–16 ms, p95 27–28 ms. Periodo de refresco elegido midiendo: 50 ms (20 Hz, el plan proponía 10–20 Hz) daba p95 ≈ 116 ms, fuera del objetivo; 33 ms, 88–99 ms; **25 ms (40 Hz como máximo)**, 77–82 ms. El refresco se hace al llegar la muestra si ya pasó el periodo (flanco de subida); con un temporizador puro la latencia era mayor | ✅ objetivo < 100 ms; ⚠️ más que antes, a cambio de que el coste no crezca |
+| R-127 | Soak en tiempo real (`tst_gui_frametime`, `BUHO_SOAK_MINUTES=120`): adquisición real en su hilo, doble del puerto serie a 50 Hz | 120 min a 50 Hz en tiempo real: 370.069 tramas enviadas y graficadas, **0 perdidas**. Memoria privada +11,8 MB a los 10 min, +18,7 a los 30, +20,3 a los 60 y **+21,9 MB a los 120**: +1,6 MB en la segunda hora (el búfer reciente se llena a los ~22 min; después solo crece el resumen por segundo, una cubeta de 40 B por segundo y gráfica). CPU del proceso: mediana 33,3 % de un núcleo; media 36,8 % en los minutos 2–10 y 32,9 % en los 111–120 (no crece). Redibujado p95: mediana 8,6 ms; retraso del bucle p95: mediana 6 ms. **Episodios** en los minutos 4–40 y 52–54: CPU de hasta 89 %, redibujado p50 de hasta 20 ms (6–7 ms el resto) y retraso del bucle de hasta 2,9 s (minuto 14). Del minuto 55 al 120, estable: CPU 31,5–44,3 %, redibujado p50 6,6–9,0 ms, retraso p95 5–9 ms. El redibujado es el mismo trabajo cada minuto y en los episodios tarda 2,5 veces más: apunta a que el equipo iba más lento (frecuencia o carga externa), pero el registro de Windows no muestra eventos de energía, térmicos ni de análisis en esas horas, así que **la causa no está comprobada** | ✅ memoria y muestras; ⚠️ episodios sin explicar |
+| R-128 | Trayectoria 3D (`tst_view_buffers`) | Estela con las dos últimas muestras; el resto, en orden; con 100.000 muestras y capacidad 64 guarda entre 33 y 64 puntos repartidos de forma uniforme (uno de cada `stride`, potencia de dos) con 12 recargas completas como mucho. La vista 3D añade solo lo nuevo y refresca a 10 Hz. **La vista 3D (OpenGL) no se mide offscreen** | ✅ REN-03 en la lógica; ⚠️ coste de dibujo sin medir |
+| R-129 | Buzón de video (`tst_video_mailbox`) | «El último frame gana»: un aviso por frame pendiente y los reemplazados se cuentan. 4 cámaras a 30 fps con la interfaz bloqueada 5 s: **+4 MB** con el buzón (600 frames, 596 descartados); **+396 MB** con una señal encolada por frame, como antes (control en la misma prueba) | ✅ REN-05 (memoria acotada) |
+| R-130 | 4 cámaras reales (`tst_video_mailbox`, `BUHO_VIDEO_BENCH=1`): 4 ffmpeg 8.1.1 emiten `testsrc` 640×360 a 30 fps (H.264, MPEG-TS por UDP) y los recibe el `VideoSubsystem` de la aplicación | 20 s con la interfaz libre: **29,9–30,1 fps mostrados** por cámara; recibidos 34,4–35,8 fps; 85–118 descartados por cámara (4–6 por segundo). Con la interfaz bloqueada 5 s: +6 MB. Los descartes con la interfaz libre son frames que llegan en el mismo lote del receptor ffmpeg (recibe más de los 30 fps de la fuente); el objetivo «descartes = 0 con la interfaz libre» del Documento 9 §7 **no se cumple tal cual**. Se muestra la frecuencia de la fuente. Falta comprobar con las cámaras reales si esos frames sobrantes son duplicados del filtro `fps=30` | ⚠️ |
+| R-131 | Mapa Cesium (`test_cesium_render.py`): el `script.js` real en Node con un Cesium simulado | El visor se crea con `requestRenderMode` y `maximumRenderTimeChange` infinito; cada dato pide un dibujo; con 2.000 s de datos a 1 Hz se guardan como mucho ~1.100 muestras (estela de 900 s y limpieza cada 200), no 2.000. **No mide la CPU ni la GPU del navegador** | ✅ REN-07 en la lógica; ⚠️ CPU en reposo sin medir |
+| R-132 | Sensibilidad: 18 mutaciones (columna sin mínimo y máximo; cubeta sin extremos; recientes y resumen sin límite; sin el último punto; reducción sin máximo; tiempo hacia atrás; trayectoria sin compactar o sin doblar el paso; buzón que avisa siempre, que se queda con el primero o que no cuenta descartes; gráfica que no sigue los datos; etiquetas sin refrescar; cursor sin historial; Cesium sin pedir dibujo, sin limpiar o dibujando sin parar) | **18/18** detectadas. El cableado del buzón dentro de `VideoSubsystem` solo lo ejerce la medición opcional con ffmpeg (R-130), no una prueba de la suite | ✅ |
+| R-133 | Clon limpio de `d41ac2d` | Configura y compila con 0 avisos en 129 s (a la vez que las mutaciones: no es comparable con R-105); 28/28 entradas de `ctest` y 113/113 pruebas Python; el árbol queda sin cambios | ✅ |
+| R-134 | Totales | C++: 359 casos en 26 suites (las opcionales se omiten sin su variable) más 2 comprobaciones de arquitectura: 28 entradas de `ctest`. Python: 113 | ✅ |
+| R-135 | Estabilidad: `tst_view_buffers`, `tst_video_mailbox`, `tst_app_services`, `tst_dashboard_snapshot` y `tst_main_shell`, 10 veces seguidas | **50/50**: 10 vueltas de cada suite sin un fallo | ✅ |
+
+**Problemas encontrados durante la etapa y corregidos antes de cerrarla:**
+
+- La primera medición de la línea base se cortó a los 300 s: es el límite por función de QtTest («Received a fatal error»), no un fallo del código. Las mediciones largas usan `QTEST_FUNCTION_TIMEOUT`.
+- Con el refresco a 20 Hz con temporizador, la latencia p95 era de 116 ms, por encima del objetivo. Se midió con 33 y 25 ms y con un temporizador de precisión (no cambiaba nada: no era la resolución de 15,6 ms de Windows) y se eligió refrescar con flanco de subida cada 25 ms como mínimo (R-126).
+- Una versión de la medición del coste por duración no incluía el refresco (quedaba para el temporizador, fuera de la medida) y daba 1 ms por segundo de datos. Se añadió la medida explícita de un refresco. Con ella se vio que reducir la ventana «Máx» crecía con la duración (7,6 → 13 ms) y se añadió el resumen por segundo de toda la sesión (R-123).
+
+**Pendiente de validación** (además de lo pendiente de etapas anteriores):
+
+- **Equipo real con pantalla y GPU:** todas las cifras de interfaz son offscreen. RAS-02 (p95 < 16 ms con 50 Hz y 4×30 fps a la vez) no se ha medido con las cámaras dibujándose: el video OpenGL no funciona offscreen.
+- **Vista 3D y video dibujados:** coste de la trayectoria 3D y de la subida de texturas (ahora solo con frame nuevo) sin medir.
+- **Mapa Cesium:** CPU y GPU en reposo y a 10 Hz con el mapa abierto 30 min (Documento 9 §7), sin medir.
+- **ADR-0011:** el buzón está hecho; la evaluación de libav en proceso o de Qt Multimedia (que sí está instalado: `Qt6Multimedia` y el plugin `ffmpegmediaplugin`) y el render moderno (sin `glBegin`) siguen pendientes. COM-08 (modo biblioteca, no compilado) sigue abierto.
+- **REN-09** (tamaño del paquete) pasa a la Etapa 6 (distribución), donde se valida en un equipo limpio.
+- La CI de GitHub no se ha ejecutado (no se ha publicado la rama).

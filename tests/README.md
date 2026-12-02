@@ -28,7 +28,9 @@ Cada prueba indica en su comentario el hallazgo del [registro](../docs/01-Audit/
 | `cpp/tst_dashboard_viewmodel.cpp` | `DashboardViewModel`: lógica de la ventana 2D sin interfaz; eje X en segundos (la ventana de 5 s muestra 5 s) | COD-01, DAT-13 |
 | `cpp/tst_dashboard_snapshot.cpp` | Golden master de la ventana 2D (`fixtures/dashboard_snapshot.txt`, grabado antes de dividirla y regrabado a propósito en la Etapa 3 por el eje de tiempo y el modo archivo) | COD-01, DAT-13 |
 | `cpp/tst_offline_map_smoke.cpp` | **Opcional** (`BUHO_MAP_SMOKE=1`): mapa offline real en `--headless`; puertos dinámicos y árbol de procesos al detenerlo | ARQ-03, COM-12 |
-| `cpp/tst_gui_frametime.cpp` | **Opcional** (`BUHO_GUI_BENCH=1`): tiempo de cuadro de la ventana 2D a 50 Hz, offscreen | Criterio de la Etapa 2 |
+| `cpp/tst_gui_frametime.cpp` | **Opcional** (`BUHO_GUI_BENCH=1`): tiempo de cuadro de la ventana 2D a 50 Hz, coste según la duración de la sesión (hasta 2 h de datos) y latencia serie → gráfica; con `BUHO_SOAK_MINUTES=<n>`, soak en tiempo real con CPU, memoria y retraso del bucle por minuto. Offscreen; las largas necesitan `QTEST_FUNCTION_TIMEOUT` | Criterio de la Etapa 2, REN-02, RAS-02 |
+| `cpp/tst_view_buffers.cpp` | `SeriesBuffer` y `TrajectoryBuffer`: memoria acotada, reducción que conserva extremos reales y el último punto, trayectoria 3D uniforme y acotada | REN-02, REN-03 |
+| `cpp/tst_video_mailbox.cpp` | Buzón de video «el último frame gana» y memoria con la interfaz bloqueada (con un control como antes); con `BUHO_VIDEO_BENCH=1`, 4 flujos reales de ffmpeg recibidos por `VideoSubsystem` | REN-05 |
 | `cpp/tst_persistence.cpp` | `SessionWriter` y `TelemetryCsv`: `raw.log`, `samples.csv` con su columna `quality`, `manifest.json`, `events.jsonl`, grabaciones, lectores de formatos anteriores | DAT-02, DAT-03, DAT-07, DAT-09, DAT-11, DAT-15, DAT-18 |
 | `cpp/tst_session_tools.cpp` | Reproceso determinista de una sesión grabada por la adquisición real (byte a byte), conversor y exportación, ida y vuelta de precisión, `buho_data` por línea de órdenes, y las sesiones de referencia de los esquemas (`fixtures/session_v1`) | TC-REG-02, DAT-14, DAT-18 |
 | `cpp/tst_datatopic.cpp` | `DataTopic` real en 127.0.0.1 con un puerto libre, conectado al bus; cliente que no lee; servidor v1 por TCP | SEG-01, COM-04, COM-03 |
@@ -48,6 +50,7 @@ Cada prueba indica en su comentario el hallazgo del [registro](../docs/01-Audit/
 | `python/test_config_contract.py` | `defaults.json` frente al esquema; ambos visores leen `topic.port` del archivo compartido | COM-09 |
 | `python/test_contract_v1.py` | Referencia v1 generada en C++ frente al esquema publicado; consumidor de referencia | COM-03, COD-04 |
 | `python/test_viewer_security.py` | SRI de Leaflet y ajustes de WebEngine de los visores | SEG-04, SEG-05 |
+| `python/test_cesium_render.py` | `script.js` del mapa en Node con un Cesium simulado: `requestRenderMode`, un dibujo por dato y estela acotada (se omite sin Node.js) | REN-07 |
 | `python/test_session_schema.py` | Sesiones de referencia (generadas en C++) frente a los esquemas de `docs/04-Data/schemas`; el validador `tools/validate_session.py` detecta 18 tipos de error; SHA-256 de las reglas | DAT-14, DAT-18 |
 
 ## Reglas de diseño
@@ -70,7 +73,8 @@ Qt Test escribe la salida en formato TAP: en Windows, su formato de texto se pie
 - La lectura serie real con datos (`SerialReader::onReadyRead`) y la desconexión física del USB necesitan un puerto virtual (com0com o socat) o el hardware: TC-INT-01.
 - `Graph3DWindow` (OpenGL, no se prueba offscreen) y el video. UI-01 y UI-03 siguen verificados leyendo el código.
 - La ventana principal con una persona usándola (prueba de tareas con operadores) y en pantallas reales al 150 % y 200 %: `tst_main_shell` mide offscreen.
-- El tiempo de cuadro en el equipo real: `tst_gui_frametime` es una aproximación offscreen.
+- El tiempo de cuadro en el equipo real: `tst_gui_frametime` es una aproximación offscreen, sin las cámaras dibujándose.
+- El dibujo de la vista 3D y del video (OpenGL) y la CPU del mapa Cesium en el navegador.
 - Los visores con su ventana (pywebview, WebEngine): el mapa se prueba con `--headless` y el visor heredado con pruebas de texto.
 - El `.exe` del visor generado con PyInstaller (DAT-12 en ejecución).
 - Las reglas de calidad con sesiones reales de vuelo o de banco: las pruebas usan señales sintéticas.

@@ -36,7 +36,7 @@
 
 ## Seguimiento de la modernización
 
-Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develop` ni en `main`: mientras no se fusione, estos hallazgos siguen abiertos en esas ramas. Los hallazgos que no aparecen en la tabla siguen abiertos. Evidencias en Test_Results: [§3 Etapa 0](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21), [§4 Etapa 1](../09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21) y [§5 Etapa 2](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22), [§6 Etapa 3](../09-Testing/Test_Results.md#6-etapa-3--modernización-de-datos-2026-11-22) y [§7 Etapa 4](../09-Testing/Test_Results.md#7-etapa-4--modernización-de-interfaces-2026-12-01).
+Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develop` ni en `main`: mientras no se fusione, estos hallazgos siguen abiertos en esas ramas. Los hallazgos que no aparecen en la tabla siguen abiertos. Evidencias en Test_Results: [§3 Etapa 0](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21), [§4 Etapa 1](../09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21) y [§5 Etapa 2](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22), [§6 Etapa 3](../09-Testing/Test_Results.md#6-etapa-3--modernización-de-datos-2026-11-22) y [§7 Etapa 4](../09-Testing/Test_Results.md#7-etapa-4--modernización-de-interfaces-2026-12-01) y [§8 Etapa 5](../09-Testing/Test_Results.md#8-etapa-5--optimización-2026-12-02).
 
 | Hallazgo | Etapa | Estado | Evidencia |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | GIT-03 | E0 | **Resuelto en la rama**: archivos de IDE ignorados y fuera del índice | `aacb195` |
 | SEG-07 | E0 | **Parcial**: binarios, IDE y logs fuera del índice. Siguen en el historial, que no se reescribe por regla del encargo | `aacb195` |
 | GIT-02 | E0 | **Parcial**: tags locales `baseline-2026-11-develop` y `baseline-2026-11-main`, sin publicar. La sincronización de `main` por PR queda pendiente: el usuario pidió no tocar las ramas principales hasta revisar todo | — |
-| PRU-01 | E0 | **Parcial**: la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 4 pasan en local 340 casos C++, 2 comprobaciones de arquitectura y 111 pruebas Python; las de C++ también en un clon limpio (R-120). La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34, R-52, R-53, R-105, R-106, R-120, R-121 |
+| PRU-01 | E0 | **Parcial**: la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 5 pasan en local 359 casos C++, 2 comprobaciones de arquitectura y 113 pruebas Python; las de C++ también en un clon limpio (R-133). La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34, R-52, R-53, R-105, R-106, R-120, R-121, R-133, R-134 |
 | PRU-02 | E0 | **Resuelto en la rama**: herramientas parametrizadas y probadas en `tools/` | `tests/python/test_tools.py` |
 | BLD-03 | E0 | **Parcial**: `CMakePresets.json` verificado en un clon limpio. Falta verlo en la CI de GitHub | R-25, R-26, R-31 |
 | DOC-01 | E0 | **Parcial**: README mínimo. El criterio de aceptación exige que lo valide un integrante nuevo instalando desde cero | `README.md` |
@@ -115,6 +115,11 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | UI-09 | E4 | **Resuelto en la rama**: tokens, QSS generada y tema claro/oscuro guardado | R-109, R-110 |
 | UI-10 | E1, E4 | **Resuelto en la rama**: confirmación al empezar una sesión nueva y al salir con una grabación en curso | R-115 |
 | UI-12 | E4 | **Resuelto en la rama**: puertos reales con su descripción, sin selector de sistema operativo, botón «Actualizar» | `tst_app_services` |
+| REN-02 | E5 | **Resuelto en la rama**: gráficas con memoria acotada (recientes + resumen por segundo de toda la sesión), reducción al ancho de la gráfica, sin animaciones y refresco agrupado (40 Hz como máximo). El refresco cuesta 8–12 ms con 1 o con 120 min de datos; antes, 1 s de datos costaba 0,3–0,76 s y crecía. En 2 h en tiempo real: memoria +21,9 MB, 0 muestras perdidas y CPU sin crecer, con episodios sin explicar (R-127). | R-123, R-124, R-127 · `d41ac2d` |
+| REN-03 | E5 | **Resuelto en la lógica**: trayectoria 3D acotada y cargada por partes (antes, reconstruida entera con cada muestra). El coste de dibujo de la vista 3D (OpenGL) no se ha medido | R-128 · `d41ac2d` |
+| REN-05 | E5 | **Resuelto en la rama**: buzón «el último frame gana» por cámara (+4 MB con la interfaz bloqueada 5 s, +396 MB antes) y textura subida solo con frame nuevo. Con 4 flujos reales se muestran 30 fps por cámara. Render sin `glBegin` pendiente (ADR-0011) | R-129, R-130 · `d41ac2d` |
+| REN-07 | E5 | **Resuelto en el código**: Cesium con `requestRenderMode` y estela acotada a 900 s, comprobado ejecutando `script.js`. Falta medir la CPU en reposo con el mapa abierto | R-131 · `d41ac2d` |
+| REN-08 | E1, E2 | **Resuelto en la rama**: el visor PyWindow ya no importa WebEngine (Etapa 2) y el visor FRECCIA_XAE abre sus CSV una vez por sesión (Etapa 1) | `70eef82`, `e0ce08c` |
 
 ---
 

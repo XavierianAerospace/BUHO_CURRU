@@ -193,6 +193,30 @@ Hallazgos de la etapa: UI-06, UI-09, UI-10 y UI-12 resueltos en la rama; UI-02, 
 | Pruebas | Soak 2 h (memoria estable), 4×30 fps + 50 Hz (frame time), latencia extremo a extremo |
 | Criterios de finalización | Métricas objetivo cumplidas y documentadas en `Test_Results.md` |
 
+**Estado (2026-12-02):** ejecutada en la rama `feature/modernizacion`, que no está fusionada, con lo pendiente que se indica abajo. Commits `d41ac2d` (optimizaciones y mediciones). Resultados en [Test_Results §8](../09-Testing/Test_Results.md#8-etapa-5--optimización-2026-12-02).
+
+| Criterio o métrica | Estado |
+|---|---|
+| Frame time p95 < 16 ms a 50 Hz | ✅ 7,3–8,6 ms offscreen (R-125). ⚠️ Sin las 4 cámaras dibujándose ni en pantalla real |
+| Latencia de extremo a extremo p95 < 100 ms | ✅ 77–82 ms (R-126) |
+| Soak 2 h, memoria estable | ✅ +21,9 MB a las 2 h, +1,6 MB en la segunda hora; 0 muestras perdidas (R-127) |
+| CPU estable (± 10 %) entre el minuto 1 y el 120 (REN-02) | ⚠️ no crece (36,8 % en los minutos 2–10, 32,9 % en los 111–120), pero hubo episodios de hasta 89 % en los minutos 4–40 y 52–54 sin causa comprobada (R-127). Repetir en un equipo controlado |
+| 4×30 fps, descartes = 0 con la interfaz libre | ⚠️ 30 fps mostrados por cámara, pero 4–6 descartes por segundo de frames que llegan en el mismo lote (R-130) |
+| Memoria acotada con la interfaz bloqueada 5 s (REN-05) | ✅ +4 MB (+396 MB antes) y +6 MB con 4 flujos reales (R-129, R-130) |
+| Cesium: uso en reposo | ⏳ `requestRenderMode` y estela acotada comprobados (R-131); CPU sin medir |
+
+| Cambio previsto | Estado en la rama |
+|---|---|
+| Ring buffers y decimación en gráficas | ✅ `SeriesBuffer`: recientes a resolución completa y resumen por segundo (mínimo y máximo reales) de toda la sesión; se dibuja como mucho 2 puntos por columna de píxeles |
+| Refresco agrupado 10–20 Hz | ✅ con un cambio medido: 40 Hz como máximo (25 ms), porque a 20 Hz la latencia p95 era de 116 ms (R-126) |
+| Sin animaciones | ✅ |
+| Trayectoria incremental | ✅ `TrajectoryBuffer` acotado y carga por partes a 10 Hz. ⚠️ Coste de dibujo sin medir (OpenGL) |
+| Video con buzón y render moderno (ADR-0011) | ⚠️ buzón ✅, textura solo con frame nuevo ✅; render sin `glBegin`, libav en proceso y Qt Multimedia ⏳ |
+| Cesium `requestRenderMode` | ✅ y muestras más antiguas que la estela retiradas |
+| Perfilado según Documento 9 §7 | ⚠️ CPU por proceso, memoria, frame time, latencia y video medidos (offscreen); por hilo con WPR o `perf` y Cesium con navegador, no |
+
+Hallazgos de la etapa: REN-02, REN-05 y REN-07 resueltos en la rama (REN-07 sin medir la CPU del navegador); REN-03 resuelto en la lógica, sin medir el dibujo; REN-08 ya estaba resuelto (Etapas 1 y 2); REN-09 pasa a la Etapa 6; COM-07 sin cambios (Etapa 2); COM-08 abierto (modo biblioteca no compilado).
+
 ## Etapa 6 — Distribución
 
 | Campo | Contenido |

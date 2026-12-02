@@ -113,7 +113,7 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 ## ADR-0011
 
 **Título:** Backend de video
-**Estado:** Propuesto (PoC en Etapa 5)
+**Estado:** Propuesto (PoC en Etapa 5). En la Etapa 5 se implementó el buzón de último frame (`FrameMailbox`) sobre el backend CLI actual y la textura se sube solo con frame nuevo ([Test_Results R-129, R-130](../09-Testing/Test_Results.md#8-etapa-5--optimización-2026-12-02)). Siguen sin hacer la interfaz `IVideoSource`, la evaluación de libav en proceso y de Qt Multimedia (instalado) y el render sin OpenGL inmediato
 **Contexto:** Dos backends (libav en proceso / `ffmpeg.exe` CLI); el build actual usa CLI; frames sin contrapresión (REN-05); OpenGL inmediato.
 **Alternativas:** libav en proceso con `AVIOInterruptCB`; CLI supervisado; Qt Multimedia (backend FFmpeg de Qt 6) con `QVideoSink`.
 **Decisión propuesta:** Interfaz `IVideoSource` con libav como principal (FFmpeg LGPL compilado sin GPL) y CLI como respaldo; buzón de último frame; render con `QOpenGLWidget` moderno o `QVideoWidget`. Evaluar Qt Multimedia en la PoC (latencia con `udp://`).
