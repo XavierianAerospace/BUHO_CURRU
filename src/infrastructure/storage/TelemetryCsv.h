@@ -57,6 +57,7 @@ const char* formatId(Format format);
 extern const char kLegacy17Header[];
 std::string formatLegacy17(const SensorData& d, bool keepInvalid);
 
+// Contenido leído de un CSV de telemetría: formato detectado, filas y líneas descartadas.
 struct ReadResult {
     Format format = Format::Unknown;
     std::vector<SensorData> rows;

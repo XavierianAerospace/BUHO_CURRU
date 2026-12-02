@@ -11,6 +11,9 @@ struct AVFormatContext;
 struct AVPacket;
 struct AVCodecParameters;
 
+// Receptor UDP de una cámara, en el hilo de su canal (VideoSubsystem): lanza
+// ffmpeg.exe, que entrega RGB 640×360 a 30 fps por su salida estándar (modo
+// CLI), o lee con libav si se compiló con HAS_FFMPEG.
 class VideoManager : public QObject {
     Q_OBJECT
 public:

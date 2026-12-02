@@ -1,0 +1,125 @@
+# Referencia de configuración
+
+> **Generado** por `tools/gen_config_doc.py` desde `config/config.schema.json`, `config/defaults.json` y
+> `src/core/config/AppConfig.cpp`. No se edita a mano: se regenera, y la prueba `test_docs.py` falla si
+> está desactualizado.
+
+## Cómo se aplica
+
+Cada capa sobrescribe a la anterior (ADR-0008):
+
+1. Valores por defecto (`config/defaults.json`, compilados en la aplicación).
+2. Perfil: `--profile <nombre>` lee `config/profiles/<nombre>.json` junto al ejecutable.
+3. Archivo del usuario: `%APPDATA%\BUHO_CURRU\config.json` (o `--config <ruta>`, o la variable `BUHO_CONFIG`). Solo hace falta escribir las claves que cambian.
+4. Variables de entorno (columna «Variable» de las tablas).
+5. Argumentos `--set clave=valor` (se pueden repetir).
+
+Una clave desconocida, de otro tipo o fuera de sus límites se ignora con un aviso (en el registro y, desde la Etapa 4, en el centro de notificaciones) y se usa el valor de la capa anterior. Los visores Python leen el mismo archivo del usuario.
+
+Esquema: Esquema de config/defaults.json, que debe cumplirlo completo. Los perfiles y el archivo del usuario (%APPDATA%\BUHO_CURRU\config.json o BUHO_CONFIG) son parciales: solo contienen las claves que cambian, con estos mismos tipos y límites. La aplicación ignora con un aviso cualquier clave desconocida, de otro tipo o fuera de rango.
+
+## `version`
+
+Versión del formato. Un archivo con otra versión se ignora entero.
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `version` | integer | `1` | — | — | |
+
+## `serial`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `serial.port` | string | `""` (vacío) | — | `BUHO_SERIAL_PORT` | Puerto serie al iniciar. Vacío: COM3 en Windows y /dev/pts/3 en otros sistemas. El diálogo «Configurar COM» guarda aquí la elección del usuario. |
+| `serial.baud` | integer | `115200` | ≥ 1; ≤ 4000000 | — | Velocidad en baudios (8N1). |
+
+## `topic`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `topic.bind` | string | `"127.0.0.1"` | — | `BUHO_TOPIC_BIND` | Dirección de escucha de la telemetría TCP. Otra distinta de 127.0.0.1 la expone en la red sin autenticación. Variable: BUHO_TOPIC_BIND. |
+| `topic.port` | integer | `5000` | ≥ 0; ≤ 65535 | `BUHO_TOPIC_PORT` | Puerto de la telemetría TCP; también lo leen los visores Python. 0 = lo asigna el sistema. Variable: BUHO_TOPIC_PORT. |
+| `topic.v1Port` | integer | `5010` | ≥ 0; ≤ 65535 | — | Puerto del contrato de telemetría v1 (JSON por línea, ICD §5; misma dirección de escucha). 0 = lo asigna el sistema. |
+
+## `video`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `video.ports` | array | `[5600, 5601, 5602, 5603]` | — | — | Puertos UDP de las cámaras 1 a 4. |
+| `video.ffmpegPath` | string | `""` (vacío) | — | `FRECCIA_FFMPEG_PATH` | Ruta de ffmpeg.exe. Vacío: se busca en el PATH, junto al ejecutable y en C:/ffmpeg/bin. Variable: FRECCIA_FFMPEG_PATH. |
+
+## `viewer`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `viewer.path` | string | `""` (vacío) | — | `BUHO_VIEWER_PATH` | Ruta del visor FRECCIA_XAE.exe. Vacío: junto al ejecutable, en viewers/FRECCIA_XAE (paquete de la Etapa 6) y en Source_Py/dist. Variable: BUHO_VIEWER_PATH. |
+
+## `map`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `map.python` | string | `""` (vacío) | — | — | Intérprete de Python para el mapa offline. Vacío: python del PATH. |
+| `map.script` | string | `""` (vacío) | — | — | Ruta de PyWindow/main.py. Vacío: junto al ejecutable o en el árbol de fuentes. |
+| `map.mbtiles` | string | `""` (vacío) | — | — | Archivo .mbtiles del mapa. Vacío: lo busca el propio mapa (carpeta maps/ y Escritorio). Variable del mapa: FRECCIA_MBTILES_PATH. |
+
+## `data`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `data.dir` | string | `""` (vacío) | — | `BUHO_DATA_DIR` | Carpeta raíz de los datos. Vacío: %LOCALAPPDATA%\BUHO_CURRU. Variable: BUHO_DATA_DIR. |
+
+## `alerts`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `alerts.pressure.warn` | array | `[800, 1200]` | [mín, máx] con mín ≤ máx | `BUHO_PRESSURE_WARN` | Rango normal de presión [mín, máx] en hPa; fuera de él, aviso. Ejemplo para Bogotá, a validar con el equipo: [700, 800]. Variable: BUHO_PRESSURE_WARN="mín,máx". |
+| `alerts.pressure.crit` | array | `[700, 1300]` | [mín, máx] con mín ≤ máx | `BUHO_PRESSURE_CRIT` | Rango [mín, máx] en hPa fuera del cual la presión es crítica. Variable: BUHO_PRESSURE_CRIT. |
+
+## `session`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `session.signalTimeoutS` | integer | `30` | ≥ 1; ≤ 3600 | — | Segundos sin datos tras los que el cronómetro de sesión se detiene y muestra «Señal perdida». |
+| `session.operator` | string | `""` (vacío) | — | — | Nombre del operador, que se guarda en el manifest.json de cada sesión (Etapa 3). Vacío: null. |
+
+## `ui`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `ui.shell` | boolean | `false` | — | — | Ventana principal con navegación por módulos, cabecera y barra de estado (Etapas 2 y 4, pendiente de la prueba con operadores). false: ventanas separadas, como hasta ahora. |
+| `ui.theme` | string | `"dark"` | `dark` · `light` | — | Tema de la interfaz (Etapa 4): dark (por defecto, estación de tierra) o light. Se cambia también desde la interfaz y se guarda en el archivo del usuario. |
+| `ui.showCalibration` | boolean | `false` | — | — | Muestra las acciones «Calibrar acelerómetro/giroscopio» del menú. No hacen nada hasta que exista el protocolo de comandos hacia el firmware [PENDIENTE]; por eso están ocultas por defecto. |
+
+## `quality`
+
+Reglas de calidad (Etapa 3, ADR-0004). Solo MARCAN los valores: ninguno se sustituye. Fuera de rango = inválido (se guarda, no se publica); tasa excesiva, pico o posición sin fix = dudoso (se guarda y se publica marcado). Los valores por defecto son límites físicos generosos pendientes de validar con datos reales de vuelo o de banco. Cada sesión guarda en manifest.json las reglas aplicadas y su SHA-256.
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `quality.rateMinDtS` | number | `0.02` | ≥ 0.001; ≤ 10 | — | Δt mínimo, en segundos, para calcular la tasa. Las líneas llegan en ráfagas por USB: dos muestras recibidas en el mismo milisegundo se comparan como si estuvieran a esta distancia. |
+| `quality.spike.window` | integer | `21` | ≥ 3; ≤ 501 | — | Filtro de Hampel: número de valores crudos válidos anteriores con que se calcula la mediana. Hasta llenarlo no se marca ningún pico. |
+| `quality.spike.k` | number | `4` | ≥ 0.5; ≤ 100 | — | Filtro de Hampel: un valor es pico si \|x − mediana\| > k · máx(1,4826 · MAD, spikeFloor). |
+| `quality.fix.minSats` | integer | `4` | ≥ 0; ≤ 100 | — | Con menos satélites, latitud y longitud se marcan no_fix (se publican marcadas). 0 = sin regla. |
+
+### `quality.fields.<campo>`
+
+- `range`: Rango físico [mín, máx], cerrado. Fuera de él el valor es inválido: se guarda con su marca y no se publica.
+- `maxRate`: Tasa máxima \|Δx\|/Δt en unidades del campo por segundo; por encima, rate_exceeded. 0 = sin regla.
+- `spikeFloor`: Escala mínima del filtro de Hampel, en unidades del campo (evita que un valor constante convierta cualquier cambio en pico). 0 = sin detección de picos.
+
+| Campo | `range` | `maxRate` | `spikeFloor` |
+|---|---|---|---|
+| `lat` | `[-90, 90]` | `0.05` | `1e-05` |
+| `lon` | `[-180, 180]` | `0.05` | `1e-05` |
+| `sats` | `[0, 100]` | `0` | `0` |
+| `hdop` | `[0.01, 1000]` | `0` | `0` |
+| `roll` | `[-360, 360]` | `2000` | `0.5` |
+| `pitch` | `[-360, 360]` | `2000` | `0.5` |
+| `yaw` | `[-360, 360]` | `2000` | `0.5` |
+| `servo1` | `[0, 180]` | `0` | `0` |
+| `servo2` | `[0, 180]` | `0` | `0` |
+| `servo3` | `[0, 180]` | `0` | `0` |
+| `servo4` | `[0, 180]` | `0` | `0` |
+| `alt_rel_m` | `[-50000, 50000]` | `1000` | `0.5` |
+| `press_hpa` | `[0.01, 2000]` | `150` | `0.1` |
+| `temp_c` | `[-50, 85]` | `10` | `0.1` |

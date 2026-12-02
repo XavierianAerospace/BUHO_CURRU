@@ -335,3 +335,31 @@ Commits `0477e32` (paquetes, autodiagnóstico y Docker), `625d594` (longitud de 
 - **Firma Authenticode:** sin certificado; el instalador mostrará la advertencia de SmartScreen.
 - **Numeración de versiones:** 0.6.0 es preliminar.
 - **ffmpeg y mapa offline:** fuera del paquete (licencias y dependencias externas); siguen siendo requisitos del equipo.
+
+## 10. Etapa 7 — documentación (2026-12-02)
+
+Rama `feature/modernizacion` sin fusionar. Criterio de la etapa: «revisión cruzada código↔documentos sin discrepancias; diagramas TO-BE pasan a AS-IS». Estado de cada documento previsto en el [Documento 16 §2.1](../11-Roadmap/Documentation_Plan.md#21-estado-tras-la-etapa-7-2026-12-02).
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-147 | Revisión cruzada automática (`tools/check_docs.py`): enlaces y anclas, rutas citadas, claves de configuración, variables de entorno, presets y pruebas, en todos los Markdown del repositorio | **0 discrepancias** en los documentos vigentes. 38 referencias históricas en los documentos de la auditoría (AS-IS de `develop @ 5b9843f`), la mayoría a archivos que conserva la etiqueta `archive/legacy-2026-11` (lista guardada en `docs/01-Audit/evidence/archived_paths.txt` para la CI, donde la etiqueta no existe) | ✅ |
+| R-148 | Documentos generados desde el código, con `--check` en `test_docs.py` | [Configuración](../08-Deployment/Configuration.md) (esquema, valores por defecto y variables de `AppConfig.cpp`), [Sistema de diseño](../07-UX-UI/Design_System.md) (tokens y contraste WCAG calculado de `Theme.cpp`), inventario de clases del [SDD](../02-Architecture/SDD.md) y [deuda técnica](../11-Roadmap/Technical_Debt.md) (registro de hallazgos y pendientes de este documento): los cuatro al día | ✅ |
+| R-149 | Avisos de la aplicación frente a la guía de [solución de problemas](../10-Maintenance/Troubleshooting.md) | Los 7 orígenes que publica el código (Puerto serie, Telemetría, Almacenamiento, Reproducción, Exportación, Configuración, Proceso externo) tienen su apartado | ✅ |
+| R-150 | Clases documentadas con su responsabilidad | 56 de 56 clases y estructuras de primer nivel; antes de la etapa, 16 no tenían comentario en el código | ✅ |
+| R-151 | Totales | C++: 30/30 entradas de `ctest` (sin cambios de comportamiento en la etapa). Python: 125 (6 nuevas de documentación) | ✅ |
+
+**Problemas encontrados al revisar documentos contra el código, corregidos en la etapa:**
+
+- El esquema de configuración no mencionaba `viewers/FRECCIA_XAE` (Etapa 6) como lugar de búsqueda del visor.
+- `README_MAPA.md` decía que Node.js y TileServer-GL se instalan solos (el mapa solo los busca) y que funciona en Docker, compilado a .exe y en Linux y Mac, sin comprobar (DOC-02).
+- El README principal decía que la aplicación «limpia» los datos: los marca sin corregirlos (ADR-0004).
+- Al escribir el manual de usuario contra el código: para volver a los datos en vivo tras una reproducción hay que pulsar «Reiniciar» o «Nueva sesión…», no «Recibir datos»; el mapa offline se reinicia 2 veces, no 3 como el visor.
+- La primera versión del comprobador dio 33 discrepancias; casi todas eran rutas relativas o abreviadas que él no resolvía. Las reales están en la lista anterior.
+
+**Pendiente de validación:**
+
+- **Manual de usuario con operadores:** nadie del equipo lo ha seguido con la aplicación instalada.
+- **Exactitud de la prosa:** la comprobación automática cubre referencias, no afirmaciones; el SAD, el SDD y los manuales se revisaron leyendo el código.
+- **Seguridad:** `Threat_Model` y `Permissions_Matrix` sin crear.
+- **Versionado:** la política depende de la decisión de numeración.
+

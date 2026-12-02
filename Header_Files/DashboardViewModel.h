@@ -22,6 +22,8 @@
 // §3.1: el color codifica la familia, no la serie).
 enum class ChartFamily { Attitude, Gnss, Environment, Actuators };
 
+// Una gráfica de la ventana 2D: campo, textos, posición en la rejilla, familia
+// (color) y decimales.
 struct ChartSpec {
     SensorField field;
     QString name;      // nombre de la serie y de la leyenda: "Roll"
@@ -33,6 +35,8 @@ struct ChartSpec {
     int decimals;      // cifras decimales de la leyenda y del cursor
 };
 
+// Modelo de la ventana 2D (ver arriba): de cada muestra, qué se dibuja y qué se
+// escribe. Sin widgets.
 class DashboardViewModel {
 public:
     // Las 10 gráficas en el orden de la rejilla (y de asignación de colores).

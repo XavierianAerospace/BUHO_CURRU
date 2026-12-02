@@ -53,6 +53,36 @@
 | Pruebas | `09-Testing/Test_Plan.md`, `Test_Cases.md` | Plan, casos, cobertura, errores conocidos, evidencias | Doc 15 | Por etapa | Trazabilidad requisito→caso→resultado |
 | Complementos | `10-Maintenance/Versioning.md`, `/CHANGELOG.md`, `11-Roadmap/Risk_Register.md`, `Technical_Debt.md`, matriz de trazabilidad | SemVer, Keep a Changelog, riesgos y deuda viva | — | E0 → continua | Actualizados en cada release |
 
+## 2.1 Estado tras la Etapa 7 (2026-12-02)
+
+| Documento previsto | Resultado | Nota |
+|---|---|---|
+| SAD | ✅ [02-Architecture/SAD.md](../02-Architecture/SAD.md) | Vistas AS-IS de la rama y trazabilidad RAS → ADR → componente → prueba. Con 7 apartados, no las 27 secciones del encargo: las que faltan no tendrían contenido propio todavía |
+| SDD | ✅ [02-Architecture/SDD.md](../02-Architecture/SDD.md) | Inventario de clases **generado** (`tools/gen_class_index.py`): 56 de 56 con responsabilidad |
+| C4 | Dentro del SAD (§5.1–§5.3) | No se creó una carpeta aparte para no duplicar diagramas |
+| ICD | Vigente como [ICD](../05-Communication/ICD.md) con versiones 0.1–0.5 | El contrato v1 tiene pruebas de contrato en C++ y Python; la numeración «1.0» se fija con la primera versión publicada |
+| Datos | [Diccionario](../04-Data/Data_Dictionary.md) y esquemas | `Data_Architecture`, `Data_Validation` y `Data_Pipeline` no se crearon: su contenido está en el Diccionario §1.2 y §3 y en el SDD §3–§4 |
+| Seguridad | Vista de seguridad del SAD (§5.7) y [auditoría](../06-Security/Security_Audit.md) | ⏳ `Threat_Model` y `Permissions_Matrix` sin crear: requieren revisar el modo LAN y el video UDP (SEG-03), que no han cambiado |
+| Design System | ✅ [07-UX-UI/Design_System.md](../07-UX-UI/Design_System.md) | **Generado** desde `Theme.cpp` |
+| Manual A — Ejecutable | ✅ [08-Deployment/Main_Executable.md](../08-Deployment/Main_Executable.md) | Instalar, comprobar y desinstalar comprobados; actualizar sin probar |
+| Manual B — Docker | Estado y comandos en el [Documento 14](../08-Deployment/Develop_Docker_Plan.md) | Sin manual aparte: los servicios no se han arrancado |
+| Manual C — Compilación | [Guía de desarrollo §2 y §5](../10-Maintenance/Development.md) | |
+| Manual D — Configuración | ✅ [08-Deployment/Configuration.md](../08-Deployment/Configuration.md) | **Generado** desde el esquema, los valores por defecto y `AppConfig.cpp` |
+| Manual E — Actualización | [Manual A §7](../08-Deployment/Main_Executable.md#7-actualizar) | Sin probar (no hay segunda versión) |
+| Manual F — Recuperación | ✅ [10-Maintenance/Troubleshooting.md](../10-Maintenance/Troubleshooting.md) | Cubre todos los orígenes de aviso del código (lo comprueba `test_docs.py`) |
+| Manual de usuario | ✅ [12-User/User_Manual.md](../12-User/User_Manual.md) | ⏳ Falta validarlo con operadores |
+| Desarrollo y contribución | ✅ [10-Maintenance/Development.md](../10-Maintenance/Development.md) | Una sola guía |
+| Pruebas | [Test_Strategy](../09-Testing/Test_Strategy.md), [tests/README](../../tests/README.md), [Test_Results](../09-Testing/Test_Results.md) | `Test_Plan` y `Test_Cases` no se crearon: repetirían esos tres |
+| CHANGELOG | ✅ [/CHANGELOG.md](../../CHANGELOG.md) | |
+| Riesgos y deuda | ✅ [11-Roadmap/Technical_Debt.md](Technical_Debt.md) | **Generado** desde el registro y los pendientes de Test_Results; los riesgos de cada etapa siguen en el [plan](Modernization_Plan.md) |
+| Versionado | ⏳ | Depende de la decisión de numeración (informe ejecutivo, decisión 8) |
+
+Revisión cruzada: `tools/check_docs.py` comprueba en cada `pytest` que lo citado en los Markdown existe (enlaces,
+anclas, rutas, claves de configuración, variables de entorno, presets y pruebas), y los generadores comprueban que
+sus documentos están al día. Los documentos de la auditoría (01-Audit y los AS-IS de 04–07) se conservan como
+**históricos**: describen `develop @ 5b9843f`; sus rutas desaparecidas se informan aparte (38 referencias, la
+mayoría a archivos que conserva la etiqueta `archive/legacy-2026-11`).
+
 ## 3. Reglas de mantenimiento
 
 1. Todo PR que cambie comportamiento actualiza el documento afectado (casilla en la plantilla de PR).

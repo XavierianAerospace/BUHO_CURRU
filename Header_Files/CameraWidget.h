@@ -11,6 +11,9 @@
 #include <QOpenGLFunctions>
 #include <QMouseEvent>
 
+// Tarjeta de una cámara en el módulo Trayectoria: la imagen (VideoRenderer,
+// OpenGL; la textura se sube solo con un frame nuevo), el estado de la
+// conexión y un vigilante que muestra «✖ SIN VIDEO» si dejan de llegar frames.
 class CameraWidget : public QWidget {
     Q_OBJECT
 public:

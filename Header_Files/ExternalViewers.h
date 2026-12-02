@@ -23,6 +23,7 @@ namespace ExternalViewers {
 // fuentes. Vacío si no se encuentra.
 QString findLegacyViewer(const AppConfig& config);
 
+// Cómo lanzar el mapa offline (o por qué no se puede).
 struct OfflineMap {
     QString python;    // intérprete (map.python o "python" del PATH)
     QString script;    // main.py (map.script, junto al ejecutable o en las fuentes)

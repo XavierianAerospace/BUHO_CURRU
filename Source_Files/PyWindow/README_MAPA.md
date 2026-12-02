@@ -21,9 +21,11 @@ PyQt webview (interfaz)
 
 ## Requisitos
 
-✅ **Instalados automáticamente:**
-- Node.js v24.15.0+
-- TileServer-GL (npm install -g tileserver-gl)
+**Hay que instalarlos antes** (`main.py` los busca, pero no los instala: si falta TileServer-GL, se detiene y
+pide `npm install -g tileserver-gl`; corregido en la Etapa 7, DOC-02):
+- Node.js (observado: v24.15.0)
+- TileServer-GL (`npm install -g tileserver-gl`)
+- Python con Flask y pywebview (`requirements.txt`; versiones con hashes en `requirements.lock.txt`)
 
 ## Estructura
 
@@ -170,11 +172,11 @@ Esta solución es similar a:
 - ✅ ArcGIS field apps
 - ✅ Servidores GIS modernos
 
-Y funciona en:
-- ✅ Windows / Linux / Mac
-- ✅ Local network
-- ✅ Docker
-- ✅ Compilado a .exe
+Dónde se ha comprobado (Etapa 7):
+- Windows: sí, en modo `--headless` con la prueba opcional `tst_offline_map_smoke` (Test_Results R-73, Etapa 2).
+- Linux y Mac: sin comprobar.
+- Docker: el backend del mapa y TileServer-GL tienen `deployment/docker/compose.yaml`, validado pero sin arrancar.
+- Compilado a .exe: no; el paquete de Windows de la Etapa 6 no incluye el mapa offline.
 
 ---
 

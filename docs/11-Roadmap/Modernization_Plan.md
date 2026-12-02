@@ -258,6 +258,15 @@ Hallazgos de la etapa: BLD-01, BLD-04 y REN-09 resueltos en la rama; DEP-01, DEP
 | Esfuerzo | 1 ps de consolidación + mantenimiento continuo |
 | Criterios de finalización | Revisión cruzada código↔documentos sin discrepancias; diagramas TO-BE pasan a AS-IS |
 
+**Estado (2026-12-02):** ejecutada en la rama `feature/modernizacion`, que no está fusionada. Estado de cada documento previsto en el [Documento 16 §2.1](Documentation_Plan.md#21-estado-tras-la-etapa-7-2026-12-02); resultados en [Test_Results §10](../09-Testing/Test_Results.md#10-etapa-7--documentación-2026-12-02).
+
+| Criterio | Estado |
+|---|---|
+| Revisión cruzada código↔documentos sin discrepancias | ✅ en lo comprobable de forma automática: `tools/check_docs.py` da 0 discrepancias en los documentos vigentes y `test_docs.py` lo ejecuta con cada `pytest`; la configuración, el sistema de diseño, el inventario de clases y la deuda técnica se generan desde el código. ⚠️ La exactitud de la prosa (manual de usuario, SAD) se revisó leyendo el código, no de forma automática |
+| Diagramas TO-BE pasan a AS-IS | ✅ las vistas del SAD son AS-IS de la rama; la propuesta (Documento 11) queda rotulada como tal y con un aviso que remite al SAD |
+
+Pendiente: validar el manual de usuario con operadores; `Threat_Model`, `Permissions_Matrix` y la política de versiones.
+
 ## Matriz hallazgo → etapa
 
 | Etapa | Hallazgos |

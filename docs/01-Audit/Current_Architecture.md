@@ -1,5 +1,7 @@
 # Documento 3 — Auditoría arquitectónica: arquitectura actual (AS-IS)
 
+> **Histórico:** describe `develop @ 5b9843f` (2026-11-20). La arquitectura de la rama `feature/modernizacion` está en el [SAD](../02-Architecture/SAD.md).
+
 > Todos los diagramas de este documento describen la **implementación real** de `develop @ 5b9843f`. Las diferencias de `origin/main` se indican explícitamente. Los diagramas de la propuesta están en [Target_Architecture.md](../02-Architecture/Target_Architecture.md) y están rotulados como **PROPUESTA**.
 
 ## 1. Clasificación de la arquitectura

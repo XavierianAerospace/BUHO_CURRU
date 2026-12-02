@@ -1,0 +1,99 @@
+# Guía de desarrollo y contribución
+
+> Rama `feature/modernizacion` (2026-12-02). Para usar la aplicación: [manual de usuario](../12-User/User_Manual.md);
+> para instalarla: [manual de instalación](../08-Deployment/Main_Executable.md). La arquitectura está en el
+> [SAD](../02-Architecture/SAD.md) y el diseño de módulos y clases en el [SDD](../02-Architecture/SDD.md).
+
+## 1. Entorno
+
+| Herramienta | Versión verificada | Nota |
+|---|---|---|
+| Qt | 6.7.3 MinGW 64 bits, con Charts, Data Visualization y SerialPort | Rutas por defecto `C:\Qt`; otras con un `CMakeUserPresets.json` que herede de `windows-mingw-base` |
+| Compilador | MinGW 11.2 de Qt (`C:\Qt\Tools\mingw1120_64`) | Póngalo primero en el `PATH`: en el equipo auditado hay otro `g++` (Strawberry Perl) |
+| CMake / Ninja | 3.30.5 (de Qt) | Los presets necesitan ≥ 3.25 |
+| Python | 3.13 | Visores, herramientas y pruebas Python |
+| Inno Setup | 6.7.3 | Solo para generar el instalador |
+| Node.js | — | Solo para el mapa offline (TileServer-GL) y la prueba `test_cesium_render.py` |
+
+No hay configuración de formato automático (`.clang-format`, `ruff`): siga el estilo del archivo que edite.
+
+## 2. Compilar y probar
+
+```powershell
+$env:PATH = "C:\Qt\Tools\CMake_64\bin;$env:PATH"
+cmake --preset win-release
+cmake --build --preset win-release
+ctest --preset win-release
+python -m pip install -r tests/python/requirements.txt
+python -m pytest tests/python
+```
+
+| Preset | Uso |
+|---|---|
+| `win-debug`, `win-release` | Desarrollo, con pruebas |
+| `ci-windows` | CI: avisos como errores (`BUHO_WARNINGS_AS_ERRORS`) |
+| `win-package`, `ci-package` | Paquetes: sin pruebas, sin la ruta del árbol de fuentes, reproducible |
+
+Pruebas opcionales (se omiten sin su variable): `BUHO_GUI_BENCH=1` (tiempo de cuadro, coste según la duración,
+latencia), `BUHO_SOAK_MINUTES=<n>` (soak en tiempo real), `BUHO_VIDEO_BENCH=1` (4 cámaras con ffmpeg),
+`BUHO_MAP_SMOKE=1` (mapa offline real). Las largas necesitan `QTEST_FUNCTION_TIMEOUT`. Con Qt Test en Windows,
+la salida de texto puede no llegar a la consola: use `-o archivo.txt,txt` o `-o -,tap`. Qué cubre cada prueba:
+[tests/README](../../tests/README.md).
+
+## 3. Estructura
+
+| Carpeta | Contenido |
+|---|---|
+| `src/core` | Núcleo sin interfaz ni E/S (`buho_core`): solo puede incluir la biblioteca estándar, QtCore y el propio núcleo |
+| `src/infrastructure` | Almacenamiento, puerto serie, publicación TCP y procesos externos |
+| `src/tools` | `buho_data` (línea de órdenes) |
+| `Source_Files`, `Header_Files` | Aplicación (`buho_app`): ventanas, módulos, coordinación, video |
+| `Source_Py`, `Source_Files/PyWindow` | Visor FRECCIA_XAE y mapa offline (Python) |
+| `config` | `defaults.json` (compilado en la aplicación) y su esquema |
+| `tests` | `cpp` (Qt Test), `python` (pytest), `fixtures` (sesiones de referencia) |
+| `tools` | Herramientas de datos, de prueba, de empaquetado y de documentación |
+| `cmake`, `packaging`, `deployment` | Paquetes de Windows y servicios Docker |
+| `docs` | Documentación ([índice](../README.md)) |
+
+## 4. Tareas habituales
+
+| Tarea | Pasos |
+|---|---|
+| Añadir una clave de configuración | `config/defaults.json` + `config/config.schema.json` (con `description` y límites) + acceso en `AppConfig`; si lleva variable de entorno, la tabla de `AppConfig.cpp`. Regenere `python tools/gen_config_doc.py`. Lo comprueban `tst_appconfig` y `test_config_contract.py` |
+| Añadir un módulo a la ventana principal | Valor en `MainShell::Module`, fila en `kModules` (icono, título, descripción) y su página en `MainShell::ensurePage`. El atajo `Ctrl+N` sale del orden. Añada el módulo a `tst_main_shell` (tabla de equivalencias y navegación) |
+| Cambiar colores o tipografía | `Source_Files/Theme.cpp` / `Theme.h`. `tst_theme` comprueba el contraste WCAG; regenere `python tools/gen_design_system.py` |
+| Cambiar una regla de calidad | Sección `quality` de la configuración (o un perfil). Cambiar el algoritmo exige subir `QualityRules::kAlgorithmVersion` y actualizar las sesiones de referencia (`tests/fixtures/session_v1`) |
+| Cambiar el formato de sesión o el contrato v1 | Esquemas en `docs/04-Data/schemas` o `docs/05-Communication/schemas`, el [Diccionario](../04-Data/Data_Dictionary.md) o el [ICD](../05-Communication/ICD.md), y las pruebas de contrato (`test_session_schema.py`, `test_contract_v1.py`) |
+| Avisar al operador de un fallo | `WindowManager::notifications()->post(nivel, origen, texto, acción)`. Un origen nuevo necesita su apartado en [Solución de problemas](Troubleshooting.md) (lo comprueba `test_docs.py`) |
+| Añadir o cambiar una clase | Un comentario de responsabilidad justo encima de la clase; regenere `python tools/gen_class_index.py` |
+| Cambiar dependencias Python de los visores | `requirements.txt` del componente, `pip download` y `python tools/lock_requirements.py` (ver su ayuda) |
+
+## 5. Paquetes de Windows
+
+```powershell
+powershell -File tools/package_windows.ps1 -WithViewer
+powershell -File packaging/windows/verify_install.ps1 -Installer out/package/BUHO_CURRU-0.6.0-win64.exe
+```
+
+El primero genera el instalador, el ZIP y `SHA256SUMS.txt` en `out/package/`; el segundo instala, comprueba
+contra el SBOM, ejecuta el autodiagnóstico con un PATH mínimo y desinstala. La raíz del repositorio no puede pasar
+de unos 55 caracteres (Inno Setup y MAX_PATH). Los paquetes son internos mientras ADR-0010 siga abierto. Detalle:
+[Documento 13](../08-Deployment/Main_Build_Plan.md).
+
+## 6. Documentación
+
+- Toda modificación de comportamiento actualiza el documento afectado ([Documento 16 §3](../11-Roadmap/Documentation_Plan.md#3-reglas-de-mantenimiento)).
+- Se **generan** desde el código y no se editan a mano: [Configuración](../08-Deployment/Configuration.md),
+  [Sistema de diseño](../07-UX-UI/Design_System.md) y el inventario de clases del [SDD](../02-Architecture/SDD.md#7-inventario-de-clases).
+- `python tools/check_docs.py` revisa que lo citado en los documentos exista (enlaces, rutas, claves, variables,
+  presets y pruebas); `tests/python/test_docs.py` lo ejecuta junto con los `--check` de los generadores.
+
+## 7. Git
+
+- Trabajo en ramas `feature/...`; `main` y `develop` no se tocan sin revisión (decisión del encargo).
+- Mensajes con el estilo del historial reciente: `tipo(ámbito): resumen` en español (`feat`, `fix`, `perf`,
+  `refactor`, `build`, `docs`, `test`), un commit por incremento con sus pruebas.
+- La CI (`.github/workflows/ci-windows.yml`) compila, ejecuta las pruebas C++ y Python y comprueba que no haya
+  artefactos versionados. `release-windows.yml` genera los paquetes como artefactos. **Ninguno de los dos se ha
+  ejecutado en GitHub**: la rama no se ha publicado.
+- No se reescribe el historial (sin `rebase`, `reset` ni `push --force`).

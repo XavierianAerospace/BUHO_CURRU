@@ -26,6 +26,7 @@ enum class Mode { Dark, Light };
 enum class Family { Attitude, Gnss, Environment, Actuators };
 enum class Level { Off, Ok, Warn, Crit };
 
+// Tokens de color de un tema (docs/07-UX-UI/Design_System.md).
 struct Palette {
     QColor bg, surface, surface2, border;
     QColor text, textMuted;

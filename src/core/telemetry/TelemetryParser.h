@@ -13,6 +13,7 @@
 // con estado ParseError y queda registrada en la bitácora cruda.
 enum class ParseStatus { Ok, Empty, Incomplete, ParseError };
 
+// Resultado de interpretar una línea: estado y, si falló, el primer campo ilegible.
 struct ParseResult {
     ParseStatus status = ParseStatus::Empty;
     int badField = -1;   // índice del primer campo ilegible (ParseError)

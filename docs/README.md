@@ -5,6 +5,18 @@ Lectura recomendada: primero el diagnóstico **AS-IS** (documentos 1–10), desp
 
 **Momento B en curso** (rama `feature/modernizacion`, sin fusionar).
 
+**Documentación vigente de la rama** (Etapa 7):
+
+| Para | Documento |
+|---|---|
+| Usar la aplicación | [Manual de usuario](12-User/User_Manual.md) · [Solución de problemas](10-Maintenance/Troubleshooting.md) |
+| Instalarla | [Manual de instalación](08-Deployment/Main_Executable.md) · [Configuración](08-Deployment/Configuration.md) (generado) |
+| Entender la arquitectura | [SAD](02-Architecture/SAD.md) · [SDD](02-Architecture/SDD.md) · [ADR](02-Architecture/ADRs.md) |
+| Datos e interfaces | [Diccionario de datos](04-Data/Data_Dictionary.md) · [ICD](05-Communication/ICD.md) |
+| Interfaz | [Sistema de diseño](07-UX-UI/Design_System.md) (generado) |
+| Desarrollar | [Guía de desarrollo](10-Maintenance/Development.md) · [pruebas](../tests/README.md) · [resultados](09-Testing/Test_Results.md) |
+| Saber qué falta | [Deuda técnica y pendientes](11-Roadmap/Technical_Debt.md) (generado) · [CHANGELOG](../CHANGELOG.md) |
+
 - **Etapa 0:** añadió [pruebas de caracterización](../tests/README.md), [herramientas de prueba](../tools/README.md), presets de CMake y CI. Resultados en [Test_Results §3](09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21).
 - **Etapa 1:** corrigió los problemas críticos de datos, comunicación, seguridad de red e indicadores. Resultados en [Test_Results §4](09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21); formatos nuevos en [Data_Dictionary §3.1](04-Data/Data_Dictionary.md#31-formatos-de-archivo-desde-la-etapa-1) y en el [ICD 0.2](05-Communication/ICD.md).
 - **Etapa 2:** núcleo `buho_core` con regla de dependencias, bus de telemetría tipado, raíz de composición sin singletons, adquisición en su propio hilo con reconexión del puerto serie, configuración por capas con esquema, procesos externos supervisados (también el mapa offline), ventana principal opcional, ventana 2D dividida y contrato de telemetría v1. Queda pendiente lo que depende de hardware, de decisiones o de una sesión guiada. Resultados en [Test_Results §5](09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22); lo hecho y lo pendiente, en el [plan](11-Roadmap/Modernization_Plan.md#etapa-2--reorganización-arquitectónica); interfaces en el [ICD 0.4](05-Communication/ICD.md).
@@ -13,6 +25,7 @@ Lectura recomendada: primero el diagnóstico **AS-IS** (documentos 1–10), desp
 - **Etapa 4:** sistema de diseño (tokens, QSS generada, tema claro y oscuro con contraste medido, fuentes en puntos), estado con icono y texto, centro de notificaciones con franja de avisos, y ventana principal por módulos (Operación, Trayectoria, Actitud nativa, Visores, Sesiones, Configuración, Diagnóstico) con atajos y todo a 2 clics como máximo; sigue siendo opcional (`ui.shell`). Pendiente: prueba con operadores, escalado en pantallas reales, trayectoria ENU, Cámaras como módulo, i18n. Resultados en [Test_Results §7](09-Testing/Test_Results.md#7-etapa-4--modernización-de-interfaces-2026-12-01).
 - **Etapa 5:** gráficas con memoria acotada, reducción al ancho de pantalla y refresco agrupado (el coste ya no crece con la duración de la sesión), trayectoria 3D incremental, buzón de video con memoria acotada y mapa Cesium que solo dibuja cuando cambia algo; mediciones de coste, latencia, soak y 4 cámaras reales. Pendiente: medir en el equipo real con GPU, la vista 3D y el video dibujados, y la CPU del mapa. Resultados en [Test_Results §8](09-Testing/Test_Results.md#8-etapa-5--optimización-2026-12-02).
 - **Etapa 6:** instalador Inno Setup por usuario y ZIP portable reproducibles con SHA-256, SBOM y avisos de terceros; visor FRECCIA_XAE congelado desde su bloqueo con hashes; autodiagnóstico `--self-test`; servicios del mapa en Docker (validados, sin arrancar). Los paquetes son internos: la licencia (ADR-0010) no está decidida. Resultados en [Test_Results §9](09-Testing/Test_Results.md#9-etapa-6--distribución-2026-12-02).
+- **Etapa 7:** documentación vigente (tabla de arriba), con la referencia de configuración, el sistema de diseño, el inventario de clases y la deuda técnica **generados** desde el código, y una revisión cruzada documentos ↔ código en cada ejecución de pruebas (`tools/check_docs.py`).
 
 Estado de cada hallazgo en el [registro](01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
 

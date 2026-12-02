@@ -26,6 +26,9 @@ struct Notification {
     bool acknowledged = false;
 };
 
+// Centro de notificaciones (Etapa 4, UI-02): guarda los avisos de toda la
+// aplicación, agrupa los repetidos y lleva su reconocimiento. Lo muestran la
+// franja de avisos, la cabecera y el módulo Diagnóstico.
 class NotificationCenter : public QObject {
     Q_OBJECT
 

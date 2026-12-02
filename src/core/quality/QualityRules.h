@@ -37,6 +37,8 @@ struct FieldRule {
     double spikeFloor = 0;
 };
 
+// Reglas de calidad de una sesión (sección `quality`): rangos, tasas, filtro de
+// Hampel y mínimo de satélites; con su SHA-256 para el manifiesto.
 class QualityRules {
 public:
     // Versión del algoritmo. Cambia si cambia la forma de aplicar las reglas

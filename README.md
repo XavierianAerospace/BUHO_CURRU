@@ -3,11 +3,11 @@
 Estación de tierra de telemetría de XavierianAerospace (antes *Atenea_UI*). Aplicación de escritorio Qt 6 / C++17 (`GUI_FRECCIA.exe`) que:
 
 - lee tramas CSV por puerto serie (115200 8N1),
-- las limpia, las guarda en CSV y las grafica en 2D y 3D,
+- las valida y marca los valores dudosos sin corregirlos, guarda cada sesión completa (bitácora cruda y muestras) y las grafica en 2D y 3D,
 - recibe 4 cámaras H.264 por UDP (puertos 5600–5603) mediante FFmpeg,
 - y re-publica la telemetría por TCP en el puerto 5000 para los visores Python (`FRECCIA_XAE`, mapa offline Cesium).
 
-> **Estado:** auditoría integral terminada y modernización en curso por etapas. El diagnóstico y el plan están en [`docs/`](docs/README.md). Empiece por el [informe ejecutivo](docs/00-Overview/Executive_Summary.md).
+> **Estado:** auditoría integral terminada y modernización (Etapas 0–7) hecha en la rama `feature/modernizacion`, sin fusionar. Empiece por el [informe ejecutivo](docs/00-Overview/Executive_Summary.md) o, según lo que necesite: [manual de usuario](docs/12-User/User_Manual.md), [instalación](docs/08-Deployment/Main_Executable.md), [arquitectura](docs/02-Architecture/SAD.md), [guía de desarrollo](docs/10-Maintenance/Development.md) y [lo que falta](docs/11-Roadmap/Technical_Debt.md). Índice completo en [`docs/`](docs/README.md).
 
 ## Requisitos de compilación (Windows)
 

@@ -75,7 +75,7 @@
       "required": ["path"],
       "properties": {
         "path": {
-          "description": "Ruta del visor FRECCIA_XAE.exe. Vacío: junto al ejecutable y en Source_Py/dist. Variable: BUHO_VIEWER_PATH.",
+          "description": "Ruta del visor FRECCIA_XAE.exe. Vacío: junto al ejecutable, en viewers/FRECCIA_XAE (paquete de la Etapa 6) y en Source_Py/dist. Variable: BUHO_VIEWER_PATH.",
           "type": "string"
         }
       }

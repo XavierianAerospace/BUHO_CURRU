@@ -1,0 +1,55 @@
+# Registro de cambios
+
+Formato inspirado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El proyecto todavía no ha
+publicado ninguna versión: la numeración (0.6.0 es preliminar) y la licencia (ADR-0010) están pendientes. El
+detalle de cada etapa, con sus mediciones, está en [Test_Results](docs/09-Testing/Test_Results.md) y el estado
+por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
+
+## [Sin publicar] — rama `feature/modernizacion` (sin fusionar)
+
+### Etapa 7 — Documentación (2026-12-02)
+- SAD, SDD (con inventario de clases generado), manual de usuario, manual de instalación, guía de desarrollo,
+  solución de problemas, referencia de configuración y sistema de diseño generados desde el código, deuda técnica
+  generada desde el registro, y este registro de cambios.
+- `tools/check_docs.py` y `tests/python/test_docs.py`: revisión cruzada documentos ↔ código en cada ejecución de pruebas.
+
+### Etapa 6 — Distribución (2026-12-02; `0477e32`, `625d594`, `9190b7b`)
+- Instalador Inno Setup por usuario y ZIP portable con SHA-256, SBOM CycloneDX y avisos de terceros; el ZIP es
+  reproducible bit a bit desde dos clones del mismo commit.
+- Visor FRECCIA_XAE congelado (onedir) desde bloqueos de dependencias con hashes.
+- `GUI_FRECCIA --self-test=<archivo>`: autodiagnóstico de la instalación sin abrir ventanas.
+- `deployment/docker`: TileServer-GL y backend del mapa (validado, sin arrancar).
+- Corregido: la ruta del logo del visor congelado.
+
+### Etapa 5 — Optimización (2026-12-02; `d41ac2d`)
+- Gráficas con memoria acotada y reducción al ancho de pantalla; refresco agrupado (40 Hz como máximo). El coste
+  ya no crece con la duración de la sesión.
+- Trayectoria 3D incremental y acotada; buzón de video «el último frame gana»; Cesium dibuja solo cuando cambia algo.
+
+### Etapa 4 — Interfaz (2026-12-01; `bb1a199`, `cb11682`)
+- Sistema de diseño con tema claro y oscuro, estados con icono y texto, centro de notificaciones.
+- Ventana principal por módulos (opcional, `ui.shell`) con atajos, cabecera y barra de estado; módulos Actitud,
+  Sesiones, Configuración, Diagnóstico y Visores.
+
+### Etapa 3 — Datos (2026-11-22; `afd8e4b` … `f2ccea6`)
+- Reglas de calidad configurables que marcan sin corregir; sesión v1 con manifiesto y eventos; reproceso
+  determinista, conversor y exportación (`buho_data`); reproducción con reloj, velocidad y control de flujo; eje de
+  tiempo real; esquemas publicados y validador.
+
+### Etapa 2 — Arquitectura (2026-11-22; `8cc66ae` … `d46f085`)
+- Núcleo `buho_core` con regla de dependencias, bus tipado, raíz de composición sin singletons, adquisición en su
+  propio hilo con reconexión, configuración por capas con esquema, procesos externos supervisados, contrato v1.
+
+### Etapa 1 — Problemas críticos (2026-11-21; `eecf83f`, `669cb50`, `e0ce08c`, `3e4b93a`)
+- Sin datos fabricados (0,0, servo 0° → 90°), precisión completa, bitácora cruda, cierre íntegro de sesión,
+  telemetría TCP solo en 127.0.0.1, visores que reensamblan y reconectan, indicadores que solo muestran lo medido.
+
+### Etapa 0 — Red de seguridad (2026-11-21)
+- `.gitignore` y retiro de artefactos del índice, pruebas de caracterización C++ y Python, presets de CMake, CI de
+  Windows, herramientas de prueba e inventario de dependencias.
+
+## Antes de la modernización
+
+Historial de `develop` hasta `5b9843f` (2026-07-20): ventanas 2D y 3D, cuatro cámaras por FFmpeg, publicación TCP,
+visor Python con mapa y modelo STL, mapa offline Cesium. Su estado está descrito en la
+[auditoría](docs/01-Audit/Current_Architecture.md).

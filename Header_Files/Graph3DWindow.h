@@ -33,6 +33,8 @@
 
 class WindowManager;
 
+// Contenedor flotante de las miniaturas de cámara (imagen en imagen): se
+// arrastra con el ratón y el clic derecho ofrece posiciones rápidas.
 class PiPContainer : public QFrame {
     Q_OBJECT
 public:
@@ -96,6 +98,9 @@ private:
     QPoint m_dragStart;
 };
 
+// Módulo Trayectoria («Pantalla 3D»): trayectoria 3D (Q3DScatter; longitud,
+// tiempo y latitud) cargada por partes desde un TrajectoryBuffer, y las cuatro
+// cámaras con modo foco e imagen en imagen.
 class Graph3DWindow : public QWidget {
     Q_OBJECT
 

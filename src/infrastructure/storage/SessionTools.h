@@ -43,6 +43,7 @@ private:
     int m_malformed = 0;
 };
 
+// Resultado de reprocesar, convertir o exportar: éxito, error, avisos y recuentos.
 struct Result {
     bool ok = false;
     QString error;

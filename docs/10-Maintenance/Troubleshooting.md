@@ -1,0 +1,44 @@
+# Solución de problemas
+
+> Estado de la rama `feature/modernizacion` (2026-12-02). Cubre **todos los avisos** que la aplicación publica en
+> su centro de notificaciones (los comprueba `tests/python/test_docs.py`: cada origen que aparece en el código
+> tiene su apartado aquí). Los avisos se ven en la franja bajo la barra superior, en la cabecera de la ventana
+> principal («▲ N avisos») y en el módulo Diagnóstico, y van también al registro.
+
+## 1. Dónde mirar
+
+| Qué | Dónde |
+|---|---|
+| Sesiones (`raw.log`, `samples.csv`, `manifest.json`, `events.jsonl`) | `%LOCALAPPDATA%\BUHO_CURRU\sessions\<inicio UTC>\` (o `data.dir`) |
+| Grabaciones del botón Grabar | `%LOCALAPPDATA%\BUHO_CURRU\recordings\` |
+| Registro de los visores externos | `%LOCALAPPDATA%\BUHO_CURRU\logs\visor.log` y `mapa.log` |
+| Configuración del usuario | `%APPDATA%\BUHO_CURRU\config.json` ([referencia](../08-Deployment/Configuration.md)) |
+| Estado de la instalación | `GUI_FRECCIA.exe --self-test=informe.txt` (no abre ventanas; código 0 si no falta nada imprescindible) |
+
+## 2. Avisos de la aplicación
+
+| Origen | Nivel | Mensaje | Qué significa | Qué hacer |
+|---|---|---|---|---|
+| Puerto serie | ▲ Aviso | «COMx no responde; se reintenta solo» | El puerto no abre o el dispositivo se desconectó | La aplicación reintenta cada 1, 2, 4 y luego 8 s. Revise el cable USB y la radio; si el puerto cambió de nombre, elija otro en «Configurar puerto serie…» (o en Configuración) |
+| Puerto serie | ✔ Normal | «COMx abierto de nuevo» | Se recuperó el enlace | Nada |
+| Puerto serie | ▲ Aviso | «No se pudo abrir COMx; se seguirá intentando» | Se aplicó un puerto que no abre | Pruebe otro puerto o reconecte el dispositivo |
+| Telemetría | ▲ Aviso | «Sin datos desde hace N s» | No llega ninguna trama válida desde hace `session.signalTimeoutS` (30 s por defecto); el cronómetro se detiene | Compruebe la radio, el puerto y que la recepción no esté en pausa (F5 / «Recibir datos») |
+| Almacenamiento | ✖ Crítico | «No se pueden guardar los datos de la sesión: …» | Falló la escritura de la sesión; la adquisición sigue | Libere espacio o cambie `data.dir` a una carpeta escribible |
+| Reproducción | ▲ Aviso | «No se pudo reproducir <archivo>: …» | El archivo no tiene un formato reconocido o no se puede leer; la recepción en vivo no cambia | Elija un `samples.csv`, una grabación `rec_*.csv` o un CSV de los formatos anteriores |
+| Exportación | ✔ / ▲ | «N muestras exportadas a …» o el motivo del fallo | Resultado de «Exportar CSV de 17 columnas…» en Sesiones | Si falla: la sesión no tiene `samples.csv` o el destino ya existe o no es escribible |
+| Configuración | ▲ Aviso | El aviso del archivo de configuración (clave desconocida, tipo o límites) | Esa clave se ignora y se usa el valor de la capa anterior | Corrija `config.json` según la [referencia](../08-Deployment/Configuration.md) |
+| Configuración | ▲ Aviso | «No se pudo guardar el puerto: …» | El puerto se aplicó pero no quedó guardado | Revise los permisos de `%APPDATA%\BUHO_CURRU` |
+| Proceso externo | ✖ Crítico | «El proceso «visor» (o «mapa») terminó con error: …» y la ruta de su registro | El visor o el mapa se cerró con error; el supervisor lo reinicia (hasta 3 veces el visor y 2 el mapa) | Lea `logs\visor.log` o `logs\mapa.log`. Si solo se abrió el mapa o el visor, además aparece un diálogo |
+
+## 3. Otros problemas
+
+| Síntoma | Causa probable | Qué hacer |
+|---|---|---|
+| Visores: «No se encontró FRECCIA_XAE (clave viewer.path o variable BUHO_VIEWER_PATH)» | El visor no está junto al ejecutable, en `viewers\FRECCIA_XAE` ni en `Source_Py\dist` | Indique la ruta con `viewer.path` o genere el paquete con el visor (`tools/package_windows.ps1 -WithViewer`) |
+| Visores: «No se encontró Python…» o «No se encontró el mapa offline…» | El mapa offline necesita Python con Flask y pywebview, `PyWindow/main.py`, TileServer-GL y un `.mbtiles` | Ver [README_MAPA](../../Source_Files/PyWindow/README_MAPA.md) y las claves `map.*` |
+| Cámaras con «✖ SIN VIDEO» | No llegan frames: ffmpeg no está (el paquete no lo incluye) o no hay flujo en el puerto UDP | `--self-test` dice si encuentra ffmpeg; indique `video.ffmpegPath` o `FRECCIA_FFMPEG_PATH`. Puertos: `video.ports` (5600–5603) |
+| Vista 3D o cámaras en negro | Sin contexto OpenGL | `--self-test` informa de la versión de OpenGL. El paquete lleva `opengl32sw.dll` (OpenGL por software) para equipos sin controlador |
+| Una sesión tiene `"state": "open"` en `manifest.json` | La aplicación no se cerró de forma ordenada (cierre forzado, corte de luz) | Los datos escritos hasta el último vaciado (como mucho 1 s) están en `samples.csv` y `raw.log`; `buho_data reprocess` rehace `samples.csv` desde `raw.log`. La recuperación guiada al arrancar no existe todavía |
+| Muchas muestras marcadas `rate_exceeded` o `spike` | Las reglas de calidad por defecto no están validadas con datos reales; con el simulador, que genera valores aleatorios, es normal | Ajuste la sección `quality` (o un perfil). Marcar no cambia ni borra ningún valor |
+| El empaquetado falla con «La ruta más larga del paquete tendría … caracteres» | Inno Setup no abre rutas de 260 caracteres o más | Clone el repositorio en una carpeta más corta (raíz de 55 caracteres como mucho) |
+| «Calibrar acelerómetro» o «Calibrar giroscopio» no hacen nada | No existe todavía el protocolo de comandos hacia el firmware | Están ocultas salvo con `ui.showCalibration` |

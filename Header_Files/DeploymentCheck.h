@@ -18,6 +18,7 @@ namespace DeploymentCheck {
 
 enum class Status { Ok, Warning, Failed };
 
+// Una comprobación del autodiagnóstico: nombre, resultado y detalle.
 struct Item {
     QString name;
     Status status = Status::Ok;

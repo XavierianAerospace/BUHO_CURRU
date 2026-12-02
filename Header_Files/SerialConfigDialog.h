@@ -17,6 +17,7 @@ class SensorManager;
 // SensorManager::setSerial (que emite serialReconfigured para las vistas).
 namespace SerialConfigDialog {
 
+// Lo que eligió el usuario en el diálogo del puerto serie y si el puerto abrió.
 struct Result {
     bool accepted = false;   // el usuario aceptó un puerto y una velocidad válidos
     QString port;

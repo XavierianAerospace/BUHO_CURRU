@@ -1,5 +1,7 @@
 # Documento 11 — Arquitectura objetivo (TO-BE) — **PROPUESTA**
 
+> **Etapa 7 (2026-12-02):** lo implementado está descrito, con vistas AS-IS, en el [SAD](SAD.md). Este documento se conserva como la propuesta de la auditoría; sus diagramas siguen rotulados PROPUESTA y no se actualizan.
+
 > Todo este documento es una **propuesta sujeta a aprobación** (Momento B). Se deriva de los hallazgos del [registro](../01-Audit/Findings_Register.md) y de los componentes que existen hoy; no introduce funciones nuevas salvo las necesarias para corregir defectos (estado real, configuración, diagnóstico).
 
 ## 1. Requisitos arquitectónicamente significativos
