@@ -11,6 +11,9 @@
 #include <QElapsedTimer>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QDir>
+#include <QFileInfo>
+#include <QTemporaryDir>
 #include <QThread>
 #include <QUdpSocket>
 #include <QtTest>
@@ -84,6 +87,33 @@ private slots:
         QVERIFY(VideoManager::cliInputUrl("", 5602).contains("localaddr=127.0.0.1&"));   // vacío: el valor seguro
         for (const char* option : {"buffer_size=1048576", "fifo_size=10000", "overrun_nonfatal=1"})
             QVERIFY(local.contains(QLatin1String(option)));   // las opciones de recepción de antes
+    }
+
+    // SEG-06: la ruta configurada y el ffmpeg junto a la aplicación ganan al del
+    // PATH (antes, cualquier ffmpeg.exe de una carpeta del PATH lo suplantaba).
+    void ffmpegNextToTheAppWinsOverThePath()
+    {
+        const QString bundled = QDir(QCoreApplication::applicationDirPath()).filePath("ffmpeg.exe");
+        if (QFileInfo::exists(bundled))
+            QSKIP("Ya hay un ffmpeg.exe junto al ejecutable de la prueba");
+        QTemporaryDir dir;
+        const QString onPath = dir.filePath("ffmpeg.exe");
+        QFile(onPath).open(QIODevice::WriteOnly);
+        const QByteArray oldPath = qgetenv("PATH");
+        qputenv("PATH", QDir::toNativeSeparators(dir.path()).toLocal8Bit() + ";" + oldPath);
+        QCOMPARE(QFileInfo(VideoManager(0, QString()).findFfmpegExecutable()).absoluteFilePath(),
+                 QFileInfo(onPath).absoluteFilePath());   // sin otro, el del PATH
+        {
+            QFile f(bundled);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+        }
+        QCOMPARE(VideoManager(0, QString()).findFfmpegExecutable(), bundled);   // junto a la aplicación, antes
+        const QString configured = dir.filePath("elegido.exe");
+        QFile(configured).open(QIODevice::WriteOnly);
+        QCOMPARE(QFileInfo(VideoManager(0, configured).findFfmpegExecutable()).absoluteFilePath(),
+                 QFileInfo(configured).absoluteFilePath());   // la configuración, antes que todo
+        QFile::remove(bundled);
+        qputenv("PATH", oldPath);
     }
 
     // Un frame pendiente como mucho; el nuevo reemplaza al viejo y lo cuenta.

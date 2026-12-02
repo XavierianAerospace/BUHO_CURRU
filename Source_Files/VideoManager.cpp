@@ -121,7 +121,15 @@ QString VideoManager::cliInputUrl(const QString& bind, quint16 port) {
 QString VideoManager::findFfmpegExecutable() const {
     // Etapa 2: la ruta llega de AppConfig, que ya incluye FRECCIA_FFMPEG_PATH.
     if (!m_ffmpegPath.isEmpty() && QFileInfo::exists(m_ffmpegPath)) {
-        return m_ffmpegPath;
+        return QFileInfo(m_ffmpegPath).absoluteFilePath();
+    }
+
+    // SEG-06: el que va junto a la aplicación antes que el del PATH (antes era
+    // al revés: cualquier ffmpeg.exe de una carpeta del PATH lo suplantaba).
+    const QString appDir = QCoreApplication::applicationDirPath();
+    for (const QString& bundled : {QDir(appDir).filePath("ffmpeg.exe"), QDir(appDir).filePath("ffmpeg/bin/ffmpeg.exe")}) {
+        if (QFileInfo::exists(bundled))
+            return bundled;
     }
 
     const QString pathExecutable = QStandardPaths::findExecutable("ffmpeg");
@@ -129,10 +137,7 @@ QString VideoManager::findFfmpegExecutable() const {
         return pathExecutable;
     }
 
-    const QString appDir = QCoreApplication::applicationDirPath();
     const QStringList candidates = {
-        QDir(appDir).filePath("ffmpeg.exe"),
-        QDir(appDir).filePath("ffmpeg/bin/ffmpeg.exe"),
         QStringLiteral("C:/ffmpeg/bin/ffmpeg.exe"),
         QStringLiteral("C:/Program Files/ffmpeg/bin/ffmpeg.exe"),
         QStringLiteral("C:/Program Files (x86)/ffmpeg/bin/ffmpeg.exe")

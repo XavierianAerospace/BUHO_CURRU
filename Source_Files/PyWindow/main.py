@@ -143,33 +143,41 @@ def resolve_mbtiles_path(base_dir):
 
 
 def resolve_tileserver_command():
+    """Orden de búsqueda (SEG-06, Etapa 7):
+
+    1. TILESERVER_GL_BIN, ruta exacta indicada por el usuario.
+    2. La carpeta global de npm del usuario (%APPDATA%\\npm), donde lo deja
+       `npm install -g tileserver-gl`, antes que el PATH: así un tileserver-gl
+       de otra carpeta del PATH no lo suplanta.
+    3. El PATH, solo ejecutables .cmd o sin extensión: un .ps1 cualquiera del
+       PATH no se ejecuta con -ExecutionPolicy Bypass (antes sí).
+    4. `npx --no tileserver-gl`: usa el paquete instalado y nunca lo descarga
+       (sin --no, npx lo bajaría de internet si faltara).
+    """
     configured_path = os.environ.get("TILESERVER_GL_BIN")
     candidate_commands = []
 
     if configured_path:
         candidate_commands.append([configured_path])
 
-    for command_name in ("tileserver-gl.cmd", "tileserver-gl", "tileserver-gl.ps1"):
-        command_path = shutil.which(command_name)
-        if command_path:
-            candidate_commands.append([command_path])
-
     appdata = os.environ.get("APPDATA")
-    if appdata:
-        npm_dir = Path(appdata) / "npm"
+    npm_dir = Path(appdata) / "npm" if appdata else None
+    if npm_dir:
         for command_name in ("tileserver-gl.cmd", "tileserver-gl", "tileserver-gl.ps1"):
             command_path = npm_dir / command_name
             if command_path.exists():
                 candidate_commands.append([str(command_path)])
 
+    for command_name in ("tileserver-gl.cmd", "tileserver-gl"):
+        command_path = shutil.which(command_name)
+        if command_path:
+            candidate_commands.append([command_path])
+
+    if npm_dir and (npm_dir / "npx.cmd").exists():
+        candidate_commands.append([str(npm_dir / "npx.cmd"), "--no", "tileserver-gl"])
     npx_path = shutil.which("npx.cmd") or shutil.which("npx")
     if npx_path:
-        candidate_commands.append([npx_path, "tileserver-gl"])
-
-    if appdata:
-        npm_npx = Path(appdata) / "npm" / "npx.cmd"
-        if npm_npx.exists():
-            candidate_commands.append([str(npm_npx), "tileserver-gl"])
+        candidate_commands.append([npx_path, "--no", "tileserver-gl"])
 
     powershell_path = shutil.which("powershell.exe") or shutil.which("pwsh.exe")
 
@@ -182,10 +190,12 @@ def resolve_tileserver_command():
         seen.add(normalized)
 
         executable = Path(command[0])
-        if executable.suffix.lower() == ".ps1" and powershell_path:
-            deduped_commands.append(
-                [powershell_path, "-ExecutionPolicy", "Bypass", "-File", str(executable)]
-            )
+        if executable.suffix.lower() == ".ps1":
+            # Solo llega aquí el .ps1 de la carpeta de npm del usuario.
+            if powershell_path:
+                deduped_commands.append(
+                    [powershell_path, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(executable)]
+                )
         else:
             deduped_commands.append(command)
 
