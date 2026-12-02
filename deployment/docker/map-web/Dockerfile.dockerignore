@@ -1,0 +1,6 @@
+# Contexto de map-web/Dockerfile (la raíz del repositorio): solo lo que copia.
+*
+!deployment/docker/map-web/
+!Source_Files/PyWindow/backend/
+!Source_Files/PyWindow/cesium_app/
+**/__pycache__

@@ -51,12 +51,45 @@
         "BUHO_QT_TOOLS": "$penv{BUHO_CI_QT_TOOLS}"
       },
       "cacheVariables": { "BUHO_WARNINGS_AS_ERRORS": "ON" }
+    },
+    {
+      "name": "win-package",
+      "displayName": "Windows · Release para distribución (Etapa 6)",
+      "description": "Sin pruebas, sin la ruta del árbol de fuentes y reproducible. La variable de entorno BUHO_VIEWER_DIST_DIR apunta al visor congelado con PyInstaller onedir (vacía = sin visor). Ver tools/package_windows.ps1.",
+      "inherits": "windows-mingw-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUHO_BUILD_TESTS": "OFF",
+        "BUHO_EMBED_SOURCE_DIR": "OFF",
+        "BUHO_REPRODUCIBLE": "ON",
+        "BUHO_VIEWER_DIST_DIR": "$penv{BUHO_VIEWER_DIST_DIR}"
+      }
+    },
+    {
+      "name": "ci-package",
+      "displayName": "CI · paquetes de Windows",
+      "description": "Usado por .github/workflows/release-windows.yml: win-package con las rutas de Qt que exporta el workflow.",
+      "inherits": "win-package",
+      "environment": {
+        "BUHO_QT_DIR": "$penv{BUHO_CI_QT_DIR}",
+        "BUHO_QT_TOOLS": "$penv{BUHO_CI_QT_TOOLS}"
+      }
     }
   ],
   "buildPresets": [
     { "name": "win-debug", "configurePreset": "win-debug" },
     { "name": "win-release", "configurePreset": "win-release" },
-    { "name": "ci-windows", "configurePreset": "ci-windows" }
+    { "name": "ci-windows", "configurePreset": "ci-windows" },
+    {
+      "name": "win-package",
+      "configurePreset": "win-package",
+      "environment": { "QT_RCC_SOURCE_DATE_OVERRIDE": "$penv{SOURCE_DATE_EPOCH}" }
+    },
+    {
+      "name": "ci-package",
+      "configurePreset": "ci-package",
+      "environment": { "QT_RCC_SOURCE_DATE_OVERRIDE": "$penv{SOURCE_DATE_EPOCH}" }
+    }
   ],
   "testPresets": [
     {
@@ -68,5 +101,9 @@
     { "name": "win-debug", "inherits": "test-base", "configurePreset": "win-debug" },
     { "name": "win-release", "inherits": "test-base", "configurePreset": "win-release" },
     { "name": "ci-windows", "inherits": "test-base", "configurePreset": "ci-windows" }
+  ],
+  "packagePresets": [
+    { "name": "win-package", "configurePreset": "win-package", "generators": ["INNOSETUP", "ZIP"] },
+    { "name": "ci-package", "configurePreset": "ci-package", "generators": ["INNOSETUP", "ZIP"] }
   ]
 }

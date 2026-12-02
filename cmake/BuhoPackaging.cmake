@@ -1,0 +1,140 @@
+# Distribución para Windows (Etapa 6; Documento 13; BLD-01, REN-09).
+#
+#   cmake --preset win-package
+#   cmake --build --preset win-package
+#   cpack --preset win-package          -> instalador Inno Setup y ZIP portable
+#
+# o, con todo lo anterior y los hashes: tools/package_windows.ps1.
+#
+# La instalación ("staging") deja en la raíz el ejecutable, buho_data, las DLL
+# de Qt y del runtime de MinGW (windeployqt), los plugins que la aplicación
+# usa, los avisos de terceros y el SBOM. Opcionalmente, el visor FRECCIA_XAE
+# congelado (PyInstaller onedir) en viewers/FRECCIA_XAE.
+#
+# No se incluyen: ffmpeg (cada build tiene su licencia; la aplicación lo busca
+# en video.ffmpegPath, FRECCIA_FFMPEG_PATH o el PATH), el mapa offline (necesita
+# TileServer-GL y un MBTiles de decenas de GB; ADR-0005) ni Python.
+#
+# La licencia del proyecto (ADR-0010) no está decidida: los paquetes son para
+# uso interno y no deben publicarse hasta resolverla.
+
+option(BUHO_DEPLOY_OPENGL_SW
+    "Incluir opengl32sw.dll (OpenGL por software, unos 20 MB) para equipos sin controlador OpenGL 2.1"
+    ON)
+set(BUHO_VIEWER_DIST_DIR "" CACHE PATH
+    "Carpeta onedir de PyInstaller del visor FRECCIA_XAE (con FRECCIA_XAE.exe); vacía = no se incluye")
+
+# --- Ejecutables -------------------------------------------------------------
+install(TARGETS GUI_FRECCIA buho_data
+    RUNTIME DESTINATION .
+    BUNDLE DESTINATION .)
+
+# --- Dependencias de Qt y del compilador (windeployqt) --------------------------
+# Plugins: platforms/qwindows, styles y solo el lector GIF (Inicio.gif; PNG va en
+# QtGui). Fuera: PDF, SVG, el resto de formatos de imagen, TLS (el código C++ no
+# usa SSL: el TCP de telemetría es local) y los tipos que no se cargan.
+get_target_property(BUHO_QMAKE Qt6::qmake IMPORTED_LOCATION)
+get_filename_component(BUHO_QT_BIN "${BUHO_QMAKE}" DIRECTORY)
+find_program(BUHO_WINDEPLOYQT windeployqt HINTS "${BUHO_QT_BIN}" NO_DEFAULT_PATH)
+if(NOT BUHO_WINDEPLOYQT)
+    message(WARNING "No se encontró windeployqt junto a qmake: la instalación no incluirá las DLL de Qt")
+endif()
+set(BUHO_DEPLOY_OPTIONS
+    --release --no-translations --compiler-runtime --no-system-d3d-compiler
+    --exclude-plugins qpdf,qsvg,qsvgicon,qtuiotouchplugin,qicns,qico,qjpeg,qtga,qtiff,qwbmp,qwebp
+    --skip-plugin-types generic,networkinformation,qmltooling,tls)
+if(NOT BUHO_DEPLOY_OPENGL_SW)
+    list(APPEND BUHO_DEPLOY_OPTIONS --no-opengl-sw)
+endif()
+string(REPLACE ";" " " BUHO_DEPLOY_OPTIONS_TEXT "${BUHO_DEPLOY_OPTIONS}")
+install(CODE "
+    set(prefix \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
+    if(EXISTS \"${BUHO_WINDEPLOYQT}\")
+        foreach(exe GUI_FRECCIA.exe buho_data.exe)
+            execute_process(
+                COMMAND \"${BUHO_WINDEPLOYQT}\" ${BUHO_DEPLOY_OPTIONS_TEXT} --dir \"\${prefix}\" \"\${prefix}/\${exe}\"
+                RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+            if(NOT rc EQUAL 0)
+                message(FATAL_ERROR \"windeployqt falló con \${exe}: \${out}\")
+            endif()
+        endforeach()
+    endif()
+")
+
+# --- Visor FRECCIA_XAE congelado (opcional) ------------------------------------
+if(BUHO_VIEWER_DIST_DIR)
+    if(NOT EXISTS "${BUHO_VIEWER_DIST_DIR}/FRECCIA_XAE.exe")
+        message(FATAL_ERROR "BUHO_VIEWER_DIST_DIR no contiene FRECCIA_XAE.exe: ${BUHO_VIEWER_DIST_DIR}")
+    endif()
+    install(DIRECTORY "${BUHO_VIEWER_DIST_DIR}/" DESTINATION viewers/FRECCIA_XAE)
+endif()
+
+# --- Avisos de terceros y SBOM -----------------------------------------------------
+install(FILES "${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.md" DESTINATION licenses)
+# Textos de licencia de lo que despliega windeployqt, tomados de la instalación
+# de Qt y del toolchain (THIRD_PARTY_NOTICES.md §1).
+get_filename_component(BUHO_QT_LICENSES "${BUHO_QT_BIN}/../../../Licenses" ABSOLUTE)
+get_filename_component(BUHO_TOOLCHAIN_LICENSES "${CMAKE_CXX_COMPILER}" DIRECTORY)
+get_filename_component(BUHO_TOOLCHAIN_LICENSES "${BUHO_TOOLCHAIN_LICENSES}/../licenses" ABSOLUTE)
+foreach(spec "${BUHO_QT_LICENSES}/LICENSE|qt"
+             "${BUHO_TOOLCHAIN_LICENSES}/gcc/COPYING3|mingw/gcc"
+             "${BUHO_TOOLCHAIN_LICENSES}/gcc/COPYING.RUNTIME|mingw/gcc"
+             "${BUHO_TOOLCHAIN_LICENSES}/winpthreads/COPYING|mingw/winpthreads")
+    string(REPLACE "|" ";" parts "${spec}")
+    list(GET parts 0 src)
+    list(GET parts 1 dst)
+    if(EXISTS "${src}")
+        install(FILES "${src}" DESTINATION "licenses/${dst}")
+    else()
+        message(WARNING "No se encontró ${src}: el paquete no llevará ese texto de licencia")
+    endif()
+endforeach()
+get_property(BUHO_GIT_COMMIT_FOR_PACKAGE GLOBAL PROPERTY BUHO_GIT_COMMIT)
+set(BUHO_SBOM_LOCK_ARG "")
+if(BUHO_VIEWER_DIST_DIR)
+    set(BUHO_SBOM_LOCK_ARG "--python-lock \"${CMAKE_SOURCE_DIR}/Source_Py/requirements.lock.txt\"")
+endif()
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    # Inventario de lo que contiene el paquete, con el SHA-256 de cada archivo
+    # (CycloneDX 1.5). Se genera sobre la carpeta ya instalada.
+    install(CODE "
+        execute_process(
+            COMMAND \"${Python3_EXECUTABLE}\" \"${CMAKE_SOURCE_DIR}/tools/make_sbom.py\"
+                    --root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\"
+                    --version \"${PROJECT_VERSION}\" --commit \"${BUHO_GIT_COMMIT_FOR_PACKAGE}\"
+                    --qt-version \"${Qt6_VERSION}\" ${BUHO_SBOM_LOCK_ARG}
+                    --out \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/licenses/sbom.cdx.json\"
+            RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+        if(NOT rc EQUAL 0)
+            message(FATAL_ERROR \"make_sbom.py falló: \${out}\")
+        endif()
+    ")
+else()
+    message(WARNING "Sin Python: el paquete no llevará el SBOM (tools/make_sbom.py)")
+endif()
+
+# --- CPack: Inno Setup (por usuario, sin administrador) y ZIP --------------------
+set(CPACK_PACKAGE_NAME "BUHO_CURRU")
+set(CPACK_PACKAGE_VENDOR "BUHO_CURRU")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Estación de tierra de telemetría BUHO_CURRU")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "BUHO_CURRU")
+set(CPACK_PACKAGE_FILE_NAME "BUHO_CURRU-${PROJECT_VERSION}-win64")
+set(CPACK_PACKAGE_EXECUTABLES "GUI_FRECCIA" "BUHO_CURRU")
+set(CPACK_GENERATOR "INNOSETUP;ZIP")
+set(CPACK_VERBATIM_VARIABLES ON)
+set(CPACK_STRIP_FILES OFF)
+# Inno Setup: instalación por usuario en %LOCALAPPDATA%\Programs (Documento 13
+# §4, SEG-12), 64 bits, sin página de licencia mientras ADR-0010 siga abierto.
+set(CPACK_INNOSETUP_ARCHITECTURE "x64")
+set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
+set(CPACK_INNOSETUP_IGNORE_LICENSE_PAGE ON)
+set(CPACK_INNOSETUP_IGNORE_README_PAGE ON)
+set(CPACK_INNOSETUP_INSTALL_ROOT "{autopf}")
+set(CPACK_INNOSETUP_SETUP_PrivilegesRequired "lowest")
+set(CPACK_INNOSETUP_SETUP_AppId "{{9B1F2C64-6E1B-4B57-9B47-3D5E0C3F7A21}")
+set(CPACK_INNOSETUP_SETUP_CloseApplications "yes")
+set(CPACK_INNOSETUP_SETUP_UninstallDisplayIcon "{app}\\GUI_FRECCIA.exe")
+set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER "BUHO_CURRU")
+include(CPack)

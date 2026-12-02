@@ -1,0 +1,134 @@
+"""Herramientas de empaquetado (Etapa 6): bloqueo con hashes y SBOM."""
+import hashlib
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+lock = load("lock_requirements")
+sbom = load("make_sbom")
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def test_lock_lists_every_download_with_its_hash(tmp_path):
+    wheels = tmp_path / "w"
+    wheels.mkdir()
+    files = {
+        "Flask-3.1.3-py3-none-any.whl": b"flask",
+        "MarkupSafe-3.0.4-cp313-cp313-win_amd64.whl": b"ms",
+        "proxy_tools-0.1.0.tar.gz": b"sdist",
+    }
+    for name, data in files.items():
+        (wheels / name).write_bytes(data)
+    out = tmp_path / "req.lock.txt"
+    assert lock.main([str(wheels), "--source", "req.txt", "--out", str(out)]) == 0
+    lines = [l for l in out.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
+    assert lines == [
+        f"flask==3.1.3 --hash=sha256:{sha(b'flask')}",
+        f"markupsafe==3.0.4 --hash=sha256:{sha(b'ms')}",
+        f"proxy-tools==0.1.0 --hash=sha256:{sha(b'sdist')}",
+    ]
+
+
+def test_lock_rejects_two_versions_and_unknown_files(tmp_path):
+    wheels = tmp_path / "w"
+    wheels.mkdir()
+    (wheels / "a-1.0-py3-none-any.whl").write_bytes(b"1")
+    (wheels / "a-2.0-py3-none-any.whl").write_bytes(b"2")
+    with pytest.raises(SystemExit, match="Dos versiones"):
+        lock.main([str(wheels), "--source", "x", "--out", str(tmp_path / "o")])
+    (wheels / "a-2.0-py3-none-any.whl").unlink()
+    (wheels / "notas.txt").write_bytes(b"?")
+    with pytest.raises(SystemExit, match="no reconocido"):
+        lock.main([str(wheels), "--source", "x", "--out", str(tmp_path / "o")])
+
+
+@pytest.fixture
+def staged(tmp_path):
+    root = tmp_path / "stage"
+    (root / "platforms").mkdir(parents=True)
+    (root / "GUI_FRECCIA.exe").write_bytes(b"exe")
+    (root / "Qt6Core.dll").write_bytes(b"core")
+    (root / "Qt6Charts.dll").write_bytes(b"charts")
+    (root / "libwinpthread-1.dll").write_bytes(b"wp")
+    (root / "platforms" / "qwindows.dll").write_bytes(b"qw")
+    viewer = root / "viewers" / "FRECCIA_XAE"
+    viewer.mkdir(parents=True)
+    (viewer / "FRECCIA_XAE.exe").write_bytes(b"v")
+    lockfile = tmp_path / "lock.txt"
+    lockfile.write_text("# c\nnumpy==2.4.6 --hash=sha256:" + "a" * 64 + "\n", encoding="utf-8")
+    return root, lockfile
+
+
+def run_sbom(root, lockfile, out, monkeypatch, epoch=None):
+    if epoch is None:
+        monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)
+    else:
+        monkeypatch.setenv("SOURCE_DATE_EPOCH", epoch)
+    args = ["--root", str(root), "--version", "0.6.0", "--commit", "abc123", "--qt-version", "6.7.3",
+            "--python-lock", str(lockfile), "--out", str(out)]
+    assert sbom.main(args) == 0
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_sbom_inventories_components_licenses_and_files(staged, tmp_path, monkeypatch):
+    root, lockfile = staged
+    out = root / "licenses" / "sbom.cdx.json"
+    bom = run_sbom(root, lockfile, out, monkeypatch)
+    assert bom["bomFormat"] == "CycloneDX" and bom["specVersion"] == "1.5"
+    app = bom["metadata"]["component"]
+    assert app["version"] == "0.6.0"
+    assert {"name": "buho:git-commit", "value": "abc123"} in app["properties"]
+    assert "timestamp" not in bom["metadata"]   # sin SOURCE_DATE_EPOCH: reproducible
+    comps = {c["name"]: c for c in bom["components"]}
+    assert comps["qt6-core"]["licenses"][0]["expression"].startswith("LGPL-3.0-only")
+    assert comps["qt6-charts"]["licenses"][0]["expression"].startswith("GPL-3.0-only")   # no LGPL
+    assert comps["winpthreads:libwinpthread-1.dll"]["licenses"][0]["license"]["id"] == "MIT"
+    assert comps["numpy"]["purl"] == "pkg:pypi/numpy@2.4.6"
+    assert comps["GUI_FRECCIA.exe"]["hashes"][0]["content"] == sha(b"exe")
+    assert comps["platforms/qwindows.dll"]["hashes"][0]["content"] == sha(b"qw")
+    assert "licenses/sbom.cdx.json" not in comps   # no se incluye a sí mismo
+
+
+def test_sbom_is_deterministic_and_dated_by_source_date_epoch(staged, tmp_path, monkeypatch):
+    root, lockfile = staged
+    a = tmp_path / "a.json"
+    b = tmp_path / "b.json"
+    run_sbom(root, lockfile, a, monkeypatch)
+    run_sbom(root, lockfile, b, monkeypatch)
+    assert a.read_bytes() == b.read_bytes()
+    dated = run_sbom(root, lockfile, tmp_path / "c.json", monkeypatch, epoch="1764633600")
+    assert dated["metadata"]["timestamp"] == "2025-12-02T00:00:00Z"
+
+
+def test_sbom_without_viewer_ignores_the_lock(staged, tmp_path, monkeypatch):
+    root, lockfile = staged
+    import shutil
+    shutil.rmtree(root / "viewers")
+    bom = run_sbom(root, lockfile, tmp_path / "s.json", monkeypatch)
+    assert "numpy" not in {c["name"] for c in bom["components"]}
+
+
+def test_package_preset_is_reproducible_and_without_source_paths():
+    presets = json.loads((ROOT / "CMakePresets.json").read_text(encoding="utf-8"))
+    pkg = next(p for p in presets["configurePresets"] if p["name"] == "win-package")
+    assert pkg["cacheVariables"]["BUHO_EMBED_SOURCE_DIR"] == "OFF"
+    assert pkg["cacheVariables"]["BUHO_REPRODUCIBLE"] == "ON"
+    assert pkg["cacheVariables"]["BUHO_BUILD_TESTS"] == "OFF"
+    names = {p["name"] for p in presets["packagePresets"]}
+    assert {"win-package", "ci-package"} <= names

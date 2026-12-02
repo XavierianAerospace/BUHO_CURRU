@@ -273,3 +273,27 @@ if(WIN32)
     target_link_libraries(tst_video_mailbox PRIVATE psapi)
 endif()
 set_tests_properties(tst_video_mailbox PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS "performance")
+
+# Autodiagnóstico de la instalación (Etapa 6): la lógica, con los recursos del
+# ejecutable, y el propio GUI_FRECCIA --self-test del árbol de compilación.
+qt_add_resources(BUHO_TEST_RESOURCES ${BUHO_ROOT}/resources.qrc)
+buho_add_qtest(tst_deployment_check
+    SOURCES
+        cpp/tst_deployment_check.cpp
+        ${BUHO_TEST_RESOURCES}
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_deployment_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+set_tests_properties(tst_deployment_check PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_test(NAME app_self_test
+    COMMAND GUI_FRECCIA --self-test=${CMAKE_BINARY_DIR}/test-results/self-test.txt)
+# Con su propia carpeta de datos y sin el archivo de configuración del usuario.
+set_tests_properties(app_self_test PROPERTIES LABELS "integration" ENVIRONMENT
+    "QT_QPA_PLATFORM=offscreen;BUHO_DATA_DIR=${CMAKE_BINARY_DIR}/test-results/self-test-data;BUHO_CONFIG=${CMAKE_BINARY_DIR}/test-results/self-test-config.json")
+if(WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)
+    set_tests_properties(app_self_test PROPERTIES ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>;PATH=path_list_prepend:${BUHO_COMPILER_BIN_DIR}")
+endif()

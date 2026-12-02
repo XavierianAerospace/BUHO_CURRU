@@ -1,4 +1,5 @@
 #include "InicioWindow.h"
+#include "DeploymentCheck.h"
 #include "WindowManager.h"
 #include "VideoSubsystem.h"
 #include "ExternalViewers.h"
@@ -32,7 +33,7 @@ namespace {
 
 // Configuración (Etapa 2, ADR-0008): valores por defecto -> perfil -> archivo del
 // usuario -> variables de entorno -> argumentos.
-AppConfig cargarConfiguracion(QStringList& avisos)
+AppConfig cargarConfiguracion(QStringList& avisos, QString* autodiagnostico)
 {
     QCommandLineParser cli;
     cli.setApplicationDescription("Estación de tierra de telemetría BUHO_CURRU");
@@ -40,7 +41,10 @@ AppConfig cargarConfiguracion(QStringList& avisos)
     const QCommandLineOption archivo("config", "Archivo de configuración del usuario.", "ruta");
     const QCommandLineOption perfil("profile", "Perfil de configuración (config/profiles/<nombre>.json).", "nombre");
     const QCommandLineOption clave("set", "Cambia una clave; se puede repetir. Ej.: --set serial.port=COM5", "clave=valor");
-    cli.addOptions({archivo, perfil, clave});
+    // Etapa 6: comprueba la instalación sin abrir ventanas y escribe un informe.
+    const QCommandLineOption prueba("self-test", "Autodiagnóstico de la instalación; escribe el informe en <archivo> y sale.",
+                                    "archivo");
+    cli.addOptions({archivo, perfil, clave, prueba});
     if (!cli.parse(QCoreApplication::arguments()))
         qWarning().noquote() << "Argumentos:" << cli.errorText();   // la aplicación arranca igual
     if (cli.isSet(ayuda))
@@ -51,6 +55,8 @@ AppConfig cargarConfiguracion(QStringList& avisos)
     request.profile = cli.value(perfil);
     request.profileDirs = {QCoreApplication::applicationDirPath() + "/config/profiles"};
     request.assignments = cli.values(clave);
+    if (autodiagnostico)
+        *autodiagnostico = cli.value(prueba);
     AppConfig config = AppConfig::load(request, &avisos);
     for (const QString& aviso : std::as_const(avisos))
         qWarning().noquote() << "Configuración:" << aviso;
@@ -193,6 +199,7 @@ int main(int argc, char *argv[]) {
     // Nombre usado por QStandardPaths: los datos van a %LOCALAPPDATA%\BUHO_CURRU
     // (o a BUHO_DATA_DIR), no a rutas relativas al directorio de trabajo (ARQ-04).
     QCoreApplication::setApplicationName("BUHO_CURRU");
+    QCoreApplication::setApplicationVersion(QStringLiteral(BUHO_VERSION));
 
 #ifdef Q_OS_WIN
     // COM-07/10/12: visor, mapa, node y ffmpeg mueren con la aplicación.
@@ -205,8 +212,15 @@ int main(int argc, char *argv[]) {
     // Vive hasta que main() termina, después del bucle de eventos y del cierre
     // ordenado (aboutToQuit); los destructores posteriores ya no la usan.
     QStringList avisosConfig;
-    AppConfig config = cargarConfiguracion(avisosConfig);
+    QString autodiagnostico;
+    AppConfig config = cargarConfiguracion(avisosConfig, &autodiagnostico);
     DataPaths::setRootDir(config.dataDir());
+    if (!autodiagnostico.isEmpty()) {
+        const auto resultado = DeploymentCheck::run(config);
+        if (!DeploymentCheck::writeReport(resultado, autodiagnostico))
+            return 2;
+        return DeploymentCheck::passed(resultado) ? 0 : 1;
+    }
 
     auto* windows = new WindowManager(&a);
     windows->setConfig(&config);

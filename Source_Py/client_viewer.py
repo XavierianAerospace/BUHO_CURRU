@@ -53,7 +53,7 @@ def get_logo_paths():
         # Estamos en el ejecutable de PyInstaller
         base_dir = Path(sys._MEIPASS)
         paths.extend([
-            base_dir / "Map / assets" / "logo_xae.png",
+            base_dir / "Map" / "assets" / "logo_xae.png",   # antes "Map / assets": nunca existía
             base_dir / "logo_xae.png"
         ])
     else:

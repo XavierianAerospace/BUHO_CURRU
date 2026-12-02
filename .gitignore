@@ -43,3 +43,6 @@ venv/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# --- Docker (Etapa 6): variables locales; la plantilla es .env.example ---
+/deployment/docker/.env

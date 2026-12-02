@@ -79,6 +79,7 @@ if(GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/.git/logs/HEAD")
     endif()
 endif()
+set_property(GLOBAL PROPERTY BUHO_GIT_COMMIT "${BUHO_GIT_COMMIT}")   # SBOM del paquete
 set_source_files_properties(infrastructure/storage/SessionWriter.cpp PROPERTIES
     COMPILE_DEFINITIONS "BUHO_GIT_COMMIT=\"${BUHO_GIT_COMMIT}\"")
 

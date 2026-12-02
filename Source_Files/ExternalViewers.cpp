@@ -26,6 +26,7 @@ QString findLegacyViewer(const AppConfig& config)
     if (!config.viewerPath().isEmpty())
         candidatos << config.viewerPath();
     candidatos << appDir.filePath(nombre)
+               << appDir.filePath("viewers/FRECCIA_XAE/" + nombre)   // paquete de la Etapa 6 (onedir)
                << appDir.filePath("Source_Py/dist/" + nombre)
                << QDir::current().filePath("Source_Py/dist/" + nombre);
 #ifdef BUHO_SOURCE_DIR

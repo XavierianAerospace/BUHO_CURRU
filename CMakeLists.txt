@@ -1,11 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
-project(GUI_FRECCIA LANGUAGES CXX)
-
-if(NOT DEFINED INSTALL_EXAMPLESDIR)
-    set(INSTALL_EXAMPLESDIR "examples")
-endif()
-
-set(INSTALL_EXAMPLEDIR "${INSTALL_EXAMPLESDIR}/charts/GUI_FRECCIA")
+# Versión (Etapa 6): 0.6.0 es una numeración PRELIMINAR de la rama de
+# modernización; el proyecto no tenía número de versión y la numeración
+# definitiva la decide el equipo [PENDIENTE]. Va en el ejecutable
+# (QCoreApplication::applicationVersion, --self-test) y en el paquete.
+project(GUI_FRECCIA VERSION 0.6.0 LANGUAGES CXX)
 
 # Qt 3D se retiró en la Etapa 2 (ARQ-09): estaba requerido y enlazado sin ningún uso.
 find_package(Qt6 REQUIRED COMPONENTS
@@ -35,6 +33,15 @@ function(buho_enable_warnings target)
         endif()
     endif()
 endfunction()
+
+# Artefactos reproducibles (Etapa 6; preset win-package): sin la ruta del
+# árbol de fuentes en los binarios (__FILE__) y sin marca de tiempo en la
+# cabecera PE de los ejecutables (más abajo). El mismo commit da los mismos
+# binarios; ver tools/package_windows.ps1.
+option(BUHO_REPRODUCIBLE "Compilar sin rutas absolutas ni marcas de tiempo en los binarios" OFF)
+if(BUHO_REPRODUCIBLE AND NOT MSVC)
+    add_compile_options(-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=)
+endif()
 
 find_package(OpenGL REQUIRED)
 
@@ -106,6 +113,7 @@ add_library(buho_app STATIC
   Source_Files/VideoDecoder.cpp
   Source_Files/VideoSubsystem.cpp
   Source_Files/FrameMailbox.cpp
+  Source_Files/DeploymentCheck.cpp
   Source_Files/Theme.cpp
   Source_Files/NotificationCenter.cpp
   Source_Files/AlertBanner.cpp
@@ -134,6 +142,7 @@ add_library(buho_app STATIC
   Header_Files/VideoDecoder.h
   Header_Files/VideoSubsystem.h
   Header_Files/FrameMailbox.h
+  Header_Files/DeploymentCheck.h
   Header_Files/Theme.h
   Header_Files/NotificationCenter.h
   Header_Files/AlertBanner.h
@@ -150,7 +159,13 @@ target_include_directories(buho_app PUBLIC
 )
 # Raíz del código fuente: último recurso para encontrar el visor
 # Source_Py/dist/FRECCIA_XAE.exe al ejecutar desde out/build (solo desarrollo).
-target_compile_definitions(buho_app PRIVATE BUHO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# En el paquete no (BUHO_EMBED_SOURCE_DIR=OFF, preset win-package): sería una ruta
+# del equipo de compilación dentro del binario y lo haría distinto en cada clon.
+option(BUHO_EMBED_SOURCE_DIR "Buscar el visor también en el árbol de fuentes (solo desarrollo)" ON)
+if(BUHO_EMBED_SOURCE_DIR)
+    target_compile_definitions(buho_app PRIVATE BUHO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+endif()
+target_compile_definitions(buho_app PUBLIC BUHO_VERSION="${PROJECT_VERSION}")
 buho_enable_warnings(buho_app)
 
 # Ejecutable: solo la raíz de composición y los recursos.
@@ -183,8 +198,7 @@ file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/assets/model)
 
 set_target_properties(GUI_FRECCIA PROPERTIES
     WIN32_EXECUTABLE TRUE
-    MACOSX_BUNDLE TRUE
-    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/apple/Info.cmake.plist"
+    MACOSX_BUNDLE TRUE   # BLD-04: sin MACOSX_BUNDLE_INFO_PLIST (apuntaba a un archivo que no existe)
 )
 
 target_link_libraries(buho_app PUBLIC
@@ -214,11 +228,17 @@ endif()
 # declara como dependencia para que las pruebas puedan sustituirlos.
 target_link_libraries(GUI_FRECCIA PRIVATE buho_app buho_serial buho_publish)
 
-install(TARGETS GUI_FRECCIA buho_data
-    RUNTIME DESTINATION "${INSTALL_EXAMPLEDIR}"
-    BUNDLE DESTINATION "${INSTALL_EXAMPLEDIR}"
-    LIBRARY DESTINATION "${INSTALL_EXAMPLEDIR}"
-)
+# Instalación y paquetes (Etapa 6, BLD-01). Antes, install() apuntaba a
+# examples/charts/GUI_FRECCIA (copiado de un ejemplo de Qt) y no copiaba
+# ninguna dependencia.
+if(WIN32)
+    if(BUHO_REPRODUCIBLE AND NOT MSVC)
+        foreach(t GUI_FRECCIA buho_data)
+            target_link_options(${t} PRIVATE -Wl,--no-insert-timestamp)
+        endforeach()
+    endif()
+    include(cmake/BuhoPackaging.cmake)
+endif()
 
 # Pruebas de caracterización (Etapa 0): fijan el comportamiento actual,
 # incluidos los defectos medidos en la auditoría. No modifican la aplicación.

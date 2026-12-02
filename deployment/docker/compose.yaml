@@ -1,0 +1,80 @@
+# BUHO_CURRU — servicios del mapa en contenedores (Etapa 6; Documento 14).
+#
+# Solo para desarrollo (rama develop): la aplicación de escritorio NO usa ni
+# necesita Docker (ADR-0009). Lo que corre aquí es lo que el mapa offline
+# necesita y que en Windows exige instalar Node.js y TileServer-GL:
+#   - tileserver: TileServer-GL sirviendo un MBTiles local.
+#   - map-web:    el backend Flask del mapa (Source_Files/PyWindow/backend) con
+#                 waitress en lugar del servidor de desarrollo (SEG-10).
+#
+# Uso (desde esta carpeta, con .env creado a partir de .env.example):
+#   docker compose config        # valida el archivo y las variables
+#   docker compose up -d         # requiere descargar las imágenes
+#
+# Estado: archivo validado con `docker compose config`; los servicios NO se han
+# arrancado (sin descargar imágenes, por decisión del 2026-12-02). Ver
+# Test_Results, Etapa 6. Los servicios sim, bridge, tiles-job y builder del
+# borrador del Documento 14 quedan pendientes: dependen de componentes que aún
+# no existen (núcleo sin interfaz, simulador en contenedor, guion de teselas).
+name: buho
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  tmpfs: ["/tmp"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  tileserver:
+    # Fijar por digest en .env (p. ej. maptiler/tileserver-gl@sha256:...): no se
+    # pone aquí una etiqueta flotante.
+    image: ${TILESERVER_IMAGE:?defina TILESERVER_IMAGE (imagen fijada por digest) en .env}
+    <<: *hardening
+    command: ["--file", "/data/${MBTILES_FILE:?defina MBTILES_FILE en .env}", "--port", "8080"]
+    volumes:
+      - "${MAPS_DIR:?defina MAPS_DIR en .env}:/data:ro"
+    ports:
+      - "127.0.0.1:${TILESERVER_PORT:-8080}:8080"   # solo en el equipo local
+    healthcheck:
+      # [PENDIENTE de verificar con la imagen: que incluya wget y la ruta /health]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 1g }
+    networks: [buho_net]
+
+  map-web:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/map-web/Dockerfile
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:?defina PYTHON_IMAGE (python:3.13-slim fijada por digest) en .env}
+    <<: *hardening
+    environment:
+      # URL de las teselas tal como la verá el navegador del equipo local.
+      FRECCIA_TILESERVER_HOST: 127.0.0.1
+      FRECCIA_TILESERVER_PORT: ${TILESERVER_PORT:-8080}
+    ports:
+      - "127.0.0.1:${FLASK_PORT:-5001}:5001"
+    depends_on:
+      tileserver: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/')"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 256m }
+    networks: [buho_net]
+
+networks:
+  buho_net:
+    driver: bridge

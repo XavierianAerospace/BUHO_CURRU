@@ -1,0 +1,126 @@
+﻿<#
+.SYNOPSIS
+  Genera el instalador (Inno Setup) y el ZIP portable de BUHO_CURRU para Windows
+  con sus SHA-256 (Etapa 6; Documento 13; BLD-01).
+
+.DESCRIPTION
+  1. (con -WithViewer) Instala las dependencias del visor desde
+     Source_Py/requirements.lock.txt con --require-hashes en una carpeta aislada,
+     congela el visor con PyInstaller (onedir, sin los paquetes del usuario) y
+     copia los archivos de licencia de los paquetes.
+  2. Configura desde cero el preset win-package (sin pruebas, reproducible),
+     compila y genera los paquetes con CPack.
+  3. Escribe SHA256SUMS.txt junto a los paquetes.
+
+  SOURCE_DATE_EPOCH es la fecha del commit: con el mismo commit y las mismas
+  herramientas, los binarios salen iguales (ver Test_Results, Etapa 6).
+
+  La licencia del proyecto no está decidida (ADR-0010): los paquetes son para uso
+  interno y no deben publicarse.
+
+.PARAMETER WithViewer
+  Incluye el visor FRECCIA_XAE congelado en viewers/FRECCIA_XAE.
+.PARAMETER FindLinks
+  Carpeta con las ruedas ya descargadas (instala sin acceder a PyPI).
+.PARAMETER OutDir
+  Carpeta de salida (por defecto out/package).
+.PARAMETER Iscc
+  Ruta de ISCC.exe si no está en las ubicaciones habituales de Inno Setup 6.
+.PARAMETER Preset
+  Preset de CMake: win-package (Qt en C:\Qt) o ci-package (la CI).
+
+.EXAMPLE
+  powershell -File tools/package_windows.ps1 -WithViewer
+#>
+param(
+    [switch]$WithViewer,
+    [string]$FindLinks = "",
+    [string]$OutDir = "",
+    [string]$Iscc = "",
+    [string]$Python = "python",
+    [string]$Preset = "win-package"
+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+if (-not $OutDir) { $OutDir = Join-Path $root "out\package" }
+$cmakeDir = "C:\Qt\Tools\CMake_64\bin"
+if (Test-Path $cmakeDir) { $env:PATH = "$cmakeDir;$env:PATH" }
+
+function Invoke-Step([string]$title, [scriptblock]$body) {
+    Write-Host "==> $title"
+    & $body
+    if ($LASTEXITCODE -ne 0) { throw "Falló: $title (código $LASTEXITCODE)" }
+}
+
+# Árbol limpio: si no, el paquete no corresponde a ningún commit.
+$dirty = git status --porcelain
+if ($dirty) { Write-Warning "Hay cambios sin commit: el paquete no corresponderá exactamente a HEAD" }
+$commit = (git rev-parse --short=12 HEAD).Trim()
+$env:SOURCE_DATE_EPOCH = (git log -1 --format=%ct).Trim()
+
+# --- Inno Setup ------------------------------------------------------------------
+if (-not $Iscc) {
+    foreach ($c in @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+                     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+                     "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
+        if (Test-Path $c) { $Iscc = $c; break }
+    }
+}
+if (-not $Iscc -or -not (Test-Path $Iscc)) { throw "No se encontró ISCC.exe (Inno Setup 6); use -Iscc" }
+
+$work = Join-Path $root "out\package-work"
+if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+New-Item -ItemType Directory -Force $work | Out-Null
+
+# --- 1. Visor congelado ----------------------------------------------------------
+$env:BUHO_VIEWER_DIST_DIR = ""
+if ($WithViewer) {
+    $site = Join-Path $work "site-visor"
+    $pipArgs = @("-m", "pip", "install", "--require-hashes", "-r", "Source_Py/requirements.lock.txt",
+                 "--target", $site, "--disable-pip-version-check")
+    if ($FindLinks) { $pipArgs += @("--no-index", "--find-links", $FindLinks) }
+    Invoke-Step "Dependencias del visor (bloqueo con hashes)" { & $Python @pipArgs }
+    # Solo lo bloqueado: sin los paquetes instalados por el usuario (PYTHONNOUSERSITE, -s).
+    $env:PYTHONNOUSERSITE = "1"
+    $env:PYTHONPATH = $site
+    Invoke-Step "Visor congelado (PyInstaller onedir)" {
+        & $Python -s -m PyInstaller packaging/windows/FRECCIA_XAE_onedir.spec --noconfirm `
+            --distpath (Join-Path $work "viewer-dist") --workpath (Join-Path $work "viewer-build")
+    }
+    $viewer = Join-Path $work "viewer-dist\FRECCIA_XAE"
+    # Archivos de licencia de los paquetes (dist-info) -> viewers/FRECCIA_XAE/licenses/<paquete>
+    Get-ChildItem $site -Directory -Filter "*.dist-info" | ForEach-Object {
+        $pkg = ($_.Name -replace "-[^-]+\.dist-info$", "")
+        $lic = @(Get-ChildItem $_.FullName -Recurse -File | Where-Object { $_.Name -match "^(LICEN[CS]E|COPYING|NOTICE)" })
+        if ($lic.Count -gt 0) {
+            $dst = Join-Path $viewer "licenses\$pkg"
+            New-Item -ItemType Directory -Force $dst | Out-Null
+            $lic | ForEach-Object { Copy-Item $_.FullName $dst }
+        }
+    }
+    Remove-Item Env:PYTHONPATH, Env:PYTHONNOUSERSITE
+    $env:BUHO_VIEWER_DIST_DIR = $viewer
+}
+
+# --- 2. Compilación y paquetes ---------------------------------------------------
+$build = Join-Path $root "out\build\$Preset"
+if (Test-Path $build) { Remove-Item -Recurse -Force $build }
+Invoke-Step "Configurar ($Preset)" { cmake --preset $Preset }
+Invoke-Step "Compilar" { cmake --build --preset $Preset }
+Invoke-Step "Paquetes (Inno Setup y ZIP)" { cpack --preset $Preset -D "CPACK_INNOSETUP_EXECUTABLE=$Iscc" }
+
+# --- 3. Salida y hashes ----------------------------------------------------------
+New-Item -ItemType Directory -Force $OutDir | Out-Null
+$artifacts = Get-ChildItem $build -File | Where-Object { $_.Name -match "^BUHO_CURRU-.*\.(exe|zip)$" }
+if ($artifacts.Count -eq 0) { throw "CPack no generó paquetes en $build" }
+$lines = @()
+foreach ($a in $artifacts) {
+    Copy-Item $a.FullName $OutDir -Force
+    $hash = (Get-FileHash $a.FullName -Algorithm SHA256).Hash.ToLower()
+    $lines += "$hash  $($a.Name)"
+}
+$sums = Join-Path $OutDir "SHA256SUMS.txt"
+[IO.File]::WriteAllText($sums, (($lines | Sort-Object) -join "`n") + "`n")
+Write-Host "Commit $commit · paquetes en $OutDir"
+Get-Content $sums

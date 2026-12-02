@@ -19,6 +19,10 @@ public:
     explicit VideoManager(quint16 port = 5600, const QString& ffmpegPath = QString(), QObject* parent = nullptr);
     ~VideoManager();
 
+    // ffmpeg que usaría el receptor (vacío si no hay). También lo usa el
+    // autodiagnóstico de la instalación (DeploymentCheck).
+    QString findFfmpegExecutable() const;
+
 public slots:
     void start();
     void stop();
@@ -32,7 +36,6 @@ signals:
 private:
     void runReceptionLoop();
     void runFfmpegCliLoop();
-    QString findFfmpegExecutable() const;
 
     quint16 m_port;
     QString m_ffmpegPath;
