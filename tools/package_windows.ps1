@@ -101,6 +101,15 @@ if ($WithViewer) {
     }
     Remove-Item Env:PYTHONPATH, Env:PYTHONNOUSERSITE
     $env:BUHO_VIEWER_DIST_DIR = $viewer
+
+    # ISCC no abre rutas de 260 caracteres o más (MAX_PATH) y el visor tiene
+    # rutas relativas de más de 100: se comprueba antes de compilar.
+    $version = ([regex]::Match((Get-Content (Join-Path $root "CMakeLists.txt") -Raw), "project\([^)]*VERSION\s+([0-9.]+)")).Groups[1].Value
+    $stage = Join-Path $root "out\build\$Preset\_CPack_Packages\win64\INNOSETUP\BUHO_CURRU-$version-win64\viewers\FRECCIA_XAE"
+    $longest = (Get-ChildItem $viewer -Recurse -File | ForEach-Object { $_.FullName.Length - $viewer.Length } | Measure-Object -Maximum).Maximum
+    if ($stage.Length + $longest -ge 260) {
+        throw ("La ruta más larga del paquete tendría {0} caracteres (límite 259 de Inno Setup). Clone el repositorio en una carpeta más corta (raíz de {1} caracteres)." -f ($stage.Length + $longest), $root.Length)
+    }
 }
 
 # --- 2. Compilación y paquetes ---------------------------------------------------
