@@ -230,6 +230,24 @@ Hallazgos de la etapa: REN-02, REN-05 y REN-07 resueltos en la rama (REN-07 sin 
 | Pruebas | Instalación/desinstalación en equipo limpio, 0 procesos residuales, `docker compose up` desde clon limpio con servicios *healthy* |
 | Criterios de finalización | Artefactos de release reproducibles con hash; checklist de equipo limpio aprobada |
 
+**Estado (2026-12-02):** ejecutada en la rama `feature/modernizacion`, que no está fusionada, con lo pendiente que se indica abajo. Commits `0477e32` (paquetes, autodiagnóstico y Docker), `625d594` (longitud de ruta y verificación de instalación) y `9190b7b` (semilla de hash de PyInstaller). Resultados en [Test_Results §9](../09-Testing/Test_Results.md#9-etapa-6--distribución-2026-12-02). **Dependencia sin cumplir: ADR-0010 no está resuelto**, así que los paquetes son internos.
+
+| Criterio | Estado |
+|---|---|
+| Artefactos de release reproducibles con hash | ⚠️ el ZIP es reproducible bit a bit desde dos clones del mismo commit; el instalador no (Inno Setup guarda metadatos de compilación), aunque instala los mismos archivos (R-138). Ambos llevan SHA-256 y SBOM |
+| Checklist de equipo limpio aprobada | ⚠️ `verify_install.ps1` correcto (instalación por usuario sin elevación, integridad contra el SBOM, autodiagnóstico con PATH mínimo, desinstalación sin restos), pero no en Windows Sandbox ni en una VM, y sin abrir la interfaz instalada (R-140) |
+
+| Cambio previsto | Estado en la rama |
+|---|---|
+| CPack Inno Setup + ZIP | ✅ preset `win-package` y `tools/package_windows.ps1` (R-137) |
+| Notices y SBOM | ✅ `THIRD_PARTY_NOTICES.md` (borrador sin validación jurídica) y SBOM CycloneDX en cada paquete |
+| Sidecar del mapa congelado o retirado | ⚠️ el visor FRECCIA_XAE se congela (onedir) y va en el paquete; el mapa offline no (necesita TileServer-GL y el MBTiles) |
+| Teselas raster | ⏳ ADR-0005 sin hacer |
+| Compose con perfiles | ⚠️ TileServer-GL y backend del mapa, validados con `docker compose config`, sin arrancar; perfiles sim, bridge, tiles y ci sin crear |
+| CI de release | ⚠️ `release-windows.yml` escrito, sin ejecutar; no publica release (ADR-0010) |
+
+Hallazgos de la etapa: BLD-01, BLD-04 y REN-09 resueltos en la rama; DEP-01, DEP-02, SEG-02, SEG-08 y DKR-01 parciales; SEG-12 verificado (instalación por usuario sin elevación).
+
 ## Etapa 7 — Documentación
 
 | Campo | Contenido |

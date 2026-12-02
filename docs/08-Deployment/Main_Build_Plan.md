@@ -1,6 +1,19 @@
 # Documento 13 — Plan de compilación y distribución de `main` (Fase XII)
 
-> Estado actual: no existe empaquetado (BLD-01). Lo verificado en esta auditoría: compilación limpia desde cero y despliegue `windeployqt` que arranca con `PATH` limpio ([Test_Results](../09-Testing/Test_Results.md)).
+> **Estado (Etapa 6, 2026-12-02):** empaquetado implementado en la rama `feature/modernizacion` (BLD-01): instalador Inno Setup por usuario y ZIP portable con su SHA-256, SBOM y avisos de terceros; ver [Test_Results §9](../09-Testing/Test_Results.md#9-etapa-6--distribución-2026-12-02). **Los paquetes son internos: la licencia (ADR-0010) no está decidida.**
+>
+> ```powershell
+> # Paquetes (con el visor congelado; las dependencias se instalan desde su bloqueo con hashes)
+> powershell -File tools/package_windows.ps1 -WithViewer
+> # Verificación: instala por usuario, compara con el SBOM, autodiagnóstico con PATH mínimo, desinstala
+> powershell -File packaging/windows/verify_install.ps1 -Installer out/package/BUHO_CURRU-0.6.0-win64.exe
+> ```
+>
+> Requisitos: Qt 6.7.3 MinGW en `C:\Qt` (o el preset `ci-package` con las rutas de la CI), Inno Setup 6, Python 3.13 y, con `-WithViewer`, acceso a PyPI o `-FindLinks` con las ruedas. **Límite:** la raíz del repositorio no puede pasar de unos 55 caracteres (Inno Setup y MAX_PATH; el script lo comprueba). La aplicación instalada se comprueba con `GUI_FRECCIA --self-test=<archivo>`.
+>
+> Diferencias con lo que se planificó abajo: `windeployqt` en `install(CODE)` en lugar de `qt_generate_deploy_app_script` (mismas opciones que se midieron); el mapa offline no va en el paquete; ffmpeg tampoco (licencia de cada compilación); sin firma Authenticode.
+>
+> Lo que sigue es el plan original de la auditoría.
 
 ## 1. Inventario de dependencias de ejecución
 

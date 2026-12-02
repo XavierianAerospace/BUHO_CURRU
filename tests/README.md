@@ -50,6 +50,8 @@ Cada prueba indica en su comentario el hallazgo del [registro](../docs/01-Audit/
 | `python/test_config_contract.py` | `defaults.json` frente al esquema; ambos visores leen `topic.port` del archivo compartido | COM-09 |
 | `python/test_contract_v1.py` | Referencia v1 generada en C++ frente al esquema publicado; consumidor de referencia | COM-03, COD-04 |
 | `python/test_viewer_security.py` | SRI de Leaflet y ajustes de WebEngine de los visores | SEG-04, SEG-05 |
+| `cpp/tst_deployment_check.cpp` | Autodiagnóstico de la instalación (`--self-test`): lo imprescindible pasa en el árbol de compilación, un fallo hace fallar el resultado, el informe se escribe. La entrada `app_self_test` ejecuta el propio `GUI_FRECCIA --self-test` | BLD-01 |
+| `python/test_packaging_tools.py` | `tools/lock_requirements.py` y `tools/make_sbom.py`: hashes, licencias, hash de cada archivo, determinismo; preset `win-package` reproducible | SEG-02, SEG-08, DEP-02 |
 | `python/test_cesium_render.py` | `script.js` del mapa en Node con un Cesium simulado: `requestRenderMode`, un dibujo por dato y estela acotada (se omite sin Node.js) | REN-07 |
 | `python/test_session_schema.py` | Sesiones de referencia (generadas en C++) frente a los esquemas de `docs/04-Data/schemas`; el validador `tools/validate_session.py` detecta 18 tipos de error; SHA-256 de las reglas | DAT-14, DAT-18 |
 

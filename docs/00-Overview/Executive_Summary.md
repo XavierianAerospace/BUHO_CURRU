@@ -90,6 +90,7 @@ Arquitectura real: **monolito no modular + procesos independientes acoplados por
 | 5. Retirar artefactos del índice | Hecho en la rama (2.216 archivos; siguen en disco) |
 | 6. Exportación a Parquet (Etapa 3) | Pendiente: necesita una dependencia nueva (pyarrow o Apache Arrow) y descargarla. Sin autorización no se añadió; la exportación CSV de 17 columnas sí está |
 | 7. Ventana principal por defecto (Etapa 4) | Pendiente: la ventana por módulos está hecha y probada offscreen, pero sigue opcional (`ui.shell`) hasta probarla con los operadores. Decidir si pasa a ser la predeterminada tras esas sesiones |
+| 8. Numeración de versiones (Etapa 6) | Pendiente: los paquetes usan 0.6.0 como versión preliminar. Decidir el esquema (p. ej. SemVer) antes del primer paquete que se entregue |
 
 ## 6. Limitaciones de esta auditoría
 

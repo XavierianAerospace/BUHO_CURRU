@@ -3,6 +3,8 @@
 > **Hallazgo de partida (DKR-01):** no existe ningún `Dockerfile`, `compose.yaml` ni `.dockerignore` en `develop`, `main` ni en todo el historial. Este documento es un **diseño** (PROPUESTA); los archivos se crearán en `deployment/docker/` en las Etapas 2 (PoC) y 6.
 > Entorno de la máquina auditada: Docker 29.4.3 disponible.
 
+> **Estado (Etapa 6, 2026-12-02):** creados `deployment/docker/compose.yaml`, `.env.example` y `map-web/` (Dockerfile, `serve.py` y bloqueo Linux con hashes) para TileServer-GL y el backend del mapa con waitress; validados con `docker compose config` y `serve.py` probado fuera del contenedor. **No se han arrancado contenedores ni descargado imágenes** (decisión del usuario): los *digests* se exigen en `.env`. Los servicios `telemetry-sim`, `bridge`, `tiles-job` y `builder` del borrador quedan sin crear porque dependen de componentes que aún no existen. Ver [Test_Results R-144](../09-Testing/Test_Results.md#9-etapa-6--distribución-2026-12-02).
+
 ## 1. Qué se dockeriza y qué no (ADR-0009)
 
 | Componente | ¿Contenedor? | Motivo |

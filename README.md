@@ -99,6 +99,14 @@ python -m pytest tests/python
 
 La CI de GitHub ([`.github/workflows/ci-windows.yml`](.github/workflows/ci-windows.yml)) compila con el mismo kit y ejecuta ambas suites.
 
+## Paquetes de Windows (Etapa 6)
+
+```powershell
+powershell -File tools/package_windows.ps1 -WithViewer
+```
+
+Genera en `out/package/` el instalador (Inno Setup, por usuario, sin administrador) y el ZIP portable, con `SHA256SUMS.txt`; cada paquete lleva `licenses/` con los avisos de terceros y el SBOM. Necesita Inno Setup 6 y Python 3.13 (para el visor y el SBOM). `packaging/windows/verify_install.ps1 -Installer <exe>` instala, comprueba y desinstala. `GUI_FRECCIA --self-test=<archivo>` comprueba una instalación sin abrir ventanas. ffmpeg y el mapa offline no van en el paquete. **Uso interno**: la licencia del proyecto está sin decidir (ADR-0010). Los servicios del mapa en contenedores (solo desarrollo) están en `deployment/docker/`.
+
 ## Herramientas de datos
 
 `buho_data` (se compila junto a la aplicación; solo QtCore) trabaja sobre sesiones guardadas y nunca modifica la entrada ni sobrescribe una salida:

@@ -36,7 +36,7 @@
 
 ## Seguimiento de la modernización
 
-Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develop` ni en `main`: mientras no se fusione, estos hallazgos siguen abiertos en esas ramas. Los hallazgos que no aparecen en la tabla siguen abiertos. Evidencias en Test_Results: [§3 Etapa 0](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21), [§4 Etapa 1](../09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21) y [§5 Etapa 2](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22), [§6 Etapa 3](../09-Testing/Test_Results.md#6-etapa-3--modernización-de-datos-2026-11-22) y [§7 Etapa 4](../09-Testing/Test_Results.md#7-etapa-4--modernización-de-interfaces-2026-12-01) y [§8 Etapa 5](../09-Testing/Test_Results.md#8-etapa-5--optimización-2026-12-02).
+Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develop` ni en `main`: mientras no se fusione, estos hallazgos siguen abiertos en esas ramas. Los hallazgos que no aparecen en la tabla siguen abiertos. Evidencias en Test_Results: [§3 Etapa 0](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21), [§4 Etapa 1](../09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21) y [§5 Etapa 2](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22), [§6 Etapa 3](../09-Testing/Test_Results.md#6-etapa-3--modernización-de-datos-2026-11-22) y [§7 Etapa 4](../09-Testing/Test_Results.md#7-etapa-4--modernización-de-interfaces-2026-12-01) [§8 Etapa 5](../09-Testing/Test_Results.md#8-etapa-5--optimización-2026-12-02) y [§9 Etapa 6](../09-Testing/Test_Results.md#9-etapa-6--distribución-2026-12-02).
 
 | Hallazgo | Etapa | Estado | Evidencia |
 |---|---|---|---|
@@ -44,11 +44,11 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | GIT-03 | E0 | **Resuelto en la rama**: archivos de IDE ignorados y fuera del índice | `aacb195` |
 | SEG-07 | E0 | **Parcial**: binarios, IDE y logs fuera del índice. Siguen en el historial, que no se reescribe por regla del encargo | `aacb195` |
 | GIT-02 | E0 | **Parcial**: tags locales `baseline-2026-11-develop` y `baseline-2026-11-main`, sin publicar. La sincronización de `main` por PR queda pendiente: el usuario pidió no tocar las ramas principales hasta revisar todo | — |
-| PRU-01 | E0 | **Parcial**: la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 5 pasan en local 359 casos C++, 2 comprobaciones de arquitectura y 113 pruebas Python; las de C++ también en un clon limpio (R-133). La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34, R-52, R-53, R-105, R-106, R-120, R-121, R-133, R-134 |
+| PRU-01 | E0 | **Parcial**: la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 6 pasan en local 362 casos C++, 2 comprobaciones de arquitectura, el autodiagnóstico del ejecutable y 119 pruebas Python. La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34, R-52, R-53, R-105, R-106, R-120, R-121, R-133, R-134 |
 | PRU-02 | E0 | **Resuelto en la rama**: herramientas parametrizadas y probadas en `tools/` | `tests/python/test_tools.py` |
 | BLD-03 | E0 | **Parcial**: `CMakePresets.json` verificado en un clon limpio. Falta verlo en la CI de GitHub | R-25, R-26, R-31 |
 | DOC-01 | E0 | **Parcial**: README mínimo. El criterio de aceptación exige que lo valide un integrante nuevo instalando desde cero | `README.md` |
-| DEP-02 | E0 | **Parcial**: `requirements.txt` por componente con versiones observadas. Los bloqueos con hashes son de la Etapa 6 | `Source_Py/`, `Source_Files/PyWindow/`, `tools/`, `tests/python/` |
+| DEP-02 | E0, E6 | **Parcial**: `requirements.txt` por componente con versiones observadas; desde la Etapa 6, bloqueos con hashes de los dos visores (y del contenedor del mapa) que se instalan con `--require-hashes`. `tools/` y `tests/python` siguen sin bloqueo | `Source_Py/`, `Source_Files/PyWindow/`, `tools/`, `tests/python/` |
 | DAT-01 | E1 | **Resuelto en la rama**: la limpieza marca y no sustituye; historial con valores crudos, sin realimentación. Ascenso conservado 120/120 | R-38 · `eecf83f` |
 | DAT-02 | E1 | **Resuelto en la rama**: `samples.csv` con precisión completa; ida y vuelta exacta | R-41 |
 | DAT-03 | E1 | **Resuelto en la rama**: cierre en `aboutToQuit` y vaciado cada segundo; prueba en proceso aparte (normal y forzado). Desde la Etapa 3 el manifiesto distingue una sesión interrumpida (`state: open`). Sin archivo `.partial` recuperable, que queda para la Etapa 6 (TC-DIST-08) | R-43, R-90 |
@@ -120,6 +120,14 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | REN-05 | E5 | **Resuelto en la rama**: buzón «el último frame gana» por cámara (+4 MB con la interfaz bloqueada 5 s, +396 MB antes) y textura subida solo con frame nuevo. Con 4 flujos reales se muestran 30 fps por cámara. Render sin `glBegin` pendiente (ADR-0011) | R-129, R-130 · `d41ac2d` |
 | REN-07 | E5 | **Resuelto en el código**: Cesium con `requestRenderMode` y estela acotada a 900 s, comprobado ejecutando `script.js`. Falta medir la CPU en reposo con el mapa abierto | R-131 · `d41ac2d` |
 | REN-08 | E1, E2 | **Resuelto en la rama**: el visor PyWindow ya no importa WebEngine (Etapa 2) y el visor FRECCIA_XAE abre sus CSV una vez por sesión (Etapa 1) | `70eef82`, `e0ce08c` |
+| BLD-01 | E6 | **Resuelto en la rama**: `install()` con `windeployqt`, CPack Inno Setup (por usuario) y ZIP, `tools/package_windows.ps1` con SHA-256. Workflow de release sin ejecutar | R-137, R-140 · `0477e32` |
+| BLD-04 | E6 | **Resuelto en la rama**: sin `MACOSX_BUNDLE_INFO_PLIST` a un archivo inexistente | `0477e32` |
+| REN-09 | E6 | **Resuelto en la rama**: aplicación desplegada en 18 archivos y 53,5 MB (35 y 70 MB por defecto), solo con los plugins que usa; OpenGL por software opcional. Falta probarla en un equipo limpio de campo | R-136 |
+| DEP-01 | E6 | **Parcial**: el paquete lleva la aplicación con sus DLL y el visor congelado con su Python. ffmpeg y el mapa offline (Node.js, TileServer-GL, MBTiles) siguen siendo requisitos externos | R-137, R-140 |
+| SEG-02 | E6 | **Parcial**: `THIRD_PARTY_NOTICES.md`, textos de licencia de Qt, GCC y winpthreads y SBOM en el paquete; señala que Qt Charts y Data Visualization son GPL o comerciales. La licencia del proyecto (ADR-0010) sigue sin decidir y bloquea publicar; sin validación jurídica | R-137 |
+| SEG-08 | E6 | **Parcial**: bloqueos con hashes de los visores, SBOM con el hash de cada archivo y versiones fijadas en el visor congelado. Sin `pip-audit` ni `trivy`; los *digests* de las imágenes Docker se exigen en `.env` pero no se han fijado | R-142, R-145 |
+| SEG-12 | E6 | **Verificado**: el instalador funciona por usuario y sin elevación | R-140 |
+| DKR-01 | E6 | **Parcial**: `deployment/docker` con TileServer-GL y el backend del mapa (waitress, usuario sin privilegios, sistema de archivos de solo lectura, puertos en 127.0.0.1), validado con `docker compose config`. Sin arrancar (sin descargar imágenes) | R-144 · `0477e32` |
 
 ---
 
