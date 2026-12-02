@@ -84,6 +84,9 @@ if ($WithViewer) {
     # Solo lo bloqueado: sin los paquetes instalados por el usuario (PYTHONNOUSERSITE, -s).
     $env:PYTHONNOUSERSITE = "1"
     $env:PYTHONPATH = $site
+    # Semilla fija: sin ella, PyInstaller escribe base_library.zip en un orden
+    # distinto en cada ejecución (medido en la Etapa 6) y el paquete cambia.
+    $env:PYTHONHASHSEED = "0"
     Invoke-Step "Visor congelado (PyInstaller onedir)" {
         & $Python -s -m PyInstaller packaging/windows/FRECCIA_XAE_onedir.spec --noconfirm `
             --distpath (Join-Path $work "viewer-dist") --workpath (Join-Path $work "viewer-build")
@@ -99,7 +102,7 @@ if ($WithViewer) {
             $lic | ForEach-Object { Copy-Item $_.FullName $dst }
         }
     }
-    Remove-Item Env:PYTHONPATH, Env:PYTHONNOUSERSITE
+    Remove-Item Env:PYTHONPATH, Env:PYTHONNOUSERSITE, Env:PYTHONHASHSEED
     $env:BUHO_VIEWER_DIST_DIR = $viewer
 
     # ISCC no abre rutas de 260 caracteres o más (MAX_PATH) y el visor tiene
