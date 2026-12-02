@@ -45,48 +45,8 @@ endif()
 
 find_package(OpenGL REQUIRED)
 
-# FFmpeg configuration (Manual lookup if PkgConfig fails)
-find_package(PkgConfig)
-if(PkgConfig_FOUND)
-    pkg_check_modules(FFMPEG IMPORTED_TARGET
-        libavcodec
-        libavformat
-        libswscale
-        libavutil
-    )
-    if(FFMPEG_FOUND)
-        add_definitions(-DHAS_FFMPEG)
-    endif()
-endif()
-
-if(NOT FFMPEG_FOUND)
-    message(STATUS "FFmpeg not found via PkgConfig, attempting manual search...")
-
-    # Common paths for MinGW/Windows and Linux
-    set(FFMPEG_PATHS
-        "C:/ffmpeg"
-        "C:/ffmpeg/include"
-        "/usr/local/include"
-        "/usr/include"
-        "/usr/include/x86_64-linux-gnu"
-    )
-
-    find_path(AVCODEC_INCLUDE_DIR libavcodec/avcodec.h PATHS ${FFMPEG_PATHS})
-    find_library(AVCODEC_LIBRARY avcodec PATHS ${FFMPEG_PATHS})
-    find_library(AVFORMAT_LIBRARY avformat PATHS ${FFMPEG_PATHS})
-    find_library(SWSCALE_LIBRARY swscale PATHS ${FFMPEG_PATHS})
-    find_library(AVUTIL_LIBRARY avutil PATHS ${FFMPEG_PATHS})
-
-    if(AVCODEC_INCLUDE_DIR AND AVCODEC_LIBRARY)
-        set(FFMPEG_FOUND TRUE)
-        add_definitions(-DHAS_FFMPEG)
-        add_library(FFMPEG::FFMPEG INTERFACE IMPORTED)
-        set_target_properties(FFMPEG::FFMPEG PROPERTIES
-            INTERFACE_INCLUDE_DIRECTORIES "${AVCODEC_INCLUDE_DIR}"
-            INTERFACE_LINK_LIBRARIES "${AVCODEC_LIBRARY};${AVFORMAT_LIBRARY};${SWSCALE_LIBRARY};${AVUTIL_LIBRARY}"
-        )
-    endif()
-endif()
+# Backend de video: ffmpeg.exe (CLI) o libav en proceso (BLD-02).
+include(cmake/BuhoFFmpeg.cmake)
 
 qt_standard_project_setup()
 
@@ -216,12 +176,9 @@ target_link_libraries(buho_app PUBLIC
     OpenGL::GL
 )
 
-if(FFMPEG_FOUND)
-    if(TARGET PkgConfig::FFMPEG)
-        target_link_libraries(buho_app PUBLIC PkgConfig::FFMPEG)
-    else()
-        target_link_libraries(buho_app PUBLIC FFMPEG::FFMPEG)
-    endif()
+if(BUHO_FFMPEG_TARGET)
+    target_link_libraries(buho_app PUBLIC ${BUHO_FFMPEG_TARGET})
+    target_compile_definitions(buho_app PRIVATE HAS_FFMPEG)
 endif()
 
 # Orden de enlace: la app usa los adaptadores de serie y publicación, que no

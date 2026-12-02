@@ -130,5 +130,6 @@ def test_package_preset_is_reproducible_and_without_source_paths():
     assert pkg["cacheVariables"]["BUHO_EMBED_SOURCE_DIR"] == "OFF"
     assert pkg["cacheVariables"]["BUHO_REPRODUCIBLE"] == "ON"
     assert pkg["cacheVariables"]["BUHO_BUILD_TESTS"] == "OFF"
+    assert pkg["cacheVariables"]["BUHO_VIDEO_BACKEND"] == "CLI"   # el modo de video probado (BLD-02)
     names = {p["name"] for p in presets["packagePresets"]}
     assert {"win-package", "ci-package"} <= names
