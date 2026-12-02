@@ -1,7 +1,10 @@
 #ifndef SERIALCONFIGDIALOG_H
 #define SERIALCONFIGDIALOG_H
 
+#include <QList>
 #include <QString>
+
+class QComboBox;
 
 class QWidget;
 class SensorManager;
@@ -20,6 +23,16 @@ struct Result {
     int baud = 0;
     bool opened = false;     // el puerto abrió (si no, la adquisición lo reintenta)
 };
+
+// Puerto serie conectado: nombre (COM5, /dev/ttyUSB0) y texto para mostrar
+// («COM5 — USB-SERIAL CH340»). Etapa 4, UI-12.
+struct PortEntry {
+    QString name;
+    QString label;
+};
+QList<PortEntry> availablePorts();
+// Puerto de un cuadro de puertos: el nombre del elegido, o el texto escrito.
+QString selectedPort(const QComboBox* combo);
 
 // Muestra el diálogo y aplica la elección con SensorManager::setSerial.
 Result run(QWidget* parent, SensorManager* manager);

@@ -122,6 +122,8 @@ signals:
     void linkStateChanged(int state, const QString& detail);
     // "Reiniciar" terminado: llega a la interfaz después de cualquier muestra previa.
     void sessionCleared();
+    // No se pudo abrir o escribir la sesión en disco (la adquisición sigue).
+    void storageError(const QString& error);
     // Reproducción: lote publicado (para el control de flujo), progreso y fin.
     void replayBatchPublished(quint64 batch);
     void replayProgress(qint64 rows, double seconds, int percent);

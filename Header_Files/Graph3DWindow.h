@@ -1,6 +1,7 @@
 #ifndef GRAPH3DWINDOW_H
 #define GRAPH3DWINDOW_H
 
+#include "Theme.h"
 #include "core/session/Timeline.h"
 #include "SensorManager.h"
 #include "TopToolbar.h"
@@ -103,6 +104,8 @@ public:
 
 public slots:
     void resetData();
+    // Colores del tema en la vista 3D (Etapa 4).
+    void applyTheme(Theme::Mode mode);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

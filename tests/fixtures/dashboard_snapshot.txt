@@ -1,304 +1,274 @@
 == inicial
 titulo "FRECCIA_XAE - Gráficas 2D"
-grafica AltDiff: nombre="AltDiff: — m" color=#a0a0a4 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: — °" color=#008080 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: — °" color=#ff0000 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: — °" color=#0000ff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: — °" color=#ff00ff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: — hPa" color=#800080 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Presión (hPa)" alerta=0 sigue=si
-grafica Roll: nombre="Roll: — °" color=#00ffff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Satélites: nombre="Satélites: — Conexiones" color=#ffff00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Conexiones (Conexiones)" alerta=0 sigue=si
-grafica Temperatura: nombre="Temperatura: — °C" color=#808000 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: — °" color=#00ff00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "—" tooltip=""
-tarjeta "H. Local" = "—" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: — m" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: —" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: — °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: — °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: — °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: — hPa" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Presión (hPa)" alerta=0 insignia="" sigue=si
+grafica Roll: nombre="Roll: — °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Satélites: nombre="Satélites: —" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Satélites" alerta=0 insignia="" sigue=si
+grafica Temperatura: nombre="Temperatura: — °C" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: — °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+tarjeta "Baudios" = " 115200" tooltip=""
+tarjeta "Fecha GPS" = "—" tooltip=""
+tarjeta "Fecha local" = "—" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "—" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = " COM3 (cerrado)" tooltip=""
-tarjeta "Satélital" = "—" tooltip=""
 tarjeta "Servo 1" = "—" tooltip=""
 tarjeta "Servo 2" = "—" tooltip=""
 tarjeta "Servo 3" = "—" tooltip=""
 tarjeta "Servo 4" = "—" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = " 115200" tooltip=""
 etiqueta "Paquete: ..."
 etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == diez muestras
 titulo "FRECCIA_XAE - Gráficas 2D"
-grafica AltDiff: nombre="AltDiff: 123.450 m" color=#a0a0a4 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: 0.900 °" color=#008080 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: 4.628 °" color=#ff0000 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: -74.064 °" color=#0000ff puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: -2.250 °" color=#ff00ff puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: 752.000 hPa" color=#800080 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 sigue=si
-grafica Roll: nombre="Roll: 31.000 °" color=#00ffff puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 sigue=si
-grafica Satélites: nombre="Satélites: 4.000 Conexiones" color=#ffff00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Conexiones (Conexiones)" alerta=1 sigue=si
-grafica Temperatura: nombre="Temperatura: 18.000 °C" color=#808000 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: 70.000 °" color=#00ff00 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "<reloj>" tooltip=""
-tarjeta "H. Local" = "<reloj>" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: -74.064123 °" color=#e69f00 puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: -2.25 °" color=#56b4e9 puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: 752.00 hPa" color=#009e73 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Roll: nombre="Roll: 31.00 °" color=#56b4e9 puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Satélites: nombre="Satélites: 4" color=#e69f00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Satélites" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Temperatura: nombre="Temperatura: 18.00 °C" color=#009e73 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: 70.00 °" color=#56b4e9 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 insignia="✖ Crítico" sigue=si
+tarjeta "Baudios" = " 115200" tooltip=""
+tarjeta "Fecha GPS" = "2001-02-03" tooltip=""
+tarjeta "Fecha local" = "<reloj>" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "<reloj>" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = " COM3 (cerrado)" tooltip=""
-tarjeta "Satélital" = "2001-02-03" tooltip=""
 tarjeta "Servo 1" = "45°" tooltip=""
 tarjeta "Servo 2" = "45°" tooltip=""
 tarjeta "Servo 3" = "45°" tooltip=""
 tarjeta "Servo 4" = "45°" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = " 115200" tooltip=""
 etiqueta "Paquete: 4.62834567,-74.06412345,2001-02-03,04:05:06.000,1.00,4,0.90,31.00,-2.25,70.00,45.00,45.00,45.00,45.00,123.45,752.00,18.00"
 etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == ventana 5 s
 titulo "FRECCIA_XAE - Gráficas 2D"
-grafica AltDiff: nombre="AltDiff: 123.450 m" color=#a0a0a4 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: 0.900 °" color=#008080 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: 4.628 °" color=#ff0000 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: -74.064 °" color=#0000ff puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: -2.250 °" color=#ff00ff puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: 752.000 hPa" color=#800080 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 sigue=si
-grafica Roll: nombre="Roll: 31.000 °" color=#00ffff puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 sigue=si
-grafica Satélites: nombre="Satélites: 4.000 Conexiones" color=#ffff00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Conexiones (Conexiones)" alerta=1 sigue=si
-grafica Temperatura: nombre="Temperatura: 18.000 °C" color=#808000 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: 70.000 °" color=#00ff00 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "<reloj>" tooltip=""
-tarjeta "H. Local" = "<reloj>" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: -74.064123 °" color=#e69f00 puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: -2.25 °" color=#56b4e9 puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: 752.00 hPa" color=#009e73 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Roll: nombre="Roll: 31.00 °" color=#56b4e9 puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Satélites: nombre="Satélites: 4" color=#e69f00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Satélites" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Temperatura: nombre="Temperatura: 18.00 °C" color=#009e73 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: 70.00 °" color=#56b4e9 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 insignia="✖ Crítico" sigue=si
+tarjeta "Baudios" = " 115200" tooltip=""
+tarjeta "Fecha GPS" = "2001-02-03" tooltip=""
+tarjeta "Fecha local" = "<reloj>" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "<reloj>" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = " COM3 (cerrado)" tooltip=""
-tarjeta "Satélital" = "2001-02-03" tooltip=""
 tarjeta "Servo 1" = "45°" tooltip=""
 tarjeta "Servo 2" = "45°" tooltip=""
 tarjeta "Servo 3" = "45°" tooltip=""
 tarjeta "Servo 4" = "45°" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = " 115200" tooltip=""
 etiqueta "Paquete: 4.62834567,-74.06412345,2001-02-03,04:05:06.000,1.00,4,0.90,31.00,-2.25,70.00,45.00,45.00,45.00,45.00,123.45,752.00,18.00"
 etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: 5 s"
 
 == ventana max
 titulo "FRECCIA_XAE - Gráficas 2D"
-grafica AltDiff: nombre="AltDiff: 123.450 m" color=#a0a0a4 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: 0.900 °" color=#008080 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: 4.628 °" color=#ff0000 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: -74.064 °" color=#0000ff puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: -2.250 °" color=#ff00ff puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: 752.000 hPa" color=#800080 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 sigue=si
-grafica Roll: nombre="Roll: 31.000 °" color=#00ffff puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 sigue=si
-grafica Satélites: nombre="Satélites: 4.000 Conexiones" color=#ffff00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Conexiones (Conexiones)" alerta=1 sigue=si
-grafica Temperatura: nombre="Temperatura: 18.000 °C" color=#808000 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: 70.000 °" color=#00ff00 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "<reloj>" tooltip=""
-tarjeta "H. Local" = "<reloj>" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: -74.064123 °" color=#e69f00 puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: -2.25 °" color=#56b4e9 puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: 752.00 hPa" color=#009e73 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Roll: nombre="Roll: 31.00 °" color=#56b4e9 puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Satélites: nombre="Satélites: 4" color=#e69f00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Satélites" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Temperatura: nombre="Temperatura: 18.00 °C" color=#009e73 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: 70.00 °" color=#56b4e9 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 insignia="✖ Crítico" sigue=si
+tarjeta "Baudios" = " 115200" tooltip=""
+tarjeta "Fecha GPS" = "2001-02-03" tooltip=""
+tarjeta "Fecha local" = "<reloj>" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "<reloj>" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = " COM3 (cerrado)" tooltip=""
-tarjeta "Satélital" = "2001-02-03" tooltip=""
 tarjeta "Servo 1" = "45°" tooltip=""
 tarjeta "Servo 2" = "45°" tooltip=""
 tarjeta "Servo 3" = "45°" tooltip=""
 tarjeta "Servo 4" = "45°" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = " 115200" tooltip=""
 etiqueta "Paquete: 4.62834567,-74.06412345,2001-02-03,04:05:06.000,1.00,4,0.90,31.00,-2.25,70.00,45.00,45.00,45.00,45.00,123.45,752.00,18.00"
 etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == hover Roll t=1
 titulo "FRECCIA_XAE - Gráficas 2D"
-grafica AltDiff: nombre="AltDiff: 123.450 m" color=#a0a0a4 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: 0.900 °" color=#008080 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: 4.628 °" color=#ff0000 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: -74.064 °" color=#0000ff puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: -2.250 °" color=#ff00ff puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: 752.000 hPa" color=#800080 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 sigue=si
-grafica Roll: nombre="Roll: 6.000 °" color=#00ffff puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 sigue=si
-grafica Satélites: nombre="Satélites: 4.000 Conexiones" color=#ffff00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Conexiones (Conexiones)" alerta=1 sigue=si
-grafica Temperatura: nombre="Temperatura: 18.000 °C" color=#808000 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: 70.000 °" color=#00ff00 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "<reloj>" tooltip=""
-tarjeta "H. Local" = "<reloj>" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: -74.064123 °" color=#e69f00 puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: -2.25 °" color=#56b4e9 puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: 752.00 hPa" color=#009e73 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Roll: nombre="Roll: 6.00 °" color=#56b4e9 puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Satélites: nombre="Satélites: 4" color=#e69f00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Satélites" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Temperatura: nombre="Temperatura: 18.00 °C" color=#009e73 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: 70.00 °" color=#56b4e9 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 insignia="✖ Crítico" sigue=si
+tarjeta "Baudios" = " 115200" tooltip=""
+tarjeta "Fecha GPS" = "2001-02-03" tooltip=""
+tarjeta "Fecha local" = "<reloj>" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "<reloj>" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = " COM3 (cerrado)" tooltip=""
-tarjeta "Satélital" = "2001-02-03" tooltip=""
 tarjeta "Servo 1" = "45°" tooltip=""
 tarjeta "Servo 2" = "45°" tooltip=""
 tarjeta "Servo 3" = "45°" tooltip=""
 tarjeta "Servo 4" = "45°" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = " 115200" tooltip=""
 etiqueta "Paquete: 4.62834567,-74.06412345,2001-02-03,04:05:06.000,1.00,4,0.90,31.00,-2.25,70.00,45.00,45.00,45.00,45.00,123.45,752.00,18.00"
 etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
-overlay Roll "t: 1.00 s | v: 6.000 °"
+overlay Roll "t: 1.00 s | v: 6.00 °"
 
 == hover AltDiff t=1.2
 titulo "FRECCIA_XAE - Gráficas 2D"
-grafica AltDiff: nombre="AltDiff: 120.000 m" color=#a0a0a4 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: 0.900 °" color=#008080 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: 4.628 °" color=#ff0000 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: -74.064 °" color=#0000ff puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: -2.250 °" color=#ff00ff puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: 752.000 hPa" color=#800080 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 sigue=si
-grafica Roll: nombre="Roll: 6.000 °" color=#00ffff puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 sigue=si
-grafica Satélites: nombre="Satélites: 4.000 Conexiones" color=#ffff00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Conexiones (Conexiones)" alerta=1 sigue=si
-grafica Temperatura: nombre="Temperatura: 18.000 °C" color=#808000 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: 70.000 °" color=#00ff00 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "<reloj>" tooltip=""
-tarjeta "H. Local" = "<reloj>" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: 120.00 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: -74.064123 °" color=#e69f00 puntos=(0,-74.06412345)(0.2,-74.06412345)(0.4,-74.06412345)(0.6,-74.06412345)(0.8,-74.06412345)(1,-74.06412345)(1.2,-74.06412345)(1.4,-74.06412345)(1.6,-74.06412345)(1.8,-74.06412345) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: -2.25 °" color=#56b4e9 puntos=(0,-2.25)(0.2,-2.25)(0.4,-2.25)(0.6,-2.25)(0.8,-2.25)(1,-2.25)(1.2,-2.25)(1.4,-2.25)(1.6,-2.25)(1.8,-2.25) ejeX=[0,1.8] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: 752.00 hPa" color=#009e73 puntos=(0,752)(0.2,752)(0.6,1013.25)(0.8,1013.25)(1,1013.25)(1.2,1013.25)(1.4,1013.25)(1.6,1013.25)(1.8,752) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1013.25] "Presión (hPa)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Roll: nombre="Roll: 6.00 °" color=#56b4e9 puntos=(0,1.5)(0.2,2.5)(0.4,3.5)(0.6,2)(0.8,5)(1,6)(1.2,7)(1.4,8)(1.6,9)(1.8,31) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,31] "Ángulo (°)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Satélites: nombre="Satélites: 4" color=#e69f00 puntos=(0,9)(0.2,9)(0.4,9)(0.6,9)(0.8,9)(1,9)(1.2,9)(1.4,9)(1.6,9)(1.8,4) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,9] "Satélites" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Temperatura: nombre="Temperatura: 18.00 °C" color=#009e73 puntos=(0,18)(0.2,18)(0.6,18)(0.8,18)(1,18)(1.2,18)(1.4,18)(1.6,18)(1.8,18) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: 70.00 °" color=#56b4e9 puntos=(0,10)(0.2,10)(0.4,10)(0.6,10)(0.8,10)(1,10)(1.2,10)(1.4,10)(1.6,10)(1.8,70) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,70] "Ángulo (°)" alerta=2 insignia="✖ Crítico" sigue=si
+tarjeta "Baudios" = " 115200" tooltip=""
+tarjeta "Fecha GPS" = "2001-02-03" tooltip=""
+tarjeta "Fecha local" = "<reloj>" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "<reloj>" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = " COM3 (cerrado)" tooltip=""
-tarjeta "Satélital" = "2001-02-03" tooltip=""
 tarjeta "Servo 1" = "45°" tooltip=""
 tarjeta "Servo 2" = "45°" tooltip=""
 tarjeta "Servo 3" = "45°" tooltip=""
 tarjeta "Servo 4" = "45°" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = " 115200" tooltip=""
 etiqueta "Paquete: 4.62834567,-74.06412345,2001-02-03,04:05:06.000,1.00,4,0.90,31.00,-2.25,70.00,45.00,45.00,45.00,45.00,123.45,752.00,18.00"
 etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
-overlay AltDiff "t: 1.20 s | v: 120.000 m"
-overlay Roll "t: 1.00 s | v: 6.000 °"
+overlay AltDiff "t: 1.20 s | v: 120.00 m"
+overlay Roll "t: 1.00 s | v: 6.00 °"
 
 == modo archivo
 titulo "FRECCIA_XAE - Gráficas 2D (CSV: sesion.csv)"
-grafica AltDiff: nombre="AltDiff: 120.000 m" color=#a0a0a4 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: 0.900 °" color=#008080 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: 4.628 °" color=#ff0000 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: -74.064 °" color=#0000ff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: -2.250 °" color=#ff00ff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: 752.000 hPa" color=#800080 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Presión (hPa)" alerta=1 sigue=si
-grafica Roll: nombre="Roll: 6.000 °" color=#00ffff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=1 sigue=si
-grafica Satélites: nombre="Satélites: 4.000 Conexiones" color=#ffff00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Conexiones (Conexiones)" alerta=1 sigue=si
-grafica Temperatura: nombre="Temperatura: 18.000 °C" color=#808000 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: 70.000 °" color=#00ff00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=2 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "—" tooltip=""
-tarjeta "H. Local" = "—" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: 120.00 m" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: -74.064123 °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: -2.25 °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: 752.00 hPa" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Presión (hPa)" alerta=0 insignia="" sigue=si
+grafica Roll: nombre="Roll: 6.00 °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Satélites: nombre="Satélites: 4" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Satélites" alerta=0 insignia="" sigue=si
+grafica Temperatura: nombre="Temperatura: 18.00 °C" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: 70.00 °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+tarjeta "Baudios" = " No aplica" tooltip=""
+tarjeta "Fecha GPS" = "—" tooltip=""
+tarjeta "Fecha local" = "—" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "—" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = " No aplica" tooltip=""
-tarjeta "Satélital" = "—" tooltip=""
 tarjeta "Servo 1" = "—" tooltip=""
 tarjeta "Servo 2" = "—" tooltip=""
 tarjeta "Servo 3" = "—" tooltip=""
 tarjeta "Servo 4" = "—" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = " No aplica" tooltip=""
 etiqueta "Archivo: sesion.csv"
 etiqueta "Paquete: ..."
 etiqueta "Ventana: Máx"
 
 == fin modo archivo
 titulo "FRECCIA_XAE - Gráficas 2D"
-grafica AltDiff: nombre="AltDiff: 120.000 m" color=#a0a0a4 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: 0.900 °" color=#008080 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: 4.628 °" color=#ff0000 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: -74.064 °" color=#0000ff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: -2.250 °" color=#ff00ff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: 752.000 hPa" color=#800080 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Presión (hPa)" alerta=1 sigue=si
-grafica Roll: nombre="Roll: 6.000 °" color=#00ffff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=1 sigue=si
-grafica Satélites: nombre="Satélites: 4.000 Conexiones" color=#ffff00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Conexiones (Conexiones)" alerta=1 sigue=si
-grafica Temperatura: nombre="Temperatura: 18.000 °C" color=#808000 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: 70.000 °" color=#00ff00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=2 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "—" tooltip=""
-tarjeta "H. Local" = "—" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: 120.00 m" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: -74.064123 °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: -2.25 °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: 752.00 hPa" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Presión (hPa)" alerta=0 insignia="" sigue=si
+grafica Roll: nombre="Roll: 6.00 °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Satélites: nombre="Satélites: 4" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Satélites" alerta=0 insignia="" sigue=si
+grafica Temperatura: nombre="Temperatura: 18.00 °C" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: 70.00 °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+tarjeta "Baudios" = "..." tooltip=""
+tarjeta "Fecha GPS" = "—" tooltip=""
+tarjeta "Fecha local" = "—" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "—" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = "..." tooltip=""
-tarjeta "Satélital" = "—" tooltip=""
 tarjeta "Servo 1" = "—" tooltip=""
 tarjeta "Servo 2" = "—" tooltip=""
 tarjeta "Servo 3" = "—" tooltip=""
 tarjeta "Servo 4" = "—" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = "..." tooltip=""
 etiqueta "Paquete: ..."
 etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == reiniciar
 titulo "FRECCIA_XAE - Gráficas 2D"
-grafica AltDiff: nombre="AltDiff: 120.000 m" color=#a0a0a4 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: 0.900 °" color=#008080 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: 4.628 °" color=#ff0000 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: -74.064 °" color=#0000ff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: -2.250 °" color=#ff00ff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: 752.000 hPa" color=#800080 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Presión (hPa)" alerta=1 sigue=si
-grafica Roll: nombre="Roll: 6.000 °" color=#00ffff puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=1 sigue=si
-grafica Satélites: nombre="Satélites: 4.000 Conexiones" color=#ffff00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Conexiones (Conexiones)" alerta=1 sigue=si
-grafica Temperatura: nombre="Temperatura: 18.000 °C" color=#808000 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: 70.000 °" color=#00ff00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=2 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "—" tooltip=""
-tarjeta "H. Local" = "—" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: 120.00 m" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: -74.064123 °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: -2.25 °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: 752.00 hPa" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Presión (hPa)" alerta=0 insignia="" sigue=si
+grafica Roll: nombre="Roll: 6.00 °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Satélites: nombre="Satélites: 4" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Satélites" alerta=0 insignia="" sigue=si
+grafica Temperatura: nombre="Temperatura: 18.00 °C" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: 70.00 °" color=#56b4e9 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+tarjeta "Baudios" = "..." tooltip=""
+tarjeta "Fecha GPS" = "—" tooltip=""
+tarjeta "Fecha local" = "—" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "—" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = "..." tooltip=""
-tarjeta "Satélital" = "—" tooltip=""
 tarjeta "Servo 1" = "—" tooltip=""
 tarjeta "Servo 2" = "—" tooltip=""
 tarjeta "Servo 3" = "—" tooltip=""
 tarjeta "Servo 4" = "—" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = "..." tooltip=""
 etiqueta "Paquete: ..."
 etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == muestra tras reiniciar
 titulo "FRECCIA_XAE - Gráficas 2D"
-grafica AltDiff: nombre="AltDiff: 123.450 m" color=#a0a0a4 puntos=(0,123.4499969) ejeX=[0,0] "Tiempo (s)" ejeY=[0,123.4499969] "Metros (m)" alerta=0 sigue=si
-grafica HDOP: nombre="HDOP: 0.900 °" color=#008080 puntos=(0,0.8999999762) ejeX=[0,0] "Tiempo (s)" ejeY=[0,1] "Precisión (°)" alerta=0 sigue=si
-grafica Latitud: nombre="Latitud: 4.628 °" color=#ff0000 puntos=(0,4.62834567) ejeX=[0,0] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 sigue=si
-grafica Longitud: nombre="Longitud: -74.064 °" color=#0000ff puntos=(0,-74.06412345) ejeX=[0,0] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 sigue=si
-grafica Pitch: nombre="Pitch: -2.250 °" color=#ff00ff puntos=(0,-2.25) ejeX=[0,0] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 sigue=si
-grafica Presión: nombre="Presión: 752.000 hPa" color=#800080 puntos=(0,752) ejeX=[0,0] "Tiempo (s)" ejeY=[0,752] "Presión (hPa)" alerta=1 sigue=si
-grafica Roll: nombre="Roll: 4.000 °" color=#00ffff puntos=(0,4) ejeX=[0,0] "Tiempo (s)" ejeY=[0,4] "Ángulo (°)" alerta=0 sigue=si
-grafica Satélites: nombre="Satélites: 9.000 Conexiones" color=#ffff00 puntos=(0,9) ejeX=[0,0] "Tiempo (s)" ejeY=[0,9] "Conexiones (Conexiones)" alerta=0 sigue=si
-grafica Temperatura: nombre="Temperatura: 18.000 °C" color=#808000 puntos=(0,18) ejeX=[0,0] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 sigue=si
-grafica Yaw: nombre="Yaw: 10.000 °" color=#00ff00 puntos=(0,10) ejeX=[0,0] "Tiempo (s)" ejeY=[0,10] "Ángulo (°)" alerta=0 sigue=si
-tarjeta "Conexión" = "—" tooltip=""
-tarjeta "F. Local" = "<reloj>" tooltip=""
-tarjeta "H. Local" = "<reloj>" tooltip=""
-tarjeta "Paracaídas" = "—" tooltip="La trama de telemetría no incluye el estado del paracaídas"
+grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969) ejeX=[0,0] "Tiempo (s)" ejeY=[0,123.4499969] "Metros (m)" alerta=0 insignia="" sigue=si
+grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762) ejeX=[0,0] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
+grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567) ejeX=[0,0] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Longitud: nombre="Longitud: -74.064123 °" color=#e69f00 puntos=(0,-74.06412345) ejeX=[0,0] "Tiempo (s)" ejeY=[-74.06412345,1] "Grados (°)" alerta=0 insignia="" sigue=si
+grafica Pitch: nombre="Pitch: -2.25 °" color=#56b4e9 puntos=(0,-2.25) ejeX=[0,0] "Tiempo (s)" ejeY=[-2.25,1] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Presión: nombre="Presión: 752.00 hPa" color=#009e73 puntos=(0,752) ejeX=[0,0] "Tiempo (s)" ejeY=[0,752] "Presión (hPa)" alerta=1 insignia="▲ Aviso" sigue=si
+grafica Roll: nombre="Roll: 4.00 °" color=#56b4e9 puntos=(0,4) ejeX=[0,0] "Tiempo (s)" ejeY=[0,4] "Ángulo (°)" alerta=0 insignia="" sigue=si
+grafica Satélites: nombre="Satélites: 9" color=#e69f00 puntos=(0,9) ejeX=[0,0] "Tiempo (s)" ejeY=[0,9] "Satélites" alerta=0 insignia="" sigue=si
+grafica Temperatura: nombre="Temperatura: 18.00 °C" color=#009e73 puntos=(0,18) ejeX=[0,0] "Tiempo (s)" ejeY=[0,18] "Temperatura (°C)" alerta=0 insignia="" sigue=si
+grafica Yaw: nombre="Yaw: 10.00 °" color=#56b4e9 puntos=(0,10) ejeX=[0,0] "Tiempo (s)" ejeY=[0,10] "Ángulo (°)" alerta=0 insignia="" sigue=si
+tarjeta "Baudios" = "..." tooltip=""
+tarjeta "Fecha GPS" = "2001-02-03" tooltip=""
+tarjeta "Fecha local" = "<reloj>" tooltip=""
+tarjeta "Frecuencia" = "—" tooltip="Tramas recibidas en el último segundo"
+tarjeta "Hora local" = "<reloj>" tooltip=""
+tarjeta "Inicio sesión" = "—" tooltip=""
 tarjeta "Puerto" = "..." tooltip=""
-tarjeta "Satélital" = "2001-02-03" tooltip=""
 tarjeta "Servo 1" = "45°" tooltip=""
 tarjeta "Servo 2" = "45°" tooltip=""
 tarjeta "Servo 3" = "45°" tooltip=""
 tarjeta "Servo 4" = "45°" tooltip=""
-tarjeta "Servo 5" = "—" tooltip=""
-tarjeta "Servo 6" = "—" tooltip=""
-tarjeta "T. Inicio" = "—" tooltip=""
-tarjeta "Velocidad" = "..." tooltip=""
 etiqueta "Paquete: 4.62834567,-74.06412345,2001-02-03,04:05:06.000,1.00,9,0.90,4.00,-2.25,10.00,45.00,45.00,45.00,45.00,123.45,752.00,18.00"
 etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
-overlay AltDiff "t: 0.00 s | v: 123.450 m"
-overlay Roll "t: 0.00 s | v: 4.000 °"
+overlay AltDiff "t: 0.00 s | v: 123.45 m"
+overlay Roll "t: 0.00 s | v: 4.00 °"

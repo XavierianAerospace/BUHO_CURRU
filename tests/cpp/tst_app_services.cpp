@@ -13,6 +13,7 @@
 #include "MainShell.h"
 #include "SensorManager.h"
 #include "WindowManager.h"
+#include "SerialConfigDialog.h"
 #include "widget.h"
 #include "core/session/SessionClock.h"
 
@@ -206,10 +207,16 @@ private slots:
 
         bool filled = false;
         whenModalDialogShows([&filled](QDialog* dlg) {
-            const auto combos = dlg->findChildren<QComboBox*>();   // sistema, puerto, baudios
-            if (combos.size() == 3) {
-                combos[1]->setEditText("COM7");
-                combos[2]->setCurrentIndex(combos[2]->findData(57600));
+            // UI-12 (Etapa 4): puerto y baudios; sin selector de sistema operativo ni
+            // puertos inventados (/dev/pts/0-31, COM1-100): solo los que existen.
+            const auto combos = dlg->findChildren<QComboBox*>();
+            bool realPorts = combos.size() == 2 && combos[0]->isEditable()
+                             && combos[0]->count() == int(SerialConfigDialog::availablePorts().size());
+            for (int i = 0; realPorts && i < combos[0]->count(); ++i)
+                realPorts = !combos[0]->itemText(i).startsWith("/dev/pts/");
+            if (realPorts) {
+                combos[0]->setEditText("COM7");   // un puerto virtual se escribe a mano
+                combos[1]->setCurrentIndex(combos[1]->findData(57600));
                 filled = true;
                 dlg->accept();
             } else {
@@ -322,8 +329,8 @@ private slots:
         dashboard.show();
 
         manager.processRawData(frame17() + "\n");
-        QTRY_VERIFY(hasSeriesNamed(dashboard, QString::fromUtf8("Roll: 1.500 °")));
-        QVERIFY(hasSeriesNamed(dashboard, QString::fromUtf8("Latitud: 4.628 °")));
+        QTRY_VERIFY(hasSeriesNamed(dashboard, QString::fromUtf8("Roll: 1.50 °")));
+        QVERIFY(hasSeriesNamed(dashboard, QString::fromUtf8("Latitud: 4.628346 °")));
         QVERIFY(hasLabel(dashboard, QString::fromUtf8("45°")));   // servo
         QCOMPARE(pointsOf(dashboard, "Latitud"), 1);
 
@@ -331,8 +338,8 @@ private slots:
         bad.replace("4.62834567", "95.5");
         bad.replace("1.50,-2.25", "2.50,-2.25");
         manager.processRawData(bad + "\n");
-        QTRY_VERIFY(hasSeriesNamed(dashboard, QString::fromUtf8("Roll: 2.500 °")));
-        QVERIFY(hasSeriesNamed(dashboard, QString::fromUtf8("Latitud: 4.628 °")));   // sin cambio
+        QTRY_VERIFY(hasSeriesNamed(dashboard, QString::fromUtf8("Roll: 2.50 °")));
+        QVERIFY(hasSeriesNamed(dashboard, QString::fromUtf8("Latitud: 4.628346 °")));   // sin cambio
         QCOMPARE(pointsOf(dashboard, "Latitud"), 1);                                 // no se graficó
         QCOMPARE(pointsOf(dashboard, "Roll"), 2);
         QVERIFY(hasLabelStartingWith(dashboard, "Paquete: ,-74.06412345,"));
@@ -525,7 +532,7 @@ private slots:
         QCheckBox* boxViewer = nullptr;
         for (QCheckBox* box : inicio.findChildren<QCheckBox*>()) {
             if (box->text().contains("2D")) box2D = box;
-            if (box->text().contains("Angulo")) boxViewer = box;
+            if (box->text().contains("actitud")) boxViewer = box;   // UI-05: antes «Angulo Ataque»
         }
         QVERIFY(box2D && boxViewer);
         QVERIFY(hasCheckBoxNamed(inicio, "Mapa offline 3D (Cesium)"));

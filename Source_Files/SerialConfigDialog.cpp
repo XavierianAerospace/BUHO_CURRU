@@ -1,48 +1,33 @@
 #include "SerialConfigDialog.h"
 #include "SensorManager.h"
 
+#include <algorithm>
+
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
+#include <QHBoxLayout>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QtSerialPort/QSerialPortInfo>
 
 namespace {
 
-QStringList listarPuertosLinux()
-{
-    QStringList out;
-    const auto infos = QSerialPortInfo::availablePorts();
-    for (const auto& info : infos) out << info.systemLocation();
-    for (int i = 0; i < 32; ++i) out << QString("/dev/pts/%1").arg(i);
-    out.removeDuplicates();
-    out.sort();
-    return out;
-}
-
-QStringList listarPuertosWindows()
-{
-    QStringList out;
-    const auto infos = QSerialPortInfo::availablePorts();
-    for (const auto& info : infos) out << info.portName();
-    if (out.isEmpty()) {
-        for (int i = 1; i <= 100; ++i) out << QString("COM%1").arg(i);
-    }
-    out.removeDuplicates();
-    out.sort();
-    return out;
-}
-
-void poblarPuertos(QComboBox* cbPuertos, const QString& osName, const QString& preselect)
+// UI-12 (Etapa 4): solo los puertos que existen, con su descripción (antes se
+// inventaban /dev/pts/0-31 o COM1-100 y había que elegir el sistema operativo).
+// El cuadro es editable: un puerto virtual (com0com, socat) se escribe a mano.
+void poblarPuertos(QComboBox* cbPuertos, const QString& preselect)
 {
     cbPuertos->clear();
-    const QStringList lista = (osName == "Windows") ? listarPuertosWindows() : listarPuertosLinux();
     cbPuertos->setEditable(true);
-    cbPuertos->addItems(lista);
-    const int idx = lista.indexOf(preselect);
-    if (idx >= 0) cbPuertos->setCurrentIndex(idx);
-    else if (!preselect.isEmpty()) cbPuertos->setEditText(preselect);
+    for (const SerialConfigDialog::PortEntry& p : SerialConfigDialog::availablePorts())
+        cbPuertos->addItem(p.label, p.name);
+    const int idx = cbPuertos->findData(preselect);
+    if (idx >= 0)
+        cbPuertos->setCurrentIndex(idx);
+    else if (!preselect.isEmpty())
+        cbPuertos->setEditText(preselect);
 }
 
 struct Controles {
@@ -53,37 +38,36 @@ struct Controles {
 // Formulario con el puerto y la velocidad actuales preseleccionados.
 Controles construirFormulario(QDialog& dlg, const QString& puertoActual, int baudActual)
 {
-    auto* cbOS      = new QComboBox(&dlg);
     auto* cbPuertos = new QComboBox(&dlg);
+    auto* refrescar = new QPushButton("Actualizar", &dlg);
     auto* cbBaud    = new QComboBox(&dlg);
     auto* btns      = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+    cbPuertos->setAccessibleName("Puerto serie");
+    cbPuertos->setMinimumContentsLength(28);
+    refrescar->setToolTip("Volver a buscar los puertos conectados");
+    cbBaud->setAccessibleName("Baudios");
 
-    cbOS->addItems({"Linux", "Windows"});
     const QList<int> bauds = {9600, 19200, 38400, 57600, 115200, 230400, 460800};
     for (int b : bauds) cbBaud->addItem(QString::number(b), b);
 
+    auto* filaPuerto = new QHBoxLayout();
+    filaPuerto->addWidget(cbPuertos, 1);
+    filaPuerto->addWidget(refrescar);
+
     auto* lay = new QFormLayout(&dlg);
-    lay->setContentsMargins(20, 20, 20, 20);
-    lay->setSpacing(14);
-    lay->addRow("Sistema:", cbOS);
-    lay->addRow("Puerto:",  cbPuertos);
-    lay->addRow("Baud:",    cbBaud);
+    lay->setContentsMargins(16, 16, 16, 16);
+    lay->setSpacing(12);
+    lay->addRow("Puerto:", filaPuerto);
+    lay->addRow("Baudios:", cbBaud);
     lay->addRow(btns);
 
-#ifdef Q_OS_WIN
-    cbOS->setCurrentText("Windows");
-#else
-    cbOS->setCurrentText("Linux");
-#endif
-    poblarPuertos(cbPuertos, cbOS->currentText(), puertoActual);
-
+    poblarPuertos(cbPuertos, puertoActual);
     const int idxBaud = cbBaud->findData(baudActual);
     cbBaud->setCurrentIndex(idxBaud >= 0 ? idxBaud : cbBaud->findData(115200));
 
-    QObject::connect(cbOS, &QComboBox::currentTextChanged, &dlg,
-                     [cbPuertos, puertoActual](const QString& osName) {
-        const QString textoActual = cbPuertos->currentText().trimmed();
-        poblarPuertos(cbPuertos, osName, textoActual.isEmpty() ? puertoActual : textoActual);
+    QObject::connect(refrescar, &QPushButton::clicked, &dlg, [cbPuertos, puertoActual]() {
+        const QString actual = SerialConfigDialog::selectedPort(cbPuertos);
+        poblarPuertos(cbPuertos, actual.isEmpty() ? puertoActual : actual);
     });
     QObject::connect(btns, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
     QObject::connect(btns, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
@@ -121,6 +105,33 @@ SerialConfigDialog::Result aplicar(QWidget* parent, SensorManager* manager, cons
 
 namespace SerialConfigDialog {
 
+QList<PortEntry> availablePorts()
+{
+    QList<PortEntry> out;
+    for (const QSerialPortInfo& info : QSerialPortInfo::availablePorts()) {
+#ifdef Q_OS_WIN
+        const QString name = info.portName();
+#else
+        const QString name = info.systemLocation();
+#endif
+        QString detail = info.description();
+        if (!info.manufacturer().isEmpty() && !detail.contains(info.manufacturer()))
+            detail += (detail.isEmpty() ? QString() : QStringLiteral(" · ")) + info.manufacturer();
+        out.append({name, detail.isEmpty() ? name : QStringLiteral("%1 — %2").arg(name, detail)});
+    }
+    std::sort(out.begin(), out.end(), [](const PortEntry& a, const PortEntry& b) { return a.name < b.name; });
+    return out;
+}
+
+QString selectedPort(const QComboBox* combo)
+{
+    // Elegido de la lista: el nombre (sin la descripción). Escrito a mano: el texto.
+    const int index = combo->findText(combo->currentText());
+    if (index >= 0 && combo->itemData(index).isValid())
+        return combo->itemData(index).toString();
+    return combo->currentText().trimmed();
+}
+
 Result run(QWidget* parent, SensorManager* manager)
 {
     if (!manager)
@@ -134,7 +145,7 @@ Result run(QWidget* parent, SensorManager* manager)
 
     if (dlg.exec() != QDialog::Accepted)
         return {};
-    return aplicar(parent, manager, c.puertos->currentText().trimmed(), c.baud->currentData().toInt());
+    return aplicar(parent, manager, selectedPort(c.puertos), c.baud->currentData().toInt());
 }
 
 } // namespace SerialConfigDialog

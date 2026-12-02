@@ -105,6 +105,10 @@ add_library(buho_app STATIC
   Source_Files/VideoManager.cpp
   Source_Files/VideoDecoder.cpp
   Source_Files/VideoSubsystem.cpp
+  Source_Files/Theme.cpp
+  Source_Files/NotificationCenter.cpp
+  Source_Files/AlertBanner.cpp
+  Source_Files/AppCommands.cpp
 
   Header_Files/widget.h
   Header_Files/SensorManager.h
@@ -123,6 +127,10 @@ add_library(buho_app STATIC
   Header_Files/VideoManager.h
   Header_Files/VideoDecoder.h
   Header_Files/VideoSubsystem.h
+  Header_Files/Theme.h
+  Header_Files/NotificationCenter.h
+  Header_Files/AlertBanner.h
+  Header_Files/AppCommands.h
 )
 target_include_directories(buho_app PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/Header_Files

@@ -3,6 +3,7 @@
 #include "VideoSubsystem.h"
 #include "ExternalViewers.h"
 #include "MainShell.h"
+#include "NotificationCenter.h"
 #include "core/bus/TelemetryBus.h"
 #include "core/config/AppConfig.h"
 #include "core/quality/QualityRules.h"
@@ -31,7 +32,7 @@ namespace {
 
 // Configuración (Etapa 2, ADR-0008): valores por defecto -> perfil -> archivo del
 // usuario -> variables de entorno -> argumentos.
-AppConfig cargarConfiguracion()
+AppConfig cargarConfiguracion(QStringList& avisos)
 {
     QCommandLineParser cli;
     cli.setApplicationDescription("Estación de tierra de telemetría BUHO_CURRU");
@@ -50,7 +51,6 @@ AppConfig cargarConfiguracion()
     request.profile = cli.value(perfil);
     request.profileDirs = {QCoreApplication::applicationDirPath() + "/config/profiles"};
     request.assignments = cli.values(clave);
-    QStringList avisos;
     AppConfig config = AppConfig::load(request, &avisos);
     for (const QString& aviso : std::as_const(avisos))
         qWarning().noquote() << "Configuración:" << aviso;
@@ -59,15 +59,21 @@ AppConfig cargarConfiguracion()
 
 // Visores externos supervisados (ADR-0007): sin bloquear la interfaz, con
 // reinicio si fallan, registro en <datos>/logs y parada al salir.
-ProcessSupervisor* crearSupervisor(QApplication& a)
+// Etapa 4 (UI-02): el fallo va al centro de notificaciones; solo si no hay
+// ninguna ventana que lo muestre («solo mapa»), además a un diálogo.
+ProcessSupervisor* crearSupervisor(QApplication& a, WindowManager* windows)
 {
     auto* procesos = new ProcessSupervisor(&a);
     QObject::connect(&a, &QCoreApplication::aboutToQuit, procesos, &ProcessSupervisor::stopAll);
-    QObject::connect(procesos, &ProcessSupervisor::finished, &a, [procesos](const QString& nombre, int, bool fallo) {
-        if (fallo)   // antes un visor que no arrancaba solo quedaba en el registro
-            QMessageBox::warning(nullptr, "Visor externo",
-                                 QString("El proceso «%1» terminó con error: %2\n\nRegistro: %3/%1.log")
-                                     .arg(nombre, procesos->lastError(nombre), DataPaths::logsDir()));
+    QObject::connect(procesos, &ProcessSupervisor::finished, &a,
+                     [procesos, windows](const QString& nombre, int, bool fallo) {
+        if (!fallo)
+            return;
+        const QString texto = QString("El proceso «%1» terminó con error: %2").arg(nombre, procesos->lastError(nombre));
+        const QString registro = QString("Registro: %1/%2.log").arg(DataPaths::logsDir(), nombre);
+        windows->notifications()->post(Theme::Level::Crit, "Proceso externo", texto, registro);
+        if (!windows->widget() && !windows->graph3D() && !windows->shell())
+            QMessageBox::warning(nullptr, "Visor externo", texto + "\n\n" + registro);
     });
     return procesos;
 }
@@ -168,12 +174,18 @@ int main(int argc, char *argv[]) {
 
     // Vive hasta que main() termina, después del bucle de eventos y del cierre
     // ordenado (aboutToQuit); los destructores posteriores ya no la usan.
-    AppConfig config = cargarConfiguracion();
+    QStringList avisosConfig;
+    AppConfig config = cargarConfiguracion(avisosConfig);
     DataPaths::setRootDir(config.dataDir());
 
     auto* windows = new WindowManager(&a);
     windows->setConfig(&config);
-    ProcessSupervisor* procesos = crearSupervisor(a);
+    // Etapa 4 (UI-09): tema de la configuración (ui.theme), claro u oscuro.
+    windows->setThemeMode(Theme::modeFromName(config.uiTheme()));
+    for (const QString& aviso : std::as_const(avisosConfig))
+        windows->notifications()->post(Theme::Level::Warn, "Configuración", aviso,
+                                       "Corrija el archivo de configuración; se usa el valor anterior");
+    ProcessSupervisor* procesos = crearSupervisor(a, windows);
 
     InicioWindow inicio(windows);
     inicio.resize(300, 150);

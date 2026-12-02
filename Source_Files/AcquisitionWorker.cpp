@@ -172,6 +172,7 @@ void AcquisitionWorker::openSessionIfNeeded(const QDateTime& nowUtc) {
         // la siguiente sesión, no en cada línea.
         qWarning() << "AcquisitionWorker:" << error;
         m_lastError = error;
+        emit storageError(error);
     }
 }
 

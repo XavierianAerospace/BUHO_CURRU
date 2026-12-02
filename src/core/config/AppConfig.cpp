@@ -156,6 +156,11 @@ bool checkLimits(const QString& key, const QJsonValue& v, QString* why)
         *why = QStringLiteral("debe ser un entero entre 1 y 3600");
         return false;
     }
+    if (key == QLatin1String("ui.theme")) {
+        if (v.toString() == QLatin1String("dark") || v.toString() == QLatin1String("light")) return true;
+        *why = QStringLiteral("debe ser dark o light");
+        return false;
+    }
     return checkQualityLimits(key, v, why);
 }
 
@@ -501,3 +506,7 @@ QString AppConfig::sessionOperator() const { return value(QStringLiteral("sessio
 int AppConfig::signalTimeoutMs() const { return value(QStringLiteral("session.signalTimeoutS")).toInt() * 1000; }
 
 bool AppConfig::shellEnabled() const { return value(QStringLiteral("ui.shell")).toBool(); }
+
+QString AppConfig::uiTheme() const { return value(QStringLiteral("ui.theme")).toString(); }
+
+bool AppConfig::showCalibration() const { return value(QStringLiteral("ui.showCalibration")).toBool(); }

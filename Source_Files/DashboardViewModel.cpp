@@ -9,16 +9,18 @@
 const QVector<ChartSpec>& DashboardViewModel::charts()
 {
     static const QVector<ChartSpec> specs = {
-        {SensorField::Roll,        "Roll",        "Ángulo",      "°",          0, 0},
-        {SensorField::Pitch,       "Pitch",       "Ángulo",      "°",          0, 1},
-        {SensorField::Yaw,         "Yaw",         "Ángulo",      "°",          0, 2},
-        {SensorField::Satellites,  "Satélites",   "Conexiones",  "Conexiones", 0, 3},
-        {SensorField::Latitude,    "Latitud",     "Grados",      "°",          1, 0},
-        {SensorField::Longitude,   "Longitud",    "Grados",      "°",          1, 1},
-        {SensorField::AltDiff,     "AltDiff",     "Metros",      "m",          1, 2},
-        {SensorField::Hdop,        "HDOP",        "Precisión",   "°",          1, 3},
-        {SensorField::Pressure,    "Presión",     "Presión",     "hPa",        2, 0},
-        {SensorField::Temperature, "Temperatura", "Temperatura", "°C",         2, 1},
+        // UI-05 (Etapa 4): HDOP es adimensional (antes «°») y los satélites son un
+        // recuento (antes «Conexiones», con 3 decimales).
+        {SensorField::Roll,        "Roll",        "Ángulo",      "°",   0, 0, ChartFamily::Attitude,    2},
+        {SensorField::Pitch,       "Pitch",       "Ángulo",      "°",   0, 1, ChartFamily::Attitude,    2},
+        {SensorField::Yaw,         "Yaw",         "Ángulo",      "°",   0, 2, ChartFamily::Attitude,    2},
+        {SensorField::Satellites,  "Satélites",   "Satélites",   "",    0, 3, ChartFamily::Gnss,        0},
+        {SensorField::Latitude,    "Latitud",     "Grados",      "°",   1, 0, ChartFamily::Gnss,        6},
+        {SensorField::Longitude,   "Longitud",    "Grados",      "°",   1, 1, ChartFamily::Gnss,        6},
+        {SensorField::AltDiff,     "AltDiff",     "Metros",      "m",   1, 2, ChartFamily::Environment, 2},
+        {SensorField::Hdop,        "HDOP",        "Dilución",    "",    1, 3, ChartFamily::Gnss,        2},
+        {SensorField::Pressure,    "Presión",     "Presión",     "hPa", 2, 0, ChartFamily::Environment, 2},
+        {SensorField::Temperature, "Temperatura", "Temperatura", "°C",  2, 1, ChartFamily::Environment, 2},
     };
     return specs;
 }
@@ -48,17 +50,22 @@ DashboardViewModel::SampleUpdate DashboardViewModel::onSample(const SensorData& 
 
 QString DashboardViewModel::emptyText(const ChartSpec& spec)
 {
-    return QStringLiteral("%1: — %2").arg(spec.name, spec.unit);
+    return QStringLiteral("%1: — %2").arg(spec.name, spec.unit).trimmed();
 }
 
 QString DashboardViewModel::valueText(const ChartSpec& spec, double value)
 {
-    return QStringLiteral("%1: %2 %3").arg(spec.name).arg(value, 0, 'f', 3).arg(spec.unit);
+    return QStringLiteral("%1: %2 %3").arg(spec.name).arg(value, 0, 'f', spec.decimals).arg(spec.unit).trimmed();
 }
 
-QString DashboardViewModel::hoverText(double t, double value, const QString& unit)
+QString DashboardViewModel::hoverText(const ChartSpec& spec, double t, double value)
 {
-    return QStringLiteral("t: %1 s\nv: %2 %3").arg(t, 0, 'f', 2).arg(value, 0, 'f', 3).arg(unit);
+    return QStringLiteral("t: %1 s\nv: %2 %3").arg(t, 0, 'f', 2).arg(value, 0, 'f', spec.decimals).arg(spec.unit).trimmed();
+}
+
+QString DashboardViewModel::axisTitle(const ChartSpec& spec)
+{
+    return spec.unit.isEmpty() ? spec.yTitle : QStringLiteral("%1 (%2)").arg(spec.yTitle, spec.unit);
 }
 
 QString DashboardViewModel::servoText(double value)

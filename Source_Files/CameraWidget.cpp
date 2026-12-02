@@ -1,5 +1,6 @@
 #include "CameraWidget.h"
 #include <QPainter>
+#include <QStyle>
 #include <QDateTime>
 #include <QPixmap>
 #include <cstring>
@@ -29,13 +30,13 @@ void CameraWidget::setupUI() {
 
     // Telemetry Panel
     m_telemetryFrame = new QFrame(this);
-    m_telemetryFrame->setStyleSheet("background-color: #111; color: white; border-top: 1px solid #444;");
+    m_telemetryFrame->setProperty("role", "card");
     QGridLayout* teleLayout = new QGridLayout(m_telemetryFrame);
 
     m_labelImgQuality = new QLabel("Calidad Imagen: --%", m_telemetryFrame);
     m_labelSignalQuality = new QLabel("Calidad Señal: --%", m_telemetryFrame);
-    m_labelStatus = new QLabel("Estado: DESCONECTADO", m_telemetryFrame);
-    m_labelStatus->setStyleSheet("color: red; font-weight: bold;");
+    m_labelStatus = new QLabel("✖ Estado: DESCONECTADO", m_telemetryFrame);
+    m_labelStatus->setProperty("level", "crit");
 
     teleLayout->addWidget(new QLabel("CAM: " + m_cameraName), 0, 0);
     teleLayout->addWidget(m_labelStatus, 0, 1);
@@ -44,9 +45,9 @@ void CameraWidget::setupUI() {
 
     mainLayout->addWidget(m_telemetryFrame);
 
-    m_overlayLabel = new QLabel("CONNECTION LOST", m_videoRenderer);
+    m_overlayLabel = new QLabel("✖ SIN VIDEO", m_videoRenderer);   // UI-11: antes en inglés
     m_overlayLabel->setAlignment(Qt::AlignCenter);
-    m_overlayLabel->setStyleSheet("background-color: rgba(255, 0, 0, 80); color: white; font-size: 20px; font-weight: bold; border: 2px solid red;");
+    m_overlayLabel->setStyleSheet("background-color: rgba(248, 81, 73, 70); color: white; font-size: 15pt; font-weight: bold; border: 2px solid #F85149;");
     m_overlayLabel->setVisible(false);
 }
 
@@ -89,8 +90,10 @@ void CameraWidget::setConnectionStatus(bool connected) {
     if (connected) {
         m_connectionLost = false;
         m_overlayLabel->setVisible(false);
-        m_labelStatus->setText("Estado: CONECTADO");
-        m_labelStatus->setStyleSheet("color: #0f0; font-weight: bold;");
+        m_labelStatus->setText("✔ Estado: CONECTADO");
+        m_labelStatus->setProperty("level", "ok");
+        m_labelStatus->style()->unpolish(m_labelStatus);
+        m_labelStatus->style()->polish(m_labelStatus);
     } else {
         handleTimeout();
     }
@@ -101,11 +104,11 @@ void CameraWidget::setCompactMode(bool compact) {
     if (compact) {
         m_telemetryFrame->hide();
         layout()->setContentsMargins(0, 0, 0, 0);
-        m_overlayLabel->setStyleSheet("background-color: rgba(255, 0, 0, 80); color: white; font-size: 12px; font-weight: bold; border: 1px solid red;");
+        m_overlayLabel->setStyleSheet("background-color: rgba(248, 81, 73, 70); color: white; font-size: 9pt; font-weight: bold; border: 1px solid #F85149;");
     } else {
         m_telemetryFrame->show();
         layout()->setContentsMargins(5, 5, 5, 5);
-        m_overlayLabel->setStyleSheet("background-color: rgba(255, 0, 0, 80); color: white; font-size: 20px; font-weight: bold; border: 2px solid red;");
+        m_overlayLabel->setStyleSheet("background-color: rgba(248, 81, 73, 70); color: white; font-size: 15pt; font-weight: bold; border: 2px solid #F85149;");
     }
 }
 
@@ -113,8 +116,10 @@ void CameraWidget::handleTimeout() {
     m_connectionLost = true;
     m_overlayLabel->setGeometry(m_videoRenderer->rect());
     m_overlayLabel->setVisible(true);
-    m_labelStatus->setText("Estado: DESCONECTADO");
-    m_labelStatus->setStyleSheet("color: red; font-weight: bold;");
+    m_labelStatus->setText("✖ Estado: DESCONECTADO");
+    m_labelStatus->setProperty("level", "crit");
+    m_labelStatus->style()->unpolish(m_labelStatus);
+    m_labelStatus->style()->polish(m_labelStatus);
     m_labelImgQuality->setText("Calidad Imagen: --%");
     m_labelSignalQuality->setText("Calidad Señal: --%");
     update();

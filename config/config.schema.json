@@ -160,10 +160,19 @@
     "ui": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["shell"],
+      "required": ["shell", "theme", "showCalibration"],
       "properties": {
         "shell": {
-          "description": "Ventana principal con las vistas 2D y 3D en pestañas y barra de estado (Etapa 2, en prueba). false: ventanas separadas, como hasta ahora.",
+          "description": "Ventana principal con navegación por módulos, cabecera y barra de estado (Etapas 2 y 4, pendiente de la prueba con operadores). false: ventanas separadas, como hasta ahora.",
+          "type": "boolean"
+        },
+        "theme": {
+          "description": "Tema de la interfaz (Etapa 4): dark (por defecto, estación de tierra) o light. Se cambia también desde la interfaz y se guarda en el archivo del usuario.",
+          "type": "string",
+          "enum": ["dark", "light"]
+        },
+        "showCalibration": {
+          "description": "Muestra las acciones «Calibrar acelerómetro/giroscopio» del menú. No hacen nada hasta que exista el protocolo de comandos hacia el firmware [PENDIENTE]; por eso están ocultas por defecto.",
           "type": "boolean"
         }
       }

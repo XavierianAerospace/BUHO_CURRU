@@ -214,3 +214,16 @@ target_include_directories(tst_session_tools PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes ${BUHO_ROOT}/Header_Files)
 add_dependencies(tst_session_tools buho_data)
 target_compile_definitions(tst_session_tools PRIVATE BUHO_DATA_TOOL="$<TARGET_FILE:buho_data>")
+
+# Sistema de diseño (Etapa 4): contraste WCAG, hoja de estilo, tema guardable,
+# centro de notificaciones.
+buho_add_qtest(tst_theme
+    SOURCES
+        cpp/tst_theme.cpp
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_theme PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+set_tests_properties(tst_theme PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+target_compile_definitions(tst_theme PRIVATE BUHO_SOURCE_ROOT="${BUHO_ROOT}")

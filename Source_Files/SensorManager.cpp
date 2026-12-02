@@ -37,6 +37,7 @@ SensorManager::SensorManager(TelemetryBus* bus, QObject* parent)
         postToWorker([this, batch] { m_worker->acknowledgeReplay(batch); });
     });
     connect(m_worker, &AcquisitionWorker::replayProgress, this, &SensorManager::replayProgress);
+    connect(m_worker, &AcquisitionWorker::storageError, this, &SensorManager::storageError);
     connect(m_worker, &AcquisitionWorker::replayFinished, this, &SensorManager::replayFinished);
 
     // main.cpp crea este objeto y lo destruye al final; además se cierra en

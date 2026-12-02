@@ -90,6 +90,7 @@ signals:
     void linkStateChanged(int state, const QString& detail);
     void sessionCleared();
     void replayProgress(qint64 rows, double seconds, int percent);
+    void storageError(const QString& error);
     void replayFinished(qint64 rows);
 
 private:

@@ -4,13 +4,17 @@
 #include <QObject>
 #include <QTime>
 #include <QPointer>
+
+#include <functional>
 #include "SensorManager.h"
+#include "Theme.h"
 #include "core/config/AppConfig.h"
 #include "infrastructure/storage/SessionWriter.h"
 
 class Widget;
 class Graph3DWindow;
 class MainShell;
+class NotificationCenter;
 class QTimer;
 class SessionClock;
 class VideoSubsystem;
@@ -84,6 +88,22 @@ public:
     bool modoArchivo() const { return m_modoArchivo; }
     QString archivoActual() const { return m_archivoActual; }
 
+    // Centro de notificaciones (Etapa 4, UI-02): fallos del enlace, del
+    // almacenamiento, de la reproducción y de los procesos externos.
+    NotificationCenter* notifications() const { return m_notifications; }
+
+    // Confirmación de una acción destructiva (Sí/No, «No» por defecto). Las
+    // pruebas sustituyen el diálogo con setConfirmer.
+    using Confirmer = std::function<bool(QWidget* parent, const QString& title, const QString& text)>;
+    void setConfirmer(Confirmer confirmer) { m_confirmer = std::move(confirmer); }
+    bool confirm(QWidget* parent, const QString& title, const QString& text) const;
+
+    // Tema (Etapa 4, UI-09): lo aplica a toda la aplicación y avisa a las vistas
+    // que dibujan con colores propios (gráficas, vista 3D). Con `persist` se
+    // guarda en el archivo del usuario (ui.theme).
+    Theme::Mode themeMode() const { return m_theme; }
+    void setThemeMode(Theme::Mode mode, bool persist = false);
+
     // Reproducción (REN-06): velocidad (0 = lo más rápido posible) y pausa.
     void setReplaySpeed(double factor);
     double replaySpeed() const { return m_replaySpeed; }
@@ -101,6 +121,7 @@ signals:
     void receptionStatusChanged(bool enabled);
     void dataResetRequested();
     void modoArchivoChanged(bool enabled, const QString& fileName);
+    void themeChanged(Theme::Mode mode);
     void replayProgress(qint64 rows, double seconds, int percent);
     void replayFinished(qint64 rows);
 
@@ -121,6 +142,10 @@ private:
     bool m_modoArchivo = false;
     QString m_archivoActual;
     double m_replaySpeed = 0.0;
+    NotificationCenter* m_notifications = nullptr;
+    Confirmer m_confirmer;
+    int m_lastLink = -1;
+    Theme::Mode m_theme = Theme::Mode::Dark;
     bool m_replayPaused = false;
     QString m_sessionTimer = "00:00:00";
 };

@@ -35,7 +35,9 @@
     "operator": ""
   },
   "ui": {
-    "shell": false
+    "shell": false,
+    "theme": "dark",
+    "showCalibration": false
   },
   "quality": {
     "rateMinDtS": 0.02,

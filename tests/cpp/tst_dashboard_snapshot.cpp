@@ -21,6 +21,7 @@
 #include "SensorManager.h"
 #include "WindowManager.h"
 #include "widget.h"
+#include "AlertBanner.h"
 #include "core/quality/SamplePipeline.h"
 
 #include <QFile>
@@ -73,9 +74,11 @@ QString dumpCharts(const QWidget& root)
             auto* ax = list.isEmpty() ? nullptr : qobject_cast<QValueAxis*>(list.first());
             axes << (ax ? "[" + number(ax->min()) + "," + number(ax->max()) + "] \"" + ax->titleText() + "\"" : "-");
         }
-        out << QString("grafica %1: nombre=\"%2\" color=%3 puntos=%4 ejeX=%5 ejeY=%6 alerta=%7 sigue=%8")
+        auto* panel = qobject_cast<ChartPanel*>(v);
+        out << QString("grafica %1: nombre=\"%2\" color=%3 puntos=%4 ejeX=%5 ejeY=%6 alerta=%7 insignia=\"%8\" sigue=%9")
                    .arg(s->objectName(), s->name(), s->color().name(), points.join(""), axes[0], axes[1])
                    .arg(v->alertLevel())
+                   .arg(panel ? panel->alertBadgeText() : QString())
                    .arg(v->autoFollow() ? "si" : "no");
     }
     out.sort();
@@ -86,9 +89,9 @@ QString normalizedValue(const QString& title, const QString& value)
 {
     if (value == QStringLiteral("—"))
         return value;
-    if (title == "F. Local" || title == "H. Local" || title == "T. Inicio")
+    if (title == "Fecha local" || title == "Hora local" || title == "Inicio sesión")
         return "<reloj>";
-    if (title == "Conexión")
+    if (title == "Frecuencia")
         return "<tasa>";
     return value;
 }
@@ -99,8 +102,8 @@ QString dumpCards(const QWidget& root)
     QStringList out;
     const auto frames = root.findChildren<QFrame*>();
     for (const QFrame* f : frames) {
-        if (qobject_cast<const QLabel*>(f))
-            continue;
+        if (qobject_cast<const QLabel*>(f) || f->property("role").toString() == "banner")
+            continue;   // la franja de avisos se vuelca aparte
         const auto labels = f->findChildren<QLabel*>(QString(), Qt::FindDirectChildrenOnly);
         if (labels.size() != 2)
             continue;
@@ -119,6 +122,8 @@ QString dumpLooseLabels(const QWidget& root)
     const auto labels = root.findChildren<QLabel*>();
     for (const QLabel* l : labels) {
         const auto* card = qobject_cast<const QFrame*>(l->parentWidget());
+        if (card && card->property("role").toString() == "banner")
+            continue;
         if (card && !qobject_cast<const QLabel*>(card)
             && card->findChildren<QLabel*>(QString(), Qt::FindDirectChildrenOnly).size() == 2)
             continue;
@@ -152,6 +157,9 @@ QString dump(const QString& step, const Widget& w)
     const QString overlay = dumpOverlay(w);
     if (!overlay.isEmpty())
         parts << overlay;
+    for (const AlertBanner* banner : w.findChildren<AlertBanner*>())
+        if (!banner->text().isEmpty())
+            parts << "aviso \"" + banner->text() + "\"";
     return parts.join('\n');
 }
 

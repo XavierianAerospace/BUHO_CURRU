@@ -21,13 +21,10 @@ public:
     explicit HoverChartView(QWidget* parent=nullptr)
         : QChartView(parent),
           hover_line_(nullptr), hover_point_(nullptr), hover_text_(nullptr),
-          m_isPanning(false), m_autoFollow(true), m_alertLevel(0), m_blinkState(false)
+          m_isPanning(false), m_autoFollow(true), m_alertLevel(0)
     {
         setMouseTracking(true);
         setRenderHint(QPainter::Antialiasing, true);
-
-        m_blinkTimer = new QTimer(this);
-        connect(m_blinkTimer, &QTimer::timeout, this, &HoverChartView::onBlinkTimeout);
     }
 
     void clearHoverElements() {
@@ -37,20 +34,20 @@ public:
         if (hover_text_)  { scene()->removeItem(hover_text_);  delete hover_text_;  hover_text_  = nullptr; }
     }
 
+    // Etapa 4 (UI-06): el fondo se tiñe de forma fija según el nivel (antes el
+    // crítico parpadeaba a 2 Hz). Quien usa la vista muestra además el icono y el
+    // texto del nivel: el color nunca va solo.
+    void setAlertColors(const QColor& normal, const QColor& warn, const QColor& crit) {
+        m_normalColor = normal;
+        m_warnColor = warn;
+        m_critColor = crit;
+        updateVisuals(colorFor(m_alertLevel));
+    }
+
     void setAlertLevel(int level) {
         if (m_alertLevel == level) return;
         m_alertLevel = level;
-        m_blinkTimer->stop();
-
-        if (m_alertLevel == 1) { // Warning: Yellow fixed
-            updateVisuals(QColor(100, 100, 0));
-        } else if (m_alertLevel == 2) { // Critical: Red blinking
-            m_blinkTimer->start(500);
-            m_blinkState = true;
-            updateVisuals(QColor(120, 0, 0));
-        } else {
-            updateVisuals(Qt::black);
-        }
+        updateVisuals(colorFor(level));
     }
 
     bool isPanning() const { return m_isPanning; }
@@ -58,10 +55,9 @@ public:
     bool autoFollow() const { return m_autoFollow; }
     void setAutoFollow(bool f) { m_autoFollow = f; }
 
-private slots:
-    void onBlinkTimeout() {
-        m_blinkState = !m_blinkState;
-        updateVisuals(m_blinkState ? QColor(120, 0, 0) : Qt::black);
+private:
+    QColor colorFor(int level) const {
+        return level == 2 ? m_critColor : level == 1 ? m_warnColor : m_normalColor;
     }
 
     void updateVisuals(const QColor& color) {
@@ -126,8 +122,9 @@ private:
     bool m_autoFollow;
     QPoint m_lastMousePos;
     int m_alertLevel;
-    QTimer* m_blinkTimer;
-    bool m_blinkState;
+    QColor m_normalColor = Qt::black;
+    QColor m_warnColor = QColor(100, 100, 0);
+    QColor m_critColor = QColor(120, 0, 0);
 };
 
 #endif // HOVERCHARTVIEW_H

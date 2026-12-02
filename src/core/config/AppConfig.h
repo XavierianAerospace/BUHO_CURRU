@@ -83,6 +83,8 @@ public:
     int signalTimeoutMs() const;
     QString sessionOperator() const;   // vacío: sin operador en el manifiesto
     bool shellEnabled() const;
+    QString uiTheme() const;          // "dark" o "light"
+    bool showCalibration() const;
 
 private:
     void merge(QJsonObject& target, const QJsonObject& defaults, const QJsonObject& layerValues,

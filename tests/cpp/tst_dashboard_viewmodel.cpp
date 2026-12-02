@@ -67,7 +67,7 @@ private slots:
         QVERIFY(roll);
         QCOMPARE(roll->t, 0.0);
         QCOMPARE(roll->value, 1.0);
-        QCOMPARE(roll->text, QString("Roll: 1.000 °"));
+        QCOMPARE(roll->text, QString("Roll: 1.00 °"));
         QCOMPARE(roll->alertLevel, int(RangeChecker::OK));
         QCOMPARE(first.servos, (QStringList{"45°", "45°", "45°", "45°"}));
         QCOMPARE(first.gpsDate, QString("2001-02-03"));
@@ -158,8 +158,20 @@ private slots:
     {
         const ChartSpec& alt = DashboardViewModel::charts()[chartIndex("AltDiff")];
         QCOMPARE(DashboardViewModel::emptyText(alt), QString("AltDiff: — m"));
-        QCOMPARE(DashboardViewModel::valueText(alt, 123.456789), QString("AltDiff: 123.457 m"));
-        QCOMPARE(DashboardViewModel::hoverText(6, 120, "m"), QString("t: 6.00 s\nv: 120.000 m"));
+        QCOMPARE(DashboardViewModel::valueText(alt, 123.456789), QString("AltDiff: 123.46 m"));
+        QCOMPARE(DashboardViewModel::hoverText(alt, 6, 120), QString("t: 6.00 s\nv: 120.00 m"));
+        QCOMPARE(DashboardViewModel::axisTitle(alt), QString("Metros (m)"));
+        // UI-05 (Etapa 4): HDOP es adimensional (antes «°») y los satélites son un
+        // recuento entero (antes «Conexiones», con 3 decimales).
+        const ChartSpec& hdop = DashboardViewModel::charts()[chartIndex("HDOP")];
+        const ChartSpec& sats = DashboardViewModel::charts()[chartIndex("Satélites")];
+        QCOMPARE(DashboardViewModel::emptyText(hdop), QString("HDOP: —"));
+        QCOMPARE(DashboardViewModel::valueText(hdop, 0.9), QString("HDOP: 0.90"));
+        QCOMPARE(DashboardViewModel::axisTitle(hdop), QString("Dilución"));
+        QCOMPARE(DashboardViewModel::valueText(sats, 9), QString("Satélites: 9"));
+        QCOMPARE(DashboardViewModel::axisTitle(sats), QString("Satélites"));
+        const ChartSpec& lat = DashboardViewModel::charts()[chartIndex("Latitud")];
+        QCOMPARE(DashboardViewModel::valueText(lat, 4.62834567), QString("Latitud: 4.628346 °"));
         QCOMPARE(DashboardViewModel::servoText(0), QString("0°"));   // DAT-05: 0° es válido
         QCOMPARE(DashboardViewModel::servoText(std::nan("")), QString("—"));
     }

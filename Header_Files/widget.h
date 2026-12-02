@@ -5,6 +5,7 @@
 #include "DashboardViewModel.h"
 #include "HoverChartView.h"
 #include "SensorManager.h"
+#include "Theme.h"
 #include "TopToolbar.h"
 #include "WindowManager.h"
 #include "core/telemetry/SensorData.h"
@@ -18,12 +19,15 @@
 class QGridLayout;
 class QHBoxLayout;
 
-// Ventana de gráficas 2D: 10 gráficas, servos, indicadores y paquete recibido.
+// Ventana de gráficas 2D («Operación»): 10 gráficas, servos, indicadores y
+// paquete recibido.
 //
-// Etapa 2 (COD-01): el constructor tenía 543 líneas. Ahora la lógica de
-// presentación está en DashboardViewModel (probada sin interfaz), cada gráfica
-// es un ChartPanel y esta clase solo monta el panel y conecta las señales. El
-// aspecto y el comportamiento no cambian (tst_dashboard_snapshot).
+// Etapa 2 (COD-01): la lógica de presentación está en DashboardViewModel
+// (probada sin interfaz) y cada gráfica es un ChartPanel.
+// Etapa 4: colores y tipografía del tema (sin estilos sueltos), solo los servos
+// que existen en la trama (1 a 4), indicadores con nombres correctos (UI-05) y,
+// dentro de la ventana principal, sin la barra superior propia: sus controles
+// están en la cabecera y los menús de la ventana principal.
 class Widget : public QWidget {
     Q_OBJECT
 
@@ -32,6 +36,10 @@ public:
     // usaba el singleton WindowManager::instance()).
     explicit Widget(WindowManager* windows, QWidget* parent = nullptr);
     ~Widget() override;
+
+    // Espacio en una gráfica: pausa o reanuda el seguimiento de todas.
+    void toggleFollow();
+    const QVector<ChartPanel*>& panels() const { return m_panels; }
 
 public slots:
     void resetCharts();
@@ -47,6 +55,7 @@ private:
     void onSample(const SensorData& sample);
     void onWindowChanged(int sliderPosition);
     void onFileMode(bool enabled, const QString& fileName);
+    void applyTheme(Theme::Mode mode);
 
     WindowManager* m_wm = nullptr;
     SensorManager* m_sensorManager = nullptr;
@@ -55,10 +64,13 @@ private:
 
     QVector<ChartPanel*> m_panels;   // en el orden de DashboardViewModel::charts()
 
-    QLabel* labelServos[6] = {};
-    // Indicadores: Conexión, T. Inicio, Paracaídas, Satélital, F. Local, H. Local,
-    // Puerto, Velocidad.
-    QLabel* labelStatus[8] = {};
+    QLabel* labelServos[4] = {};
+    // Indicadores
+    QLabel* m_rateLabel = nullptr;       // Frecuencia: tramas en el último segundo (UI-01)
+    QLabel* m_startLabel = nullptr;      // Inicio de la sesión
+    QLabel* m_gpsDateLabel = nullptr;    // Fecha GPS (antes «Satélital», UI-05)
+    QLabel* m_localDateLabel = nullptr;
+    QLabel* m_localTimeLabel = nullptr;
     QLabel* labelCom = nullptr;
     QLabel* labelBaud = nullptr;
     QLabel* labelRaw = nullptr;
@@ -68,7 +80,7 @@ private:
     QLabel* winText = nullptr;
     int windowSec = 0;
 
-    QTimer* m_rateTimer = nullptr;   // indicador "Conexión": tramas por segundo (UI-01)
+    QTimer* m_rateTimer = nullptr;
     int m_tramasEnSegundo = 0;
     bool modoArchivo_ = false;
 };

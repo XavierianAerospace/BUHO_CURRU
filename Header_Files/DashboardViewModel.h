@@ -18,13 +18,19 @@
 // ventana de tiempo y los textos de los indicadores. Aquí no hay widgets (solo
 // QtCore): se prueba sin interfaz (tst_dashboard_viewmodel). Widget y
 // ChartPanel solo dibujan lo que esto calcula.
+// Familia de variables: decide el color de la gráfica (Etapa 4, Documento 8
+// §3.1: el color codifica la familia, no la serie).
+enum class ChartFamily { Attitude, Gnss, Environment, Actuators };
+
 struct ChartSpec {
     SensorField field;
     QString name;      // nombre de la serie y de la leyenda: "Roll"
     QString yTitle;    // título del eje Y sin unidad: "Ángulo"
-    QString unit;      // "°", "m", "hPa"...
+    QString unit;      // "°", "m", "hPa"...; vacío si no tiene (HDOP, satélites)
     int row;
     int column;
+    ChartFamily family;
+    int decimals;      // cifras decimales de la leyenda y del cursor
 };
 
 class DashboardViewModel {
@@ -54,7 +60,9 @@ public:
 
     static QString emptyText(const ChartSpec& spec);              // "Roll: — °"
     static QString valueText(const ChartSpec& spec, double value);  // "Roll: 2.500 °"
-    static QString hoverText(double t, double value, const QString& unit);
+    static QString hoverText(const ChartSpec& spec, double t, double value);
+    // Título del eje Y: "Ángulo (°)", o solo "Satélites" si no hay unidad.
+    static QString axisTitle(const ChartSpec& spec);
     static QString servoText(double value);                        // "45°" o "—"
 
     // Ventana de tiempo del deslizador: 5, 10, 20, 30, 40, 50, 60 s y 0 (= todo).

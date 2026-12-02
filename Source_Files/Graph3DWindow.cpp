@@ -18,15 +18,18 @@
 Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
     : QWidget(parent), m_wm(windows), m_sensorManager(windows->sensorManager()) {
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
-    setWindowTitle("FRECCIA_XAE - Gráficas 3D y OSM");
+    setWindowTitle("FRECCIA_XAE - Trayectoria 3D y cámaras");   // UI-05: no hay mapa OSM
     m_wm->registerGraph3D(this);
 
     QVBoxLayout* globalLayout = new QVBoxLayout(this);
     globalLayout->setContentsMargins(0, 0, 0, 0);
     globalLayout->setSpacing(0);
 
-    m_topToolbar = new TopToolbar(m_wm, this);
-    globalLayout->addWidget(m_topToolbar);
+    // Dentro de la ventana principal sus controles están en la cabecera y los menús.
+    if (!m_wm->shell()) {
+        m_topToolbar = new TopToolbar(m_wm, this);
+        globalLayout->addWidget(m_topToolbar);
+    }
 
     m_centralWidget = new QWidget();
     mainLayout = new QGridLayout(m_centralWidget);
@@ -99,6 +102,8 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
 
     scatterGraph->axisX()->setTitle("Longitud");
     scatterGraph->axisY()->setTitle("Tiempo (s)");
+    applyTheme(m_wm->themeMode());
+    connect(m_wm, &WindowManager::themeChanged, this, &Graph3DWindow::applyTheme);
     scatterGraph->axisZ()->setTitle("Latitud");
     scatterGraph->axisX()->setTitleVisible(true);
     scatterGraph->axisY()->setTitleVisible(true);
@@ -161,6 +166,19 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
     });
 
     connect(m_wm, &WindowManager::dataResetRequested, this, &Graph3DWindow::resetData);
+}
+
+void Graph3DWindow::applyTheme(Theme::Mode mode)
+{
+    const Theme::Palette& p = Theme::palette(mode);
+    Q3DTheme* theme = scatterGraph->activeTheme();
+    theme->setBackgroundColor(p.surface);
+    theme->setWindowColor(p.bg);
+    theme->setLabelTextColor(p.text);
+    theme->setLabelBackgroundColor(p.surface2);
+    theme->setGridLineColor(p.border);
+    if (mainSeries)
+        mainSeries->setBaseColor(Theme::familyColor(mode, Theme::Family::Gnss));
 }
 
 void Graph3DWindow::resetData()

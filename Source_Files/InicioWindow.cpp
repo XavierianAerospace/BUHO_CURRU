@@ -8,12 +8,14 @@
 
 InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(parent), m_wm(windows) {
     setWindowTitle("FRECCIA_XAE - Inicio");
-    setFixedSize(600, 400);
+    // UI-08 (Etapa 4): sin tamaño fijo en píxeles; el mínimo sale del contenido.
+    setMinimumSize(480, 320);
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
 
-    QLabel* titulo = new QLabel("Bienvenido a la interfaz gráfica del proyecto FRECCIA");
+    QLabel* titulo = new QLabel("Bienvenido a la estación de tierra del proyecto FRECCIA");
     titulo->setAlignment(Qt::AlignCenter);
-    titulo->setStyleSheet("color: white; font-size: 16px; font-weight: bold;");
+    titulo->setProperty("role", "title");
+    titulo->setWordWrap(true);
 
     QLabel* logo = new QLabel;
     QPixmap logoPixmap(":/assets/logo_xae.png");
@@ -23,9 +25,11 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
         qDebug() << "Error: No se cargó el logo desde el sistema de archivos.";
     }
 
-    check2D = new QCheckBox("Gráficas  Principales 2D");
-    check3D = new QCheckBox("Gráficas Secundarias 3D");
-    checkPy = new QCheckBox("Graficas Map - Angulo Ataque");
+    // UI-05: nombres de lo que abre cada opción (antes «Graficas Map - Angulo
+    // Ataque»: el visor muestra la actitud, no el ángulo de ataque).
+    check2D = new QCheckBox("Gráficas principales 2D (Operación)");
+    check3D = new QCheckBox("Trayectoria 3D y cámaras");
+    checkPy = new QCheckBox("Visor de actitud y mapa (FRECCIA_XAE)");
     checkMapa = new QCheckBox("Mapa offline 3D (Cesium)");
     checkMapa->setToolTip("Mapa Cesium sin conexión (Source_Files/PyWindow): necesita Python, "
                           "TileServer-GL y un archivo .mbtiles");
@@ -34,9 +38,10 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
     connect(checkPy, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
     connect(checkMapa, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
 
-    btnIniciar = new QPushButton("Iniciar Simulación");
+    btnIniciar = new QPushButton("Iniciar adquisición");   // UI-05: no es una simulación
+    btnIniciar->setProperty("variant", "primary");
     btnIniciar->setEnabled(false);
-    btnExit = new QPushButton("Exit");
+    btnExit = new QPushButton("Salir");
     connect(btnExit, &QPushButton::clicked, this, &QWidget::close);
     connect(btnIniciar, &QPushButton::clicked, this, [=]() {
         Seleccion s;
@@ -93,7 +98,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
     mainLayout->addStretch();
 
     gifLabel = new QLabel;
-    gifLabel->setFixedHeight(120);
+    gifLabel->setMinimumHeight(80);
     gifLabel->setAlignment(Qt::AlignCenter);
     gifLabel->setStyleSheet("background: transparent;");
     QMovie* movie = new QMovie(":/assets/Inicio.gif");
@@ -121,32 +126,9 @@ void InicioWindow::checkSelection() {
                            || checkMapa->isChecked());
 }
 
+// Etapa 4 (UI-09): los colores y tipos vienen del tema de la aplicación; aquí
+// solo se indica el papel de cada botón.
 void InicioWindow::setupStyle() {
-    QString style = R"(
-        QWidget {
-            background-color:rgb(0, 0, 0);
-            color: white;
-        }
-        QPushButton {
-            background-color: white;
-            color: black;
-            border-radius: 6px;
-            padding: 8px 16px;
-            font-weight: bold;
-        }
-        QPushButton:hover {
-            background-color: orange;
-            color: black;
-        }
-        QPushButton#btnExit {
-            background-color: red;
-            color: white;
-        }
-        QPushButton#btnExit:hover {
-            background-color: darkred;
-        }
-    )";
-
-    setStyleSheet(style);
     btnExit->setObjectName("btnExit");
+    btnExit->setProperty("variant", "ghost");
 }

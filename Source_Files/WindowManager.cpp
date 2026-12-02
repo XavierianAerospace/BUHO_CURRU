@@ -3,17 +3,20 @@
 #include "Graph3DWindow.h"
 #include "MainShell.h"
 #include "SerialConfigDialog.h"
+#include "NotificationCenter.h"
 #include "core/session/SessionClock.h"
 #include <QApplication>
+#include <QMessageBox>
+#include <QJsonObject>
 #include <QDateTime>
 #include <QFileInfo>
-#include <QJsonObject>
 #include <QTimer>
 #include <QDebug>
 
 WindowManager::WindowManager(QObject* parent) : QObject(parent) {
     // Cronómetro de sesión (ARQ-02): antes vivía en la ventana 2D.
     m_clock = new SessionClock(this, 1000, m_config->signalTimeoutMs());
+    m_notifications = new NotificationCenter(this);
     connect(m_clock, &SessionClock::elapsedChanged, this, [this](int seconds) {
         setSessionTimerText(SessionClock::format(seconds));
     });
@@ -22,6 +25,9 @@ WindowManager::WindowManager(QObject* parent) : QObject(parent) {
             qWarning().noquote() << QString("No se han recibido datos en %1 s. Deteniendo el contador.")
                                         .arg(m_clock->signalTimeoutMs() / 1000);
             setSessionTimerText("Señal perdida. Cronómetro detenido.");
+            m_notifications->post(Theme::Level::Warn, "Telemetría",
+                                  QString("Sin datos desde hace %1 s").arg(m_clock->signalTimeoutMs() / 1000),
+                                  "Compruebe la radio y el puerto serie");
         }
     });
 
@@ -66,6 +72,24 @@ void WindowManager::setSensorManager(SensorManager* manager) {
         connect(m_sensorManager, &SensorManager::sessionCleared, this, [this] {
             m_clock->reset();
             emit dataResetRequested();
+        });
+        // UI-02: el estado del enlace y los fallos del almacenamiento llegan al
+        // centro de notificaciones (antes solo a qWarning).
+        connect(m_sensorManager, &SensorManager::linkStateChanged, this, [this](int state, const QString& detail) {
+            const QString port = m_sensorManager->currentPort();
+            if (state == SensorManager::Reconnecting)
+                m_notifications->post(Theme::Level::Warn, "Puerto serie",
+                                      QString("%1 no responde; se reintenta solo").arg(port),
+                                      detail.isEmpty() ? QString("Revise el cable USB o elija otro puerto")
+                                                       : detail);
+            else if (state == SensorManager::Open && m_lastLink == SensorManager::Reconnecting)
+                m_notifications->post(Theme::Level::Ok, "Puerto serie", QString("%1 abierto de nuevo").arg(port));
+            m_lastLink = state;
+        });
+        connect(m_sensorManager, &SensorManager::storageError, this, [this](const QString& error) {
+            m_notifications->post(Theme::Level::Crit, "Almacenamiento",
+                                  QString("No se pueden guardar los datos de la sesión: %1").arg(error),
+                                  "Revise el espacio libre y la carpeta de datos (data.dir); la adquisición sigue");
         });
         connect(m_sensorManager, &SensorManager::replayProgress, this, &WindowManager::replayProgress);
         connect(m_sensorManager, &SensorManager::replayFinished, this, &WindowManager::replayFinished);
@@ -205,6 +229,25 @@ void WindowManager::setModoArchivo(bool enabled, const QString& fileName) {
     // que llegue su primera muestra (está en cola detrás de esta llamada).
     if (enabled)
         emit dataResetRequested();
+}
+
+bool WindowManager::confirm(QWidget* parent, const QString& title, const QString& text) const {
+    if (m_confirmer)
+        return m_confirmer(parent, title, text);
+    return QMessageBox::question(parent, title, text, QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+           == QMessageBox::Yes;
+}
+
+void WindowManager::setThemeMode(Theme::Mode mode, bool persist) {
+    m_theme = mode;
+    if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance()))
+        Theme::apply(*app, mode);
+    if (persist) {
+        QString error;
+        if (!m_config->saveUserValues(QJsonObject{{"ui.theme", Theme::modeName(mode)}}, &error))
+            qWarning().noquote() << "No se pudo guardar el tema:" << error;
+    }
+    emit themeChanged(mode);
 }
 
 void WindowManager::setReplaySpeed(double factor) {

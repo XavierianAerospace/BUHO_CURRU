@@ -3,23 +3,35 @@
 
 #include "DashboardViewModel.h"
 #include "HoverChartView.h"
+#include "Theme.h"
 
 #include <QtCharts/QLineSeries>
 #include <QtCharts/QValueAxis>
 
 class QGraphicsEllipseItem;
 class QGraphicsLineItem;
+class QGraphicsSimpleTextItem;
 class QGraphicsTextItem;
 
 // Una gráfica de la ventana 2D (Etapa 2, COD-01): serie, ejes, leyenda con el
 // valor y el overlay del ratón (línea, punto y valor del punto más cercano).
 // Antes era un lambda de unas 160 líneas dentro del constructor de Widget,
-// repetido para las 10 gráficas. Mismo aspecto y comportamiento.
+// repetido para las 10 gráficas.
+//
+// Etapa 4: colores del tema (claro u oscuro) y de la familia de la variable;
+// el nivel de alerta se muestra con icono y texto («▲ Aviso», «✖ Crítico»)
+// además del fondo, sin parpadeo (UI-06). Espacio pausa o reanuda el
+// seguimiento automático (como arrastrar o hacer doble clic).
 class ChartPanel : public HoverChartView {
     Q_OBJECT
 
 public:
-    ChartPanel(const ChartSpec& spec, const QColor& color, QWidget* parent = nullptr);
+    ChartPanel(const ChartSpec& spec, Theme::Mode mode, QWidget* parent = nullptr);
+
+    // Colores del tema y de la familia de la variable.
+    void applyTheme(Theme::Mode mode);
+    // Texto del indicador de alerta ("" si no hay alerta).
+    QString alertBadgeText() const;
 
     // Una muestra válida: alerta, punto, leyenda y, si sigue los datos, ejes.
     void addPoint(const DashboardViewModel::ChartUpdate& update, int windowSeconds);
@@ -31,8 +43,13 @@ public:
     QLineSeries* series() const { return m_series; }
     const ChartSpec& spec() const { return m_spec; }
 
+protected:
+    void keyPressEvent(QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+
 private:
-    void buildChart(const QColor& color);
+    void buildChart();
+    void updateBadge();
     void onHover(QPointF chartPos, bool inside);
     void drawOverlay();
     void clearOverlay();
@@ -49,7 +66,10 @@ private:
     QGraphicsLineItem* m_line = nullptr;
     QGraphicsEllipseItem* m_dot = nullptr;
     QGraphicsTextItem* m_text = nullptr;
+    QGraphicsSimpleTextItem* m_badge = nullptr;
+    Theme::Mode m_mode = Theme::Mode::Dark;
     bool m_inside = false;
+    int m_lastWindowSeconds = 0;
     double m_lastX = 0.0;
 };
 
