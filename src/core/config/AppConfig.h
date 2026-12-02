@@ -72,6 +72,7 @@ public:
     quint16 topicPort() const;
     quint16 topicV1Port() const;
     QList<quint16> videoPorts() const;
+    QString videoBind() const;   // video.bind (SEG-03)
     QString ffmpegPath() const;
     QString viewerPath() const;
     QString mapPython() const;

@@ -107,6 +107,7 @@ Servicios iniciarServicios(QApplication& a, const AppConfig& config, WindowManag
     auto* video = new VideoSubsystem(&a);
     video->setPorts(config.videoPorts());
     video->setFfmpegPath(config.ffmpegPath());
+    video->setBindAddress(config.videoBind());
     windows->setVideoSubsystem(video);
     return {topic, topicV1};
 }

@@ -74,6 +74,18 @@ class TestVideoMailbox : public QObject
     Q_OBJECT
 
 private slots:
+    // SEG-03: ffmpeg abre el socket en la dirección de video.bind (localaddr).
+    // Comprobado con Get-NetUDPEndpoint: 127.0.0.1 -> 127.0.0.1; 0.0.0.0 -> 0.0.0.0.
+    void receiverListensOnTheConfiguredAddress()
+    {
+        const QString local = VideoManager::cliInputUrl("127.0.0.1", 5600);
+        QVERIFY(local.startsWith("udp://127.0.0.1:0?localport=5600&localaddr=127.0.0.1&"));
+        QVERIFY(VideoManager::cliInputUrl(" 0.0.0.0 ", 5601).contains("localport=5601&localaddr=0.0.0.0&"));
+        QVERIFY(VideoManager::cliInputUrl("", 5602).contains("localaddr=127.0.0.1&"));   // vacío: el valor seguro
+        for (const char* option : {"buffer_size=1048576", "fifo_size=10000", "overrun_nonfatal=1"})
+            QVERIFY(local.contains(QLatin1String(option)));   // las opciones de recepción de antes
+    }
+
     // Un frame pendiente como mucho; el nuevo reemplaza al viejo y lo cuenta.
     void lastFrameWins()
     {

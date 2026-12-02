@@ -35,6 +35,7 @@ void VideoSubsystem::start(int camId, quint16 port) {
     VideoChannel* vc = new VideoChannel();
     vc->thread = new QThread(this);
     vc->manager = new VideoManager(port, m_ffmpegPath);
+    vc->manager->setBindAddress(m_bind);
     vc->decoder = new VideoDecoder();
 
     vc->manager->moveToThread(vc->thread);

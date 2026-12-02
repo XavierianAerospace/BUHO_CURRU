@@ -46,6 +46,7 @@ Versión del formato. Un archivo con otra versión se ignora entero.
 | Clave | Tipo | Por defecto | Límites | Variable | Descripción |
 |---|---|---|---|---|---|
 | `video.ports` | array | `[5600, 5601, 5602, 5603]` | — | — | Puertos UDP de las cámaras 1 a 4. |
+| `video.bind` | string | `"127.0.0.1"` | — | — | Dirección en la que se reciben las cámaras (UDP). 127.0.0.1, el valor de siempre, solo acepta vídeo enviado desde este mismo equipo; para cámaras en la red, la IP de la interfaz que las recibe o 0.0.0.0 (todas las interfaces: cualquier equipo de la red puede enviar vídeo; SEG-03). Una dirección que no es de este equipo deja las cámaras sin vídeo. |
 | `video.ffmpegPath` | string | `""` (vacío) | — | `FRECCIA_FFMPEG_PATH` | Ruta de ffmpeg.exe. Vacío: se busca en el PATH, junto al ejecutable y en C:/ffmpeg/bin. Variable: FRECCIA_FFMPEG_PATH. |
 
 ## `viewer`

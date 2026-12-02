@@ -134,6 +134,7 @@ private slots:
         QCOMPARE(config.topicBind(), QString("127.0.0.1"));
         QCOMPARE(config.topicPort(), quint16(5000));
         QCOMPARE(config.videoPorts(), (QList<quint16>{5600, 5601, 5602, 5603}));
+        QCOMPARE(config.videoBind(), QString("127.0.0.1"));   // SEG-03: solo este equipo, como antes
         QCOMPARE(config.pressureWarn(), (std::pair<double, double>(800.0, 1200.0)));
         QCOMPARE(config.pressureCrit(), (std::pair<double, double>(700.0, 1300.0)));
         QCOMPARE(config.signalTimeoutMs(), 30000);

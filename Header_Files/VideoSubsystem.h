@@ -27,6 +27,7 @@ public:
     void setPorts(const QList<quint16>& ports) { m_ports = ports; }
     QList<quint16> ports() const { return m_ports; }   // cámaras 1..4
     void setFfmpegPath(const QString& path) { m_ffmpegPath = path; }
+    void setBindAddress(const QString& address) { m_bind = address; }   // video.bind
     void stop(int camId);
     void stopAll();
     // Recuento del buzón de una cámara (REN-05): recibidos, entregados y
@@ -52,6 +53,7 @@ private:
     QMap<int, VideoChannel*> m_channels;
     QList<quint16> m_ports;
     QString m_ffmpegPath;
+    QString m_bind = QStringLiteral("127.0.0.1");
 };
 
 #endif // VIDEOSUBSYSTEM_H

@@ -477,6 +477,8 @@ QList<quint16> AppConfig::videoPorts() const
     return ports;
 }
 
+QString AppConfig::videoBind() const { return value(QStringLiteral("video.bind")).toString().trimmed(); }
+
 QString AppConfig::ffmpegPath() const { return value(QStringLiteral("video.ffmpegPath")).toString().trimmed(); }
 
 QString AppConfig::viewerPath() const { return value(QStringLiteral("viewer.path")).toString().trimmed(); }

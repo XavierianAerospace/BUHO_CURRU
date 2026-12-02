@@ -26,6 +26,13 @@ public:
     // autodiagnóstico de la instalación (DeploymentCheck).
     QString findFfmpegExecutable() const;
 
+    // Dirección de escucha UDP (video.bind; por defecto 127.0.0.1). Antes de start().
+    void setBindAddress(const QString& address) { m_bind = address; }
+    // Entrada de ffmpeg para recibir en `bind`:`port` (SEG-03). Con
+    // localaddr, ffmpeg abre el socket en esa dirección (medido con
+    // Get-NetUDPEndpoint: 127.0.0.1 → solo este equipo; 0.0.0.0 → todas).
+    static QString cliInputUrl(const QString& bind, quint16 port);
+
 public slots:
     void start();
     void stop();
@@ -42,6 +49,7 @@ private:
 
     quint16 m_port;
     QString m_ffmpegPath;
+    QString m_bind = QStringLiteral("127.0.0.1");
     std::atomic_bool m_running;
     AVFormatContext* m_formatCtx;
 };

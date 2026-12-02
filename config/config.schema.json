@@ -54,7 +54,7 @@
     "video": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ports", "ffmpegPath"],
+      "required": ["ports", "bind", "ffmpegPath"],
       "properties": {
         "ports": {
           "description": "Puertos UDP de las cámaras 1 a 4.",
@@ -62,6 +62,11 @@
           "minItems": 4,
           "maxItems": 4,
           "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        },
+        "bind": {
+          "description": "Dirección en la que se reciben las cámaras (UDP). 127.0.0.1, el valor de siempre, solo acepta vídeo enviado desde este mismo equipo; para cámaras en la red, la IP de la interfaz que las recibe o 0.0.0.0 (todas las interfaces: cualquier equipo de la red puede enviar vídeo; SEG-03). Una dirección que no es de este equipo deja las cámaras sin vídeo.",
+          "type": "string",
+          "minLength": 1
         },
         "ffmpegPath": {
           "description": "Ruta de ffmpeg.exe. Vacío: se busca en el PATH, junto al ejecutable y en C:/ffmpeg/bin. Variable: FRECCIA_FFMPEG_PATH.",

@@ -40,7 +40,7 @@ void VideoManager::stop() {
 void VideoManager::runReceptionLoop() {
 #ifdef HAS_FFMPEG
     qInfo() << "Starting VideoManager FFmpeg reception loop on port" << m_port;
-    QString url = QString("udp://0.0.0.0:%1").arg(m_port);
+    QString url = QString("udp://%1:%2").arg(m_bind).arg(m_port);   // antes 0.0.0.0 fijo (SEG-03)
 
     while (m_running.load()) {
         AVDictionary* options = nullptr;
@@ -111,6 +111,13 @@ void VideoManager::runReceptionLoop() {
 #endif
 }
 
+QString VideoManager::cliInputUrl(const QString& bind, quint16 port) {
+    const QString address = bind.trimmed().isEmpty() ? QStringLiteral("127.0.0.1") : bind.trimmed();
+    return QStringLiteral("udp://%1:0?localport=%2&localaddr=%1&buffer_size=1048576&fifo_size=10000&overrun_nonfatal=1")
+        .arg(address)
+        .arg(port);
+}
+
 QString VideoManager::findFfmpegExecutable() const {
     // Etapa 2: la ruta llega de AppConfig, que ya incluye FRECCIA_FFMPEG_PATH.
     if (!m_ffmpegPath.isEmpty() && QFileInfo::exists(m_ffmpegPath)) {
@@ -152,8 +159,7 @@ void VideoManager::runFfmpegCliLoop() {
     constexpr int outputHeight = 360;
     constexpr int bytesPerPixel = 3;
     const int frameSize = outputWidth * outputHeight * bytesPerPixel;
-    const QString inputUrl = QString("udp://127.0.0.1:0?localport=%1&buffer_size=1048576&fifo_size=10000&overrun_nonfatal=1")
-                                 .arg(m_port);
+    const QString inputUrl = cliInputUrl(m_bind, m_port);
     const QString videoFilter =
         QString("fps=30,scale=%1:%2:force_original_aspect_ratio=decrease,"
                 "pad=%1:%2:(ow-iw)/2:(oh-ih)/2,setsar=1")
