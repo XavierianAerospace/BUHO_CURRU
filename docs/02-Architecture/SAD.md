@@ -103,13 +103,15 @@ flowchart BT
     STO["buho_storage"] --> CORE
     SER["buho_serial<br/>(SerialPort)"] --> CORE
     PUB["buho_publish<br/>(Network)"] --> CORE
-    PROC["buho_process"]
+    LOG["buho_logging"]
+    PROC["buho_process"] --> LOG
     APPL["buho_app<br/>(Widgets, Charts, DataVis, OpenGL)"] --> STO
     APPL --> PROC
     APPL --> CORE
     EXE["GUI_FRECCIA"] --> APPL
     EXE --> SER
     EXE --> PUB
+    EXE --> LOG
     DATA["buho_data"] --> STO
 ```
 

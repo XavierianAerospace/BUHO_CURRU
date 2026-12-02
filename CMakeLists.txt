@@ -183,7 +183,7 @@ endif()
 
 # Orden de enlace: la app usa los adaptadores de serie y publicación, que no
 # declara como dependencia para que las pruebas puedan sustituirlos.
-target_link_libraries(GUI_FRECCIA PRIVATE buho_app buho_serial buho_publish)
+target_link_libraries(GUI_FRECCIA PRIVATE buho_app buho_serial buho_publish buho_logging)
 
 # Instalación y paquetes (Etapa 6, BLD-01). Antes, install() apuntaba a
 # examples/charts/GUI_FRECCIA (copiado de un ejemplo de Qt) y no copiaba

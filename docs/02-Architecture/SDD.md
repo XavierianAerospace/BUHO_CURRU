@@ -13,9 +13,10 @@
 | `buho_storage` | `DataPaths`, `SessionWriter`, `TelemetryCsv`, `SessionTools`, `ReplaySource` | `buho_core` |
 | `buho_serial` | `SerialReader` (puerto serie) | `buho_core`, Qt SerialPort |
 | `buho_publish` | `DataTopic` (TCP: CSV y contrato v1) | `buho_core`, Qt Network |
-| `buho_process` | `ProcessSupervisor` (procesos externos, Job Object) | Qt Core |
+| `buho_logging` | `AppLog` y `LogFiles` (registros con rotación) | Qt Core |
+| `buho_process` | `ProcessSupervisor` (procesos externos, Job Object) | `buho_logging`, Qt Core |
 | `buho_app` | Interfaz, coordinación (`WindowManager`, `SensorManager`, `AcquisitionWorker`), video, autodiagnóstico | todo lo anterior salvo `buho_serial` y `buho_publish`, Qt Widgets, Charts, Data Visualization, OpenGL |
-| `GUI_FRECCIA` | `main.cpp`: raíz de composición | `buho_app`, `buho_serial`, `buho_publish` |
+| `GUI_FRECCIA` | `main.cpp`: raíz de composición | `buho_app`, `buho_serial`, `buho_publish`, `buho_logging` |
 | `buho_data` | Herramienta de línea de órdenes (reproceso, conversión, exportación) | `buho_storage` |
 
 La regla de dependencias del núcleo (solo biblioteca estándar, QtCore y el propio núcleo) la comprueba
@@ -135,6 +136,7 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 
 | Clase | Hereda de | Cabecera | Responsabilidad (comentario del código) |
 |---|---|---|---|
+| `AppLog` | — | [AppLog.h](../../src/infrastructure/logging/AppLog.h) | Registro de la aplicación: lo que se escribe con qDebug, qInfo, qWarning y qCritical va también a un archivo (antes no quedaba en ningún sitio: la aplicación no tiene consola). |
 | `ProcessSupervisor` | QObject | [ProcessSupervisor.h](../../src/infrastructure/process/ProcessSupervisor.h) | Supervisor de procesos externos (Etapa 2, ADR-0007; COM-07, COM-10, COM-12). Antes el visor se lanzaba con waitForStarted() en el hilo de la interfaz, sin argumentos ni supervisión, y nadie lo detenía: quedaba huérfano al cerrar la aplicación. |
 | `DataTopic` | QObject | [DataTopic.h](../../src/infrastructure/publish/DataTopic.h) | Publicador TCP de telemetría para los visores Python: una línea de texto (SensorData::serialize) por muestra. |
 | `SerialReader` | QObject | [SerialReader.h](../../src/infrastructure/serial/SerialReader.h) | Adaptador del puerto serie: abre el puerto (8N1, solo lectura) y entrega una señal por línea completa. Etapa 2: - COM-13: las líneas de más de 1 KB se descartan y se cuentan (LineFramer); sus primeros bytes se entregan en lineTooLong para la bitácora cruda. |
@@ -183,6 +185,6 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 | `WindowManager` | QObject | [WindowManager.h](../../Header_Files/WindowManager.h) | Coordinación de la aplicación: estado de sesión (grabación, cronómetro, modo archivo, recepción) y registro de ventanas. Etapa 2 (ARQ-02, ARQ-07): ya no es un singleton. |
 | `Widget` | QWidget | [widget.h](../../Header_Files/widget.h) | Ventana de gráficas 2D («Operación»): 10 gráficas, servos, indicadores y paquete recibido. Etapa 2 (COD-01): la lógica de presentación está en DashboardViewModel (probada sin interfaz) y cada gráfica es un ChartPanel. |
 
-56 clases y estructuras de primer nivel; 0 sin comentario.
+57 clases y estructuras de primer nivel; 0 sin comentario.
 
 <!-- clases:fin -->

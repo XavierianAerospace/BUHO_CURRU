@@ -8,6 +8,7 @@
 // falla, termina de forma anómala, lanza nietos o hace de aplicación que muere
 // de golpe.
 #include "infrastructure/process/ProcessSupervisor.h"
+#include "infrastructure/logging/AppLog.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -249,6 +250,28 @@ private slots:
         const QByteArray content = log.readAll();
         QCOMPARE(content.count("hola (stderr)"), 2);   // se añade, no se sobrescribe
         QCOMPARE(content.count("hola\n") + content.count("hola\r\n"), 2);
+    }
+
+    // TC-DIST-07: un registro que pasó del límite se rota antes de arrancar.
+    void bigLogFileIsRotatedBeforeStarting()
+    {
+        QTemporaryDir tmp;
+        ProcessSupervisor sup;
+        QSignalSpy finished(&sup, &ProcessSupervisor::finished);
+        auto spec = probe("p", {"--echo", "nuevo"});
+        spec.logFile = tmp.filePath("p.log");
+        {
+            QFile old(spec.logFile);
+            QVERIFY(old.open(QIODevice::WriteOnly));
+            old.write(QByteArray(int(LogFiles::kDefaultMaxBytes + 1), 'x'));
+        }
+        sup.start(spec);
+        QTRY_COMPARE(finished.count(), 1);
+        QCOMPARE(QFileInfo(spec.logFile + ".1").size(), LogFiles::kDefaultMaxBytes + 1);
+        QFile log(spec.logFile);
+        QVERIFY(log.open(QIODevice::ReadOnly));
+        QVERIFY(log.readAll().contains("nuevo"));
+        QVERIFY(log.size() < 1000);
     }
 
     // COM-12: al detenerlo muere todo su árbol, no solo el proceso directo.

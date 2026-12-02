@@ -10,6 +10,7 @@
 #include "core/quality/QualityRules.h"
 #include "infrastructure/process/ProcessSupervisor.h"
 #include "infrastructure/publish/DataTopic.h"
+#include "infrastructure/logging/AppLog.h"
 #include "infrastructure/storage/DataPaths.h"
 #include "infrastructure/storage/SessionTools.h"
 
@@ -224,6 +225,12 @@ int main(int argc, char *argv[]) {
             return 2;
         return DeploymentCheck::passed(resultado) ? 0 : 1;
     }
+
+    // TC-DIST-07: registro de la aplicación en <datos>/logs/buho.log (5 × 10 MB).
+    AppLog registro(DataPaths::logsDir() + "/buho.log");
+    qInfo().noquote() << "BUHO_CURRU" << QCoreApplication::applicationVersion() << "iniciada; datos en"
+                      << DataPaths::dataRoot();
+    QObject::connect(&a, &QCoreApplication::aboutToQuit, [] { qInfo("Cierre ordenado de la aplicación"); });
 
     auto* windows = new WindowManager(&a);
     windows->setConfig(&config);

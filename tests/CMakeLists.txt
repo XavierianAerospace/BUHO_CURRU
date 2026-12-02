@@ -94,6 +94,11 @@ add_executable(buho_process_probe cpp/process_probe.cpp)
 target_link_libraries(buho_process_probe PRIVATE buho_process)
 buho_enable_warnings(buho_process_probe)
 
+# Registros con rotación (Etapa 7, TC-DIST-07).
+buho_add_qtest(tst_logging
+    SOURCES cpp/tst_logging.cpp
+    LIBS buho_logging)
+
 buho_add_qtest(tst_process_supervisor
     SOURCES cpp/tst_process_supervisor.cpp
     LIBS buho_process)

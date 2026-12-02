@@ -101,12 +101,21 @@ target_link_libraries(buho_publish PUBLIC buho_core Qt6::Network)
 buho_enable_warnings(buho_publish)
 
 # Procesos externos supervisados (ADR-0007): visor y mapa offline.
+# Registros con rotación (Etapa 7, TC-DIST-07): la aplicación y los procesos externos.
+add_library(buho_logging STATIC
+    infrastructure/logging/AppLog.h
+    infrastructure/logging/AppLog.cpp
+)
+target_include_directories(buho_logging PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(buho_logging PUBLIC Qt6::Core)
+buho_enable_warnings(buho_logging)
+
 add_library(buho_process STATIC
     infrastructure/process/ProcessSupervisor.h
     infrastructure/process/ProcessSupervisor.cpp
 )
 target_include_directories(buho_process PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(buho_process PUBLIC Qt6::Core)
+target_link_libraries(buho_process PUBLIC buho_logging Qt6::Core)
 buho_enable_warnings(buho_process)
 
 # Herramienta de datos por línea de órdenes (Etapa 3): reproceso de raw.log,

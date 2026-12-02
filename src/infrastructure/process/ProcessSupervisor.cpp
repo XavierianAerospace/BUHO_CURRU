@@ -1,4 +1,5 @@
 #include "infrastructure/process/ProcessSupervisor.h"
+#include "infrastructure/logging/AppLog.h"
 
 #include <QDebug>
 #include <QDir>
@@ -195,6 +196,8 @@ void ProcessSupervisor::launch(Entry& e)
         p->setWorkingDirectory(e.spec.workingDirectory);
     if (!e.spec.logFile.isEmpty()) {
         QDir().mkpath(QFileInfo(e.spec.logFile).absolutePath());
+        // TC-DIST-07: antes crecía sin límite (se añade en cada arranque).
+        LogFiles::rotateIfLarger(e.spec.logFile);
         p->setProcessChannelMode(QProcess::MergedChannels);
         p->setStandardOutputFile(e.spec.logFile, QIODevice::Append);
     } else {
