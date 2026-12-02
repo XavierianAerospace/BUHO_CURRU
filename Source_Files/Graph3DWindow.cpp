@@ -123,6 +123,11 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
     mainLayout->setColumnStretch(0, 1);
     mainLayout->setColumnStretch(1, 1);
 
+    m_refreshTimer = new QTimer(this);
+    m_refreshTimer->setSingleShot(true);
+    m_refreshTimer->setInterval(100);
+    connect(m_refreshTimer, &QTimer::timeout, this, &Graph3DWindow::refreshTrajectory);
+
     // === Suscripción al bus de telemetría (Etapa 2, REN-04): muestra tipada ===
     connect(m_sensorManager->bus(), &TelemetryBus::samplePublished, this, [=](const SensorData& d) {
         if (d.replayed != m_wm->modoArchivo())
@@ -140,29 +145,10 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
         const double t = m_timeline.secondsFor(d);
         if (!std::isfinite(lat) || !std::isfinite(lon))
             return;
-        QVector3D pos(lon, float(t), lat);
-        pointHistory.append(pos);
-
-        const int N = 2;
-        int startTrail = std::max(0, int(pointHistory.size() - N));
-
-        QScatterDataArray* mainArray = new QScatterDataArray();
-        mainArray->resize(startTrail);
-        for (int i = 0; i < startTrail; ++i)
-            (*mainArray)[i].setPosition(pointHistory[i]);
-        mainSeries->dataProxy()->resetArray(mainArray);
-
-        QScatterDataArray* trailArray = new QScatterDataArray();
-        trailArray->resize(pointHistory.size() - startTrail);
-        for (int i = startTrail; i < pointHistory.size(); ++i) {
-            float t = float(i - startTrail) / float(N - 1);
-            QColor c; c.setRgbF(t, 0.0, 1.0 - t);
-            QScatterDataItem item;
-            item.setPosition(pointHistory[i]);
-            trailSeries->setBaseColor(c);
-            (*trailArray)[i - startTrail] = item;
-        }
-        trailSeries->dataProxy()->resetArray(trailArray);
+        if (m_trajectory.push({float(lon), float(t), float(lat)}) == TrajectoryBuffer::Change::Compacted)
+            m_reloadAll = true;
+        if (!m_refreshTimer->isActive())
+            m_refreshTimer->start();   // como mucho 10 veces por segundo
     });
 
     connect(m_wm, &WindowManager::dataResetRequested, this, &Graph3DWindow::resetData);
@@ -181,9 +167,46 @@ void Graph3DWindow::applyTheme(Theme::Mode mode)
         mainSeries->setBaseColor(Theme::familyColor(mode, Theme::Family::Gnss));
 }
 
+// Carga en la vista lo nuevo de la trayectoria: los puntos añadidos desde el
+// último refresco (o todos si se compactó) y la estela de las dos últimas.
+void Graph3DWindow::refreshTrajectory()
+{
+    if (!mainSeries || !trailSeries)
+        return;
+    const auto toVector = [](const TrajectoryBuffer::Point& p) { return QVector3D(p.x, p.y, p.z); };
+    const QVector<TrajectoryBuffer::Point>& points = m_trajectory.points();
+    if (m_reloadAll || m_synced > points.size()) {
+        auto* all = new QScatterDataArray();
+        all->resize(points.size());
+        for (int i = 0; i < points.size(); ++i)
+            (*all)[i].setPosition(toVector(points[i]));
+        mainSeries->dataProxy()->resetArray(all);
+        m_synced = int(points.size());
+        m_reloadAll = false;
+    } else if (m_synced < points.size()) {
+        QScatterDataArray added;
+        added.resize(points.size() - m_synced);
+        for (int i = m_synced; i < points.size(); ++i)
+            added[i - m_synced].setPosition(toVector(points[i]));
+        mainSeries->dataProxy()->addItems(added);
+        m_synced = int(points.size());
+    }
+    const QVector<TrajectoryBuffer::Point>& trail = m_trajectory.trail();
+    auto* trailArray = new QScatterDataArray();
+    trailArray->resize(trail.size());
+    for (int i = 0; i < trail.size(); ++i)
+        (*trailArray)[i].setPosition(toVector(trail[i]));
+    trailSeries->setBaseColor(Qt::red);   // antes: el color del último punto de la estela, rojo
+    trailSeries->dataProxy()->resetArray(trailArray);
+}
+
 void Graph3DWindow::resetData()
 {
-    pointHistory.clear();
+    m_trajectory.clear();
+    m_synced = 0;
+    m_reloadAll = false;
+    if (m_refreshTimer)
+        m_refreshTimer->stop();
     m_timeline.reset();
 
     if (mainSeries) { scatterGraph->removeSeries(mainSeries); delete mainSeries; mainSeries = nullptr; }

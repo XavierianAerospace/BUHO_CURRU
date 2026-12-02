@@ -202,6 +202,16 @@ void Widget::connectSerialIndicators()
 
 void Widget::connectSession()
 {
+    // REN-02: las muestras se guardan al llegar y la pantalla se actualiza como
+    // mucho cada kRefreshMs (40 Hz), sea cual sea la frecuencia de la trama. Si
+    // ya pasó ese tiempo desde el último refresco, la muestra que llega se
+    // dibuja enseguida; si no, el temporizador refresca al cumplirse (así una
+    // muestra no espera a un temporizador recién puesto: menos latencia).
+    m_refreshTimer = new QTimer(this);
+    m_refreshTimer->setSingleShot(true);
+    m_refreshTimer->setTimerType(Qt::PreciseTimer);   // sin el redondeo de ~15,6 ms de Windows
+    connect(m_refreshTimer, &QTimer::timeout, this, &Widget::refreshNow);
+
     // "Frecuencia" (UI-01): tramas recibidas en el último segundo.
     m_rateTimer = new QTimer(this);
     connect(m_rateTimer, &QTimer::timeout, this, [this]() {
@@ -225,14 +235,32 @@ void Widget::onSample(const SensorData& sample)
     // en vivo, las recibidas (DAT-13, DAT-16).
     if (sample.replayed != m_wm->modoArchivo())
         return;
-    const DashboardViewModel::SampleUpdate update = m_model.onSample(sample);
+    DashboardViewModel::SampleUpdate update = m_model.onSample(sample);
     for (const DashboardViewModel::ChartUpdate& c : update.charts)
         m_panels[c.chart]->addPoint(c, windowSec);
+    ++m_tramasEnSegundo;
+    m_pendingLabels = std::move(update);
+    m_labelsPending = true;
+    const qint64 since = m_lastRefresh.isValid() ? m_lastRefresh.elapsed() : kRefreshMs;
+    if (since >= kRefreshMs)
+        refreshNow();
+    else if (!m_refreshTimer->isActive())
+        m_refreshTimer->start(int(kRefreshMs - since));
+}
+
+void Widget::refreshNow()
+{
+    m_refreshTimer->stop();
+    m_lastRefresh.start();
+    for (ChartPanel* panel : std::as_const(m_panels))
+        panel->refresh();
+    if (!m_labelsPending)
+        return;
+    m_labelsPending = false;
+    const DashboardViewModel::SampleUpdate& update = m_pendingLabels;
     for (int i = 0; i < update.servos.size() && i < 4; ++i)
         labelServos[i]->setText(update.servos[i]);
-
     // UI-01: solo información medida.
-    ++m_tramasEnSegundo;
     m_gpsDateLabel->setText(update.gpsDate);
     m_localDateLabel->setText(QDate::currentDate().toString("dd-MM-yy"));
     m_localTimeLabel->setText(QTime::currentTime().toString("hh:mm:ss"));
@@ -284,6 +312,8 @@ void Widget::applyTheme(Theme::Mode mode)
 
 void Widget::resetCharts()
 {
+    m_refreshTimer->stop();
+    m_labelsPending = false;
     for (ChartPanel* panel : std::as_const(m_panels))
         panel->clear();
     for (QLabel* l : {m_rateLabel, m_startLabel, m_gpsDateLabel, m_localDateLabel, m_localTimeLabel})

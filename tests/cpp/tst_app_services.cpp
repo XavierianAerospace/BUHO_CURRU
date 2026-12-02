@@ -15,6 +15,7 @@
 #include "WindowManager.h"
 #include "SerialConfigDialog.h"
 #include "widget.h"
+#include "ChartPanel.h"
 #include "core/session/SessionClock.h"
 
 #include <QApplication>
@@ -67,6 +68,16 @@ int pointsOf(const QWidget& root, const QString& seriesObjectName)
             if (s->objectName() == seriesObjectName)
                 if (auto* line = qobject_cast<QLineSeries*>(s))
                     return int(line->count());
+    return -1;
+}
+
+// Muestras que recibió la gráfica (Etapa 5: lo dibujado se reduce al ancho
+// de la gráfica; lo recibido se guarda en su SeriesBuffer).
+qint64 samplesOf(const Widget& dashboard, const QString& seriesObjectName)
+{
+    for (const ChartPanel* p : dashboard.panels())
+        if (p->series()->objectName() == seriesObjectName)
+            return qint64(p->buffer().appended());
     return -1;
 }
 
@@ -301,7 +312,9 @@ private slots:
         QVERIFY(speed->isVisible());
         bus.publish(sample());   // en vivo, durante el archivo: no se grafica
         QVERIFY(done.wait(30000));
-        QTRY_COMPARE(pointsOf(dashboard, "Roll"), 1888);
+        QTRY_COMPARE(samplesOf(dashboard, "Roll"), qint64(1888));
+        QTRY_VERIFY(pointsOf(dashboard, "Roll") > 0);
+        QVERIFY(pointsOf(dashboard, "Roll") <= 1888);   // reducido al ancho, nunca más
 
         windows.requestReset();
         windows.setModoArchivo(false);

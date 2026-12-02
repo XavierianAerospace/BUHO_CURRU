@@ -7,6 +7,7 @@
 #include <QMap>
 #include "VideoManager.h"
 #include "VideoDecoder.h"
+#include "FrameMailbox.h"
 
 // Recepción de las 4 cámaras (un hilo por canal).
 //
@@ -28,6 +29,10 @@ public:
     void setFfmpegPath(const QString& path) { m_ffmpegPath = path; }
     void stop(int camId);
     void stopAll();
+    // Recuento del buzón de una cámara (REN-05): recibidos, entregados y
+    // descartados porque la interfaz no llegó a tiempo.
+    FrameMailbox::Stats stats(int camId) const;
+    bool isRunning(int camId) const { return m_channels.contains(camId); }
 
 signals:
     void frameReady(int camId, const QImage& frame);
@@ -38,7 +43,11 @@ private:
         VideoManager* manager;
         VideoDecoder* decoder;
         QThread* thread;
+        FrameMailbox mailbox;   // un frame pendiente como mucho
     };
+
+    void offer(VideoChannel* vc, int camId, const QImage& frame);
+    void deliver(int camId);
 
     QMap<int, VideoChannel*> m_channels;
     QList<quint16> m_ports;

@@ -44,10 +44,18 @@ ChartPanel::ChartPanel(const ChartSpec& spec, Theme::Mode mode, QWidget* parent)
 
     connect(this, &HoverChartView::hoverUpdate, this,
             [this](QPointF chartPos, QPoint, bool inside) { onHover(chartPos, inside); });
-    connect(m_series, &QLineSeries::pointAdded, this, [this](int) { drawOverlay(); });
-    connect(m_series, &QLineSeries::pointRemoved, this, [this](int) { drawOverlay(); });
-    connect(m_series, &QLineSeries::pointReplaced, this, [this](int) { drawOverlay(); });
-    connect(m_axisX, &QValueAxis::rangeChanged, this, [this](qreal, qreal) { drawOverlay(); });
+    connect(m_series, &QLineSeries::pointsReplaced, this, [this] { drawOverlay(); });
+    // Arrastrar o hacer zoom cambia el intervalo: se carga en el próximo refresco.
+    connect(m_axisX, &QValueAxis::rangeChanged, this, [this](qreal, qreal) {
+        if (!m_settingRange && !m_buffer.empty()) {
+            m_dirty = true;
+            if (!m_refreshQueued) {
+                m_refreshQueued = true;
+                QMetaObject::invokeMethod(this, [this] { m_refreshQueued = false; refresh(); }, Qt::QueuedConnection);
+            }
+        }
+        drawOverlay();
+    });
     connect(m_axisY, &QValueAxis::rangeChanged, this, [this](qreal, qreal) { drawOverlay(); });
 }
 
@@ -72,7 +80,8 @@ void ChartPanel::buildChart()
     m_series->attachAxis(m_axisY);
 
     m_chart->setTitle("");
-    m_chart->setAnimationOptions(QChart::SeriesAnimations);
+    // REN-02: sin animaciones (con datos en streaming solo cuestan CPU).
+    m_chart->setAnimationOptions(QChart::NoAnimation);
     m_chart->setMargins(QMargins(0, 0, 0, 0));
     m_chart->layout()->setContentsMargins(0, 0, 0, 0);
 
@@ -128,7 +137,7 @@ void ChartPanel::keyPressEvent(QKeyEvent* event)
 {
     if (event->key() == Qt::Key_Space) {   // pausa / sigue los datos
         setAutoFollow(!autoFollow());
-        if (autoFollow() && m_series->count() > 0)
+        if (autoFollow() && !m_buffer.empty())
             reframe(m_lastWindowSeconds);
         event->accept();
         return;
@@ -145,33 +154,69 @@ void ChartPanel::resizeEvent(QResizeEvent* event)
 void ChartPanel::addPoint(const DashboardViewModel::ChartUpdate& update, int windowSeconds)
 {
     m_lastWindowSeconds = windowSeconds;
-    setAlertLevel(update.alertLevel);
+    m_buffer.append(update.t, update.value);
+    m_pendingAlert = update.alertLevel;
+    m_pendingText = update.text;
+    m_dirty = true;
+}
+
+void ChartPanel::refresh()
+{
+    if (!m_dirty)
+        return;
+    m_dirty = false;
+    setAlertLevel(m_pendingAlert);
     updateBadge();
-    m_series->append(update.t, update.value);
-    m_series->setName(update.text);
-    if (!autoFollow())
-        return;   // el usuario arrastró la gráfica: no se mueve sola
-    const auto x = DashboardViewModel::xRange(update.t, windowSeconds);
-    m_axisX->setRange(x.first, x.second);
-    const auto y = DashboardViewModel::yRangeWith(m_axisY->min(), m_axisY->max(), update.value);
-    if (m_axisY->min() == m_axisY->max()) {
-        m_axisY->setRange(y.first, y.second);
-    } else {
-        if (y.second > m_axisY->max()) m_axisY->setMax(y.second);
-        if (y.first < m_axisY->min()) m_axisY->setMin(y.first);
+    if (!m_pendingText.isEmpty())
+        m_series->setName(m_pendingText);
+    if (autoFollow() && !m_buffer.empty()) {   // si el usuario la arrastró, no se mueve sola
+        m_settingRange = true;
+        const auto x = DashboardViewModel::xRange(m_buffer.last().t, m_lastWindowSeconds);
+        m_axisX->setRange(x.first, x.second);
+        // Igual que antes punto a punto: el eje Y solo se amplía.
+        for (double value : {m_buffer.minValue(), m_buffer.maxValue()}) {
+            const auto y = DashboardViewModel::yRangeWith(m_axisY->min(), m_axisY->max(), value);
+            if (m_axisY->min() == m_axisY->max()) {
+                m_axisY->setRange(y.first, y.second);
+            } else {
+                if (y.second > m_axisY->max()) m_axisY->setMax(y.second);
+                if (y.first < m_axisY->min()) m_axisY->setMin(y.first);
+            }
+        }
+        m_settingRange = false;
     }
+    loadVisible();
+}
+
+// La serie dibujada: el intervalo visible (y uno igual a cada lado, para
+// arrastrar sin huecos) con dos puntos por columna de píxeles como mucho.
+void ChartPanel::loadVisible()
+{
+    const double t0 = m_axisX->min();
+    const double t1 = m_axisX->max();
+    const double span = std::max(t1 - t0, 0.0);
+    const int columns = std::max(100, int(m_chart->plotArea().width()));
+    m_series->replace(m_buffer.visible(t0 - span, t1 + span, 3 * 2 * columns));
 }
 
 void ChartPanel::reframe(int windowSeconds)
 {
-    if (m_series->count() == 0)
+    if (m_buffer.empty())
         return;
-    const auto x = DashboardViewModel::xRange(m_series->points().constLast().x(), windowSeconds);
+    m_lastWindowSeconds = windowSeconds;
+    m_settingRange = true;
+    const auto x = DashboardViewModel::xRange(m_buffer.last().t, windowSeconds);
     m_axisX->setRange(x.first, x.second);
+    m_settingRange = false;
+    loadVisible();
 }
 
 void ChartPanel::clear()
 {
+    m_buffer.clear();
+    m_dirty = false;
+    m_pendingAlert = 0;
+    m_pendingText.clear();
     m_series->clear();
     m_axisX->setRange(0.0, 1.0);
     m_axisY->setRange(0.0, 1.0);
@@ -201,29 +246,18 @@ void ChartPanel::clearOverlay()
 }
 
 // Búsqueda binaria del punto más cercano por X (los puntos están ordenados).
+// El punto guardado más cercano (no solo los dibujados): en los últimos
+// ~22 min a 50 Hz, la muestra exacta; antes, el mínimo o el máximo de su
+// segundo, que también son muestras reales.
 QPointF ChartPanel::nearestByX(double x) const
 {
-    const auto pts = m_series->points();
-    if (pts.isEmpty())
-        return QPointF(x, 0);
-    int lo = 0, hi = int(pts.size()) - 1, idx = 0;
-    while (lo <= hi) {
-        const int m = (lo + hi) / 2;
-        if (pts[m].x() < x) {
-            lo = m + 1;
-        } else {
-            idx = m;
-            hi = m - 1;
-        }
-    }
-    if (idx > 0 && std::abs(pts[idx - 1].x() - x) < std::abs(pts[idx].x() - x))
-        --idx;
-    return pts[idx];
+    const auto p = m_buffer.nearest(x);
+    return p ? QPointF(p->t, p->v) : QPointF(x, 0);
 }
 
 void ChartPanel::drawOverlay()
 {
-    if (!m_inside || m_series->count() == 0) {
+    if (!m_inside || m_buffer.empty()) {
         clearOverlay();
         return;
     }

@@ -2,6 +2,8 @@
 #define GRAPH3DWINDOW_H
 
 #include "Theme.h"
+#include "core/view/TrajectoryBuffer.h"
+#include <QTimer>
 #include "core/session/Timeline.h"
 #include "SensorManager.h"
 #include "TopToolbar.h"
@@ -138,7 +140,13 @@ private:
     Q3DScatter* scatterGraph;
     QScatter3DSeries* mainSeries;
     QScatter3DSeries* trailSeries;
-    QVector<QVector3D> pointHistory;
+    // REN-03 (Etapa 5): trayectoria acotada que se añade por partes, en lugar
+    // de reconstruir la serie entera con cada muestra.
+    TrajectoryBuffer m_trajectory;
+    int m_synced = 0;              // puntos de m_trajectory ya cargados en mainSeries
+    bool m_reloadAll = false;      // la trayectoria se compactó: recargarla entera
+    QTimer* m_refreshTimer = nullptr;
+    void refreshTrajectory();
     Timeline m_timeline;   // eje vertical: segundos (DAT-13); antes, número de muestra
 
 

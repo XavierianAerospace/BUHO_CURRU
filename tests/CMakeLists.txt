@@ -78,6 +78,12 @@ buho_add_qtest(tst_lineframer
     SOURCES cpp/tst_lineframer.cpp
     LIBS buho_core)
 
+# Búferes de la vista (Etapa 5): memoria acotada, reducción para dibujar que
+# conserva los extremos reales y trayectoria 3D incremental (REN-02, REN-03).
+buho_add_qtest(tst_view_buffers
+    SOURCES cpp/tst_view_buffers.cpp
+    LIBS buho_core)
+
 # Contrato de telemetría v1 (COM-03); referencia compartida con la prueba Python.
 buho_add_qtest(tst_telemetry_v1
     SOURCES cpp/tst_telemetry_v1.cpp
@@ -196,6 +202,9 @@ buho_add_qtest(tst_gui_frametime
         ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
     LIBS buho_app)
 target_include_directories(tst_gui_frametime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+if(WIN32)
+    target_link_libraries(tst_gui_frametime PRIVATE psapi)   # memoria privada del proceso
+endif()
 set_tests_properties(tst_gui_frametime PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS "performance")
 
 # Mapa offline REAL en modo --headless (opcional: BUHO_MAP_SMOKE=1). Sin esa
@@ -249,3 +258,18 @@ elseif(EXISTS "/usr/share/fonts")
 else()
     set_tests_properties(tst_main_shell PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
+
+# Video con contrapresión (Etapa 5, REN-05): buzón «el último frame gana»; la
+# medición con 4 flujos reales de ffmpeg es opcional (BUHO_VIDEO_BENCH=1).
+buho_add_qtest(tst_video_mailbox
+    SOURCES
+        cpp/tst_video_mailbox.cpp
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_video_mailbox PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+if(WIN32)
+    target_link_libraries(tst_video_mailbox PRIVATE psapi)
+endif()
+set_tests_properties(tst_video_mailbox PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS "performance")

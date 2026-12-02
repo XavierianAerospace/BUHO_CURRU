@@ -43,16 +43,37 @@ void VideoSubsystem::start(int camId, quint16 port) {
     connect(vc->thread, &QThread::started, vc->manager, &VideoManager::start);
     connect(vc->manager, &VideoManager::packetReceived, vc->decoder, &VideoDecoder::decodePacket);
     connect(vc->manager, &VideoManager::codecParametersDetected, vc->decoder, &VideoDecoder::initDecoder);
-    connect(vc->manager, &VideoManager::frameReceived, this, [=](const QImage& frame) {
-        emit frameReady(camId, frame);
-    });
-
-    connect(vc->decoder, &VideoDecoder::frameDecoded, this, [=](const QImage& frame) {
-        emit frameReady(camId, frame);
-    });
+    // REN-05: el frame se deja en el buzón desde el hilo de video y la interfaz
+    // recibe un solo aviso por frame pendiente (antes, una señal encolada por
+    // frame, sin límite si la interfaz se retrasaba).
+    connect(vc->manager, &VideoManager::frameReceived, vc->manager,
+            [this, vc, camId](const QImage& frame) { offer(vc, camId, frame); }, Qt::DirectConnection);
+    connect(vc->decoder, &VideoDecoder::frameDecoded, vc->decoder,
+            [this, vc, camId](const QImage& frame) { offer(vc, camId, frame); }, Qt::DirectConnection);
 
     m_channels[camId] = vc;
     vc->thread->start();
+}
+
+// Hilo de video.
+void VideoSubsystem::offer(VideoChannel* vc, int camId, const QImage& frame) {
+    if (vc->mailbox.put(frame))
+        QMetaObject::invokeMethod(this, [this, camId] { deliver(camId); }, Qt::QueuedConnection);
+}
+
+// Hilo de la interfaz: el frame más reciente de la cámara.
+void VideoSubsystem::deliver(int camId) {
+    const auto it = m_channels.constFind(camId);
+    if (it == m_channels.constEnd())
+        return;   // el canal se detuvo mientras el aviso esperaba
+    QImage frame;
+    if (it.value()->mailbox.take(&frame))
+        emit frameReady(camId, frame);
+}
+
+FrameMailbox::Stats VideoSubsystem::stats(int camId) const {
+    const auto it = m_channels.constFind(camId);
+    return it == m_channels.constEnd() ? FrameMailbox::Stats() : it.value()->mailbox.stats();
 }
 
 void VideoSubsystem::stop(int camId) {

@@ -11,6 +11,34 @@ let rocketEntity = null;
 let flightPath = null;
 let hasInitialFix = false;
 
+// REN-07 (Etapa 5): la trayectoria solo dibuja los últimos TRAIL_SECONDS, así
+// que las muestras más antiguas se retiran (antes se guardaban todas).
+const TRAIL_SECONDS = 900;
+const PRUNE_EVERY = 200;   // muestras entre dos limpiezas
+let samplesSincePrune = 0;
+
+// Con requestRenderMode, Cesium solo dibuja cuando algo cambia: hay que pedirlo
+// al recibir datos (antes dibujaba sin parar, también sin datos).
+function requestRender() {
+    if (viewer) {
+        viewer.scene.requestRender();
+    }
+}
+
+function pruneOldSamples(now) {
+    samplesSincePrune += 1;
+    if (samplesSincePrune < PRUNE_EVERY) {
+        return;
+    }
+    samplesSincePrune = 0;
+    const cutoff = Cesium.JulianDate.addSeconds(now, -TRAIL_SECONDS - 5, new Cesium.JulianDate());
+    flightPath.removeSamples(new Cesium.TimeInterval({
+        start: Cesium.JulianDate.fromIso8601("1970-01-01T00:00:00Z"),
+        stop: cutoff,
+        isStopIncluded: false
+    }));
+}
+
 function numericValue(value, fallback = 0) {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : fallback;
@@ -61,7 +89,7 @@ function ensureRocketEntity() {
         path: {
             resolution: 1,
             leadTime: 0,
-            trailTime: 900,
+            trailTime: TRAIL_SECONDS,
             width: 3,
             material: Cesium.Color.CYAN.withAlpha(0.65)
         },
@@ -92,11 +120,13 @@ function resetTracking() {
     rocketEntity = null;
     flightPath = null;
     hasInitialFix = false;
+    samplesSincePrune = 0;
     ensureRocketEntity();
 
     viewer.camera.setView({
         destination: Cesium.Cartesian3.fromDegrees(-74.0647, 4.6286, 1500000.0)
     });
+    requestRender();
 }
 
 function applyTelemetry(payload) {
@@ -118,9 +148,11 @@ function applyTelemetry(payload) {
     const position = Cesium.Cartesian3.fromDegrees(longitude, latitude, altitude);
 
     flightPath.addSample(now, position);
+    pruneOldSamples(now);
     rocketEntity.label.text = buildLabel(payload);
     rocketEntity.description = buildDescription(payload);
     viewer.clock.currentTime = now;
+    requestRender();
 
     if (!hasInitialFix) {
         hasInitialFix = true;
@@ -164,7 +196,10 @@ try {
         timeline: false,
         animation: false,
         fullscreenButton: false,
-        vrButton: false
+        vrButton: false,
+        // REN-07: dibujar solo cuando cambia algo (datos, cámara, teselas).
+        requestRenderMode: true,
+        maximumRenderTimeChange: Infinity
     });
 
     const imageryProvider = new Cesium.UrlTemplateImageryProvider({

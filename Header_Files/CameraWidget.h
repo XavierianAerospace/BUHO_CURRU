@@ -44,6 +44,8 @@ private:
         QImage m_currentFrame;
         GLuint m_texture;
         bool m_hasFrame;
+        bool m_frameChanged = false;   // hay que subir la textura
+        QSize m_textureSize;           // tamaño de la textura ya reservada
     };
 
     QString m_cameraName;

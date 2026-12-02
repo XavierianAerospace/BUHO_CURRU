@@ -32,6 +32,10 @@ add_library(buho_core STATIC
     core/session/SessionClock.cpp
     core/config/AppConfig.h
     core/config/AppConfig.cpp
+    core/view/SeriesBuffer.h
+    core/view/SeriesBuffer.cpp
+    core/view/TrajectoryBuffer.h
+    core/view/TrajectoryBuffer.cpp
 )
 target_include_directories(buho_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 

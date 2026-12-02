@@ -1,0 +1,231 @@
+// Video con contrapresión (Etapa 5, REN-05; ADR-0011): buzón «el último frame
+// gana» y su uso en VideoSubsystem.
+//
+// La medición con flujos reales (opcional, BUHO_VIDEO_BENCH=1) lanza cuatro
+// ffmpeg que emiten 640×360 a 30 fps por UDP y recibe con el VideoSubsystem de
+// la aplicación: fps entregados, descartes con la interfaz libre y memoria con
+// la interfaz bloqueada 5 s (criterio de REN-05).
+#include "FrameMailbox.h"
+#include "VideoSubsystem.h"
+
+#include <QElapsedTimer>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QThread>
+#include <QUdpSocket>
+#include <QtTest>
+
+#include <atomic>
+#include <memory>
+#include <vector>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <psapi.h>
+#endif
+
+namespace {
+
+double privateMB()
+{
+#ifdef Q_OS_WIN
+    PROCESS_MEMORY_COUNTERS_EX pmc;
+    if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc), sizeof(pmc)))
+        return double(pmc.PrivateUsage) / (1024.0 * 1024.0);
+#endif
+    return -1;
+}
+
+QImage frameOf(int value)
+{
+    QImage img(640, 360, QImage::Format_RGB888);   // ~691 KB, como el receptor
+    img.fill(QColor(value % 256, 0, 0));
+    return img;
+}
+
+// Como antes de la Etapa 5: una señal encolada por frame.
+class QueuedForwarder : public QObject
+{
+    Q_OBJECT
+signals:
+    void frame(const QImage& image);
+};
+
+class Sink : public QObject
+{
+    Q_OBJECT
+public:
+    int received = 0;
+public slots:
+    void onFrame(const QImage&) { ++received; }
+};
+
+quint16 freeUdpPort()
+{
+    QUdpSocket s;
+    s.bind(QHostAddress::LocalHost, 0);
+    return s.localPort();
+}
+
+} // namespace
+
+class TestVideoMailbox : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    // Un frame pendiente como mucho; el nuevo reemplaza al viejo y lo cuenta.
+    void lastFrameWins()
+    {
+        FrameMailbox box;
+        QImage out;
+        QVERIFY(!box.take(&out));
+        QVERIFY(box.put(frameOf(1)));    // vacío: hay que avisar
+        QVERIFY(!box.put(frameOf(2)));   // ya había uno: sin aviso, descartado
+        QVERIFY(!box.put(frameOf(3)));
+        QVERIFY(box.pending());
+        QVERIFY(box.take(&out));
+        QCOMPARE(out.pixelColor(0, 0).red(), 3);
+        QVERIFY(!box.take(&out));
+        const FrameMailbox::Stats s = box.stats();
+        QCOMPARE(s.offered, quint64(3));
+        QCOMPARE(s.delivered, quint64(1));
+        QCOMPARE(s.dropped, quint64(2));
+        QVERIFY(box.put(frameOf(4)));    // vacío otra vez: aviso
+    }
+
+    // 4 cámaras a 30 fps desde sus hilos y la interfaz bloqueada 5 s: la
+    // memoria no crece con el buzón; con una señal encolada por frame, sí.
+    void memoryStaysBoundedWhileTheInterfaceIsBlocked()
+    {
+        const auto run = [](bool mailbox) {
+            std::vector<std::unique_ptr<FrameMailbox>> boxes;
+            for (int i = 0; i < 4; ++i)
+                boxes.push_back(std::make_unique<FrameMailbox>());
+            QueuedForwarder forwarder;
+            Sink sink;
+            QObject::connect(&forwarder, &QueuedForwarder::frame, &sink, &Sink::onFrame, Qt::QueuedConnection);
+            std::atomic<bool> stop{false};
+            std::atomic<int> notices{0};
+            std::vector<QThread*> producers;
+            for (int cam = 0; cam < 4; ++cam) {
+                producers.push_back(QThread::create([&, cam] {
+                    QElapsedTimer t;
+                    t.start();
+                    int n = 0;
+                    while (!stop) {
+                        const int due = int(t.elapsed() * 30 / 1000);
+                        for (; n < due; ++n) {
+                            QImage f = frameOf(n);   // un frame nuevo, como el decodificador
+                            if (mailbox) {
+                                if (boxes[cam]->put(f))
+                                    ++notices;
+                            } else {
+                                emit forwarder.frame(f);
+                            }
+                        }
+                        QThread::msleep(2);
+                    }
+                }));
+                producers.back()->start();
+            }
+            const double before = privateMB();
+            QThread::msleep(5000);   // la interfaz no atiende eventos
+            const double grown = privateMB() - before;
+            stop = true;
+            for (QThread* p : producers) {
+                p->wait();
+                delete p;
+            }
+            QCoreApplication::processEvents();
+            QImage out;
+            quint64 offered = 0, dropped = 0;
+            for (auto& b : boxes) {
+                b->take(&out);
+                offered += b->stats().offered;
+                dropped += b->stats().dropped;
+            }
+            return std::tuple<double, quint64, quint64, int>(grown, offered, dropped, sink.received);
+        };
+        const auto [boxGrowth, offered, dropped, unused] = run(true);
+        Q_UNUSED(unused);
+        const auto [queuedGrowth, unused2, unused3, received] = run(false);
+        Q_UNUSED(unused2);
+        Q_UNUSED(unused3);
+        qInfo("interfaz bloqueada 5 s, 4×30 fps: con buzón +%.0f MB (%llu frames, %llu descartados); "
+              "con una señal por frame +%.0f MB (%d frames encolados)",
+              boxGrowth, offered, dropped, queuedGrowth, received);
+        QVERIFY(offered >= 4 * 30 * 4);           // al menos 4 s de los 5 a 30 fps
+        QVERIFY(dropped >= offered - 8);          // casi todo se descartó: nadie lo veía
+#ifdef Q_OS_WIN
+        QVERIFY2(boxGrowth < 30.0, qPrintable(QString::number(boxGrowth)));
+        QVERIFY2(queuedGrowth > 200.0, qPrintable(QString::number(queuedGrowth)));   // el problema que se corrige
+#endif
+    }
+
+    // Opcional: cuatro flujos reales por UDP con ffmpeg.
+    void fourCamerasAt30Fps()
+    {
+        if (qEnvironmentVariable("BUHO_VIDEO_BENCH") != "1")
+            QSKIP("Medición opcional: BUHO_VIDEO_BENCH=1 (necesita ffmpeg con libx264)");
+        QString ffmpeg = qEnvironmentVariable("FRECCIA_FFMPEG_PATH");
+        if (ffmpeg.isEmpty())
+            ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        if (ffmpeg.isEmpty())
+            QSKIP("No se encontró ffmpeg");
+
+        VideoSubsystem video;
+        video.setFfmpegPath(ffmpeg);
+        QList<quint16> ports;
+        for (int i = 0; i < 4; ++i)
+            ports << freeUdpPort();
+        int shown[5] = {0, 0, 0, 0, 0};
+        connect(&video, &VideoSubsystem::frameReady, this, [&shown](int cam, const QImage&) { ++shown[cam]; });
+        for (int i = 0; i < 4; ++i)
+            video.start(i + 1, ports[i]);
+
+        std::vector<std::unique_ptr<QProcess>> senders;
+        for (quint16 port : ports) {
+            auto p = std::make_unique<QProcess>();
+            p->setProcessChannelMode(QProcess::ForwardedErrorChannel);
+            p->start(ffmpeg, {"-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i",
+                              "testsrc=size=640x360:rate=30", "-c:v", "libx264", "-preset", "ultrafast",
+                              "-tune", "zerolatency", "-g", "30", "-f", "mpegts",
+                              QString("udp://127.0.0.1:%1?pkt_size=1316").arg(port)});
+            QVERIFY(p->waitForStarted(5000));
+            senders.push_back(std::move(p));
+        }
+        QTest::qWait(5000);   // arranque de los receptores
+        quint64 offered0[5], dropped0[5];
+        int shown0[5];
+        for (int c = 1; c <= 4; ++c) {
+            offered0[c] = video.stats(c).offered;
+            dropped0[c] = video.stats(c).dropped;
+            shown0[c] = shown[c];
+        }
+        QTest::qWait(20000);   // interfaz libre
+        QString free;
+        for (int c = 1; c <= 4; ++c)
+            free += QString(" c%1 %2 fps recibidos / %3 mostrados / %4 descartados;")
+                        .arg(c)
+                        .arg((video.stats(c).offered - offered0[c]) / 20.0, 0, 'f', 1)
+                        .arg((shown[c] - shown0[c]) / 20.0, 0, 'f', 1)
+                        .arg(video.stats(c).dropped - dropped0[c]);
+        const double before = privateMB();
+        QThread::msleep(5000);   // interfaz bloqueada
+        const double grown = privateMB() - before;
+        QTest::qWait(1000);
+        qInfo("4 cámaras, 20 s con la interfaz libre:%s interfaz bloqueada 5 s: +%.0f MB",
+              qPrintable(free), grown);
+        for (auto& p : senders) {
+            p->kill();
+            p->waitForFinished(3000);
+        }
+        video.stopAll();
+        for (int c = 1; c <= 4; ++c)
+            QVERIFY2(shown[c] > 0, "una cámara no entregó frames");
+    }
+};
+
+QTEST_MAIN(TestVideoMailbox)
+#include "tst_video_mailbox.moc"

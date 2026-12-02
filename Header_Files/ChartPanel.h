@@ -4,6 +4,7 @@
 #include "DashboardViewModel.h"
 #include "HoverChartView.h"
 #include "Theme.h"
+#include "core/view/SeriesBuffer.h"
 
 #include <QtCharts/QLineSeries>
 #include <QtCharts/QValueAxis>
@@ -22,6 +23,12 @@ class QGraphicsTextItem;
 // el nivel de alerta se muestra con icono y texto («▲ Aviso», «✖ Crítico»)
 // además del fondo, sin parpadeo (UI-06). Espacio pausa o reanuda el
 // seguimiento automático (como arrastrar o hacer doble clic).
+//
+// Etapa 5 (REN-02): los puntos se guardan en un SeriesBuffer (memoria acotada)
+// y la serie dibujada es solo el intervalo visible reducido al ancho de la
+// gráfica (mínimo y máximo por columna de píxeles). addPoint() solo guarda;
+// refresh() —que la ventana llama a 40 Hz como mucho— actualiza serie, ejes y
+// leyenda de una vez. Sin animaciones.
 class ChartPanel : public HoverChartView {
     Q_OBJECT
 
@@ -33,8 +40,14 @@ public:
     // Texto del indicador de alerta ("" si no hay alerta).
     QString alertBadgeText() const;
 
-    // Una muestra válida: alerta, punto, leyenda y, si sigue los datos, ejes.
+    // Una muestra válida: se guarda; se verá en el próximo refresh().
     void addPoint(const DashboardViewModel::ChartUpdate& update, int windowSeconds);
+    // Aplica lo pendiente: alerta, leyenda, ejes (si sigue los datos) y la
+    // serie del intervalo visible. Sin cambios pendientes no hace nada.
+    void refresh();
+    bool needsRefresh() const { return m_dirty; }
+    // Muestras recibidas desde el último clear() y lo que se guarda de ellas.
+    const SeriesBuffer& buffer() const { return m_buffer; }
     // Reencuadra el eje X a la ventana de tiempo sin borrar datos (deslizador).
     void reframe(int windowSeconds);
     // "Reiniciar": sin puntos, ejes [0, 1] y seguimiento automático.
@@ -54,6 +67,7 @@ private:
     void drawOverlay();
     void clearOverlay();
     QPointF nearestByX(double x) const;
+    void loadVisible();
     void placeTooltip(const QPointF& scene);
 
     ChartSpec m_spec;
@@ -70,6 +84,12 @@ private:
     Theme::Mode m_mode = Theme::Mode::Dark;
     bool m_inside = false;
     int m_lastWindowSeconds = 0;
+    SeriesBuffer m_buffer;
+    bool m_dirty = false;
+    bool m_settingRange = false;   // el cambio de ejes lo hace refresh(), no el usuario
+    bool m_refreshQueued = false;  // arrastre o zoom: un refresco encolado basta
+    int m_pendingAlert = 0;
+    QString m_pendingText;
     double m_lastX = 0.0;
 };
 

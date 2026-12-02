@@ -105,6 +105,7 @@ add_library(buho_app STATIC
   Source_Files/VideoManager.cpp
   Source_Files/VideoDecoder.cpp
   Source_Files/VideoSubsystem.cpp
+  Source_Files/FrameMailbox.cpp
   Source_Files/Theme.cpp
   Source_Files/NotificationCenter.cpp
   Source_Files/AlertBanner.cpp
@@ -132,6 +133,7 @@ add_library(buho_app STATIC
   Header_Files/VideoManager.h
   Header_Files/VideoDecoder.h
   Header_Files/VideoSubsystem.h
+  Header_Files/FrameMailbox.h
   Header_Files/Theme.h
   Header_Files/NotificationCenter.h
   Header_Files/AlertBanner.h

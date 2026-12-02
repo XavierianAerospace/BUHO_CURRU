@@ -145,6 +145,7 @@ void CameraWidget::VideoRenderer::updateFrame(const QImage& frame) {
 
     m_currentFrame = rgbFrame;
     m_hasFrame = true;
+    m_frameChanged = true;
     update();
 }
 
@@ -163,8 +164,20 @@ void CameraWidget::VideoRenderer::paintGL() {
     if (!m_hasFrame) return;
 
     glBindTexture(GL_TEXTURE_2D, m_texture);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, m_currentFrame.width(), m_currentFrame.height(), 0, GL_RGB, GL_UNSIGNED_BYTE, m_currentFrame.bits());
+    // REN-05: la textura se sube solo con un frame nuevo (antes, en cada repintado,
+    // también al mover el ratón o redimensionar), y se reutiliza si no cambia de tamaño.
+    if (m_frameChanged) {
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        if (m_currentFrame.size() != m_textureSize) {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, m_currentFrame.width(), m_currentFrame.height(), 0, GL_RGB,
+                         GL_UNSIGNED_BYTE, m_currentFrame.constBits());
+            m_textureSize = m_currentFrame.size();
+        } else {
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, m_currentFrame.width(), m_currentFrame.height(), GL_RGB,
+                            GL_UNSIGNED_BYTE, m_currentFrame.constBits());
+        }
+        m_frameChanged = false;
+    }
 
     glBegin(GL_QUADS);
     glTexCoord2f(0, 1); glVertex2f(-1, -1);

@@ -12,6 +12,7 @@
 
 #include <QLabel>
 #include <QSlider>
+#include <QElapsedTimer>
 #include <QTimer>
 #include <QVector>
 #include <QWidget>
@@ -40,6 +41,13 @@ public:
     // Espacio en una gráfica: pausa o reanuda el seguimiento de todas.
     void toggleFollow();
     const QVector<ChartPanel*>& panels() const { return m_panels; }
+    // Aplica ya lo pendiente (gráficas y etiquetas) sin esperar al refresco.
+    void refreshNow();
+    // Periodo mínimo entre refrescos (REN-02): 25 ms, 40 Hz como mucho, sea
+    // cual sea la frecuencia de la trama. Medido a 50 Hz (Test_Results §8):
+    // con 50 ms la latencia serie → gráfica era p95 ≈ 116 ms, con 33 ms
+    // 88–99 ms y con 25 ms 77–82 ms (objetivo < 100 ms).
+    static constexpr int kRefreshMs = 25;
 
 public slots:
     void resetCharts();
@@ -81,6 +89,10 @@ private:
     int windowSec = 0;
 
     QTimer* m_rateTimer = nullptr;
+    QTimer* m_refreshTimer = nullptr;   // refresco agrupado (REN-02)
+    QElapsedTimer m_lastRefresh;
+    DashboardViewModel::SampleUpdate m_pendingLabels;
+    bool m_labelsPending = false;
     int m_tramasEnSegundo = 0;
     bool modoArchivo_ = false;
 };
