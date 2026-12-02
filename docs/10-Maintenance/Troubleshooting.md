@@ -11,7 +11,9 @@
 |---|---|
 | Sesiones (`raw.log`, `samples.csv`, `manifest.json`, `events.jsonl`) | `%LOCALAPPDATA%\BUHO_CURRU\sessions\<inicio UTC>\` (o `data.dir`) |
 | Grabaciones del botón Grabar | `%LOCALAPPDATA%\BUHO_CURRU\recordings\` |
+| Registro de la aplicación | `%LOCALAPPDATA%\BUHO_CURRU\logs\buho.log`: arranque, cierre, avisos y errores con hora UTC (`[I]`, `[W]`, `[E]`) |
 | Registro de los visores externos | `%LOCALAPPDATA%\BUHO_CURRU\logs\visor.log` y `mapa.log` |
+| Rotación de los registros | Al superar 10 MB, cada uno pasa a `.1` y se guardan 5 (`.1` a `.5`) |
 | Configuración del usuario | `%APPDATA%\BUHO_CURRU\config.json` ([referencia](../08-Deployment/Configuration.md)) |
 | Estado de la instalación | `GUI_FRECCIA.exe --self-test=informe.txt` (no abre ventanas; código 0 si no falta nada imprescindible) |
 
