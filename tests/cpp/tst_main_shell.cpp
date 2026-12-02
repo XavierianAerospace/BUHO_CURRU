@@ -307,6 +307,7 @@ private slots:
         const QString out = rig.ws.path("exportada.csv");
         QVERIFY(sessions->exportSelected(out));
         QCOMPARE(readLines(out).size(), 3);
+        QVERIFY(!rig.windows.notifications()->all().isEmpty());
         QVERIFY(rig.windows.notifications()->all().last().text.contains("2 muestras exportadas"));
         QVERIFY(sessions->playSelected());
         QVERIFY(rig.windows.modoArchivo());

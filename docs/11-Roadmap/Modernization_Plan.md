@@ -161,6 +161,25 @@ Hallazgos de la etapa resueltos en la rama: DAT-13, DAT-14 (falta verlo en la CI
 | Resultado esperado | UI coherente que muestra solo información real |
 | Criterios de finalización | Tabla de equivalencias de controles 100 % cubierta; ninguna función a > 2 clics |
 
+**Estado (2026-12-01):** ejecutada en la rama `feature/modernizacion`, que no está fusionada, con lo pendiente que se indica abajo. Commits `bb1a199` (sistema de diseño, avisos y centro de notificaciones) y `cb11682` (ventana principal por módulos). Resultados en [Test_Results §7](../09-Testing/Test_Results.md#7-etapa-4--modernización-de-interfaces-2026-12-01).
+
+| Criterio | Estado |
+|---|---|
+| Tabla de equivalencias de controles 100 % cubierta | ✅ las 17 filas del [Documento 8 §5.6](../07-UX-UI/UX_UI_Audit_and_Redesign.md#57-estado-en-la-rama-etapa-4) tienen sitio; 14 se comprueban de forma automática (R-113). «Cargar .stl» y las fuentes del mapa siguen en el visor FRECCIA_XAE, que se abre desde el módulo Visores |
+| Ninguna función a > 2 clics | ✅ en la ventana principal (R-113): navegación, cabecera y barra de estado a 1 clic; menús a 2. ⚠️ La ventana principal es opcional (`ui.shell`) hasta que la acepten los operadores |
+
+| Cambio previsto | Estado en la rama |
+|---|---|
+| Tokens → QSS | ✅ `Theme`: paleta clara y oscura, QSS generada, contraste medido (R-109, R-110) |
+| Componentes | ✅ `ChartPanel` (insignia de alerta, tema), `AlertBanner`, tarjetas y estados por propiedades de la QSS, `AttitudeIndicator`. No se crearon clases `MetricCard`, `StatusPill` ni `CameraTile`: son estilos (`role`, `level`) sobre los widgets que ya había |
+| Módulos | ✅ Operación, Trayectoria, Actitud, Visores (visor FRECCIA_XAE y mapa), Sesiones, Configuración y Diagnóstico. ⏳ Cámaras sigue dentro de Trayectoria; Trayectoria ENU sin implementar; Mapa en su ventana (ADR-0005) |
+| Atajos | ✅ `Ctrl+R`, `Ctrl+O`, `F5`, `Ctrl+Q`, `F11`, `F1`, `Ctrl+1…7`, `Espacio` en las gráficas |
+| Tema claro/oscuro | ✅ conmutador en la cabecera y en Configuración; se guarda en `ui.theme` (no en `QSettings`: el resto de la configuración ya está en ese archivo) |
+| i18n | ⏳ textos en español, sin `tr()` ni `.ts` (UI-11) |
+| Accesibilidad | ✅ nombres accesibles en controles y segmentos, foco visible, estado con icono y texto. ⏳ Sin prueba con lector de pantalla |
+
+Hallazgos de la etapa: UI-06, UI-09, UI-10 y UI-12 resueltos en la rama; UI-02, UI-05, UI-07, UI-08 y COD-02 parciales; UI-11 abierto. Riesgo de la etapa sin cerrar: **aceptación de los operadores [PENDIENTE: sesiones de prueba con el equipo]**.
+
 ## Etapa 5 — Optimización
 
 | Campo | Contenido |

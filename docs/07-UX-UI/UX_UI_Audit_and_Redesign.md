@@ -193,6 +193,34 @@ Las gráficas actuales tienen **una serie por gráfica**: el color debe codifica
 | Cargar .stl | Visor Python | Actitud → "Modelo 3D…" |
 | Fuentes de mapa (menú hamburguesa Leaflet) | Visor Python | Mapa → selector de capa (offline por defecto; online opcional con atribución) |
 
+### 5.7 Estado en la rama (Etapa 4)
+
+En la rama `feature/modernizacion`, con la ventana principal activada (`ui.shell`). La ventana de inicio y la interfaz clásica se mantienen: la ventana principal es opcional hasta que la acepten los operadores. «Auto» = comprobado por `tst_main_shell` ([Test_Results R-113](../09-Testing/Test_Results.md#7-etapa-4--modernización-de-interfaces-2026-12-01)).
+
+| Control actual | Dónde está ahora | Clics | Comprobado |
+|---|---|---|---|
+| ● Grabar / ■ Detener | Cabecera; Adquisición → Grabar (`Ctrl+R`); módulo Sesiones | 1 | Auto |
+| Ver antiguos | Archivo → Reproducir sesión… (`Ctrl+O`); Sesiones → Reproducir | 2 | Auto |
+| Recibir datos / No recibir | Segmento «Rx» de la barra de estado; Adquisición → Recibir datos (`F5`) | 1 | Auto |
+| Reiniciar | Adquisición → Nueva sesión… y Sesiones → Nueva sesión…, con confirmación | 2 | Auto |
+| Tiempo de sesión | Cabecera | 0 | Leyendo el código |
+| Pantalla 2D / Pantalla 3D | Navegación: Operación (`Ctrl+1`) y Trayectoria (`Ctrl+2`) | 1 | Auto |
+| Configurar COM y Baud | Adquisición → Configurar puerto serie…; Configuración → Aplicar puerto | 2 | Auto |
+| Calibrar Acelerómetro/Giroscopio | Adquisición, solo con `ui.showCalibration` (siguen sin efecto) | 2 | Auto |
+| Close the program | Archivo → Salir (`Ctrl+Q`), con confirmación solo si se graba | 2 | Auto |
+| Ventana de tiempo (slider) | Operación, en segundos reales | 1 | Auto |
+| Hover/paneo/doble clic | Gráficas, más `Espacio` para pausar | — | Auto (pausa) |
+| Servos 1–4 (5–6) | Operación: solo los 4 de la trama | 1 | Auto |
+| Indicadores Conexión/T. Inicio/Paracaídas | Barra de estado (enlace) y tarjeta «Inicio sesión»; Paracaídas retirado (no está en la trama) | 0 | Auto (`tst_dashboard_snapshot`) |
+| Paquete RAW | Operación («Última trama») y Diagnóstico | 1 | Auto (Diagnóstico) |
+| Maximizar cámara / 3D, PiP, posiciones rápidas | Trayectoria (vista 3D con las cámaras, sin cambios) | 1 | ⚠️ OpenGL, no se prueba offscreen |
+| Cargar .stl | Visor FRECCIA_XAE, que se inicia desde Visores. El módulo Actitud nativo dibuja el horizonte y los valores, sin modelo 3D | 2 + visor | ⚠️ manual |
+| Fuentes de mapa (menú hamburguesa Leaflet) | Visor FRECCIA_XAE, igual que antes | 2 + visor | ⚠️ manual |
+
+Atajos nuevos: `Ctrl+1…7` (Operación, Trayectoria, Actitud, Visores, Sesiones, Configuración, Diagnóstico), `F11` pantalla completa, `F1` lista de atajos. Los segmentos de la barra de estado que no tienen acción propia abren Diagnóstico.
+
+Diferencias con la propuesta: 7 módulos y no 8 (Cámaras sigue en Trayectoria y Mapa en Visores); sin docks; el tema se guarda en el archivo de configuración y no en `QSettings`; sin i18n con `tr()`. Pendiente de validación: prueba de tareas con operadores y escalado en pantallas reales a 150 % y 200 %.
+
 ## 6. Diseño profesional
 
 | Aspecto | Propuesta |

@@ -204,3 +204,46 @@ Commits `afd8e4b` (reglas de calidad), `ad6075a` (manifiesto y eventos), `07451b
 - **Interfaz:** los controles de reproducción y el eje de tiempo de la vista 3D (OpenGL) no se han usado con una persona ni con pantalla; la vista 3D no se prueba offscreen.
 - **Parquet:** no implementado (dependencia nueva, requiere autorización).
 - **Identificador de sesión:** la sesión del contrato v1 (puerto 5010) y la de disco aún no comparten identificador.
+
+## 7. Etapa 4 — modernización de interfaces (2026-12-01)
+
+Commits `bb1a199` (sistema de diseño, avisos y centro de notificaciones) y `cb11682` (ventana principal por módulos), en la rama `feature/modernizacion` sin fusionar. Equipo de la auditoría, Windows 11, Qt 6.7.3 MinGW 11.2. Todas las pruebas de interfaz son **offscreen**: nadie ha usado todavía la ventana nueva en una pantalla real (ver «Pendiente de validación»).
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-109 | Contraste de los tokens (`tst_theme`), fórmula WCAG 2.x | Texto, texto atenuado y los tres niveles de estado ≥ 4,5:1 sobre los tres fondos de cada tema; cada familia de gráficas ≥ 3:1 sobre la superficie y sobre los fondos de aviso y crítico. Al medir, dos colores del Documento 8 no llegaban en el tema claro: verde `#1A7F37` (4,48:1 sobre `surface2`) y ámbar `#9A6700` (4,29:1). Se sustituyeron por `#197A35` y `#8F5F00` | ✅ UI-09 |
+| R-110 | Hoja de estilo desde los tokens y fuentes en puntos (`tst_theme`) | La QSS de los dos temas sale de los tokens (ninguno queda sin resolver) y fija las fuentes en pt, ninguna menor que la de pie de figura; ningún archivo de `Source_Files` ni `Header_Files` usa `font-size` en px ni `setPixelSize`. El tema se aplica a toda la aplicación, avisa a las vistas y se guarda en `ui.theme` | ✅ UI-08 (código), UI-09 |
+| R-111 | Estado sin depender del color (`tst_theme`, `tst_dashboard_snapshot`) | Cada nivel tiene icono y nombre (✔ Normal, ▲ Aviso, ✖ Crítico, ○ Sin dato). Las gráficas en alerta muestran una insignia con texto y ya no parpadean. Golden master regrabado a propósito: títulos de las tarjetas, insignia y franja de avisos | ✅ UI-06 |
+| R-112 | Centro de notificaciones (`tst_theme`, `tst_main_shell`) | Los avisos repetidos se agrupan (×n); se reconocen uno a uno o todos; la franja muestra el más grave sin reconocer, con su acción sugerida, y se oculta sin pendientes. Llegan al centro: desconexión y reconexión del puerto serie, fallo de escritura, pérdida de señal, reproducción fallida, avisos de la configuración al arrancar y caída de un proceso supervisado | ✅ UI-02 (parcial: ver pendientes) |
+| R-113 | Tabla de equivalencias del Documento 8 §5.6 (`tst_main_shell`, 14 filas) | Cada control anterior está en la barra de menús (2 clics) con su atajo: Grabar `Ctrl+R`, Reproducir sesión `Ctrl+O`, Recibir datos `F5`, Nueva sesión (con confirmación), módulos `Ctrl+1…7`, Configurar puerto serie, Salir `Ctrl+Q`, Pantalla completa `F11`. Los atajos no se repiten. A 1 clic: los 7 botones de la navegación, Grabar en la cabecera, la recepción en la barra de estado y el tema | ✅ criterio de la Etapa 4 (≤ 2 clics) |
+| R-114 | Módulo Operación (`tst_main_shell`, `tst_app_services`) | La ventana 2D va dentro de la ventana principal, sin su barra superior; conserva la ventana de tiempo, los 4 servos de la trama (UI-05) y la pausa de cada gráfica con `Espacio`; «Pausar o seguir las gráficas» las pausa todas | ✅ |
+| R-115 | Barra de estado y cabecera con datos reales (`tst_main_shell`, `tst_app_services`) | Puerto, baudios y estado del enlace («abierto», «reconectando»), frecuencia y edad de la última muestra, recepción, grabación con su tiempo, visores y clientes TCP. La cabecera cuenta los avisos sin reconocer y abre Diagnóstico. Cerrar la ventana o `Ctrl+Q` con una grabación en curso piden confirmación; «No» la mantiene | ✅ UI-10 |
+| R-116 | Módulos nuevos (`tst_main_shell`) | **Sesiones:** lista la sesión grabada (tipo, estado cerrada, 2 muestras), la exporta al CSV de 17 columnas con aviso y la reproduce. **Configuración:** guarda solo lo que cambia con la validación del arranque, aplica tema y operador al momento, rechaza un umbral al revés y aplica el puerto serie sin reiniciar. **Diagnóstico:** líneas aceptadas y descartadas, procesos y avisos. **Visores:** muestra el motivo si un visor no arranca y el estado del supervisor | ✅ |
+| R-117 | Horizonte artificial nativo, COD-02 / ADR-0012 (`tst_main_shell`) | Convención comprobada: con roll 30° el horizonte sube por la derecha y con pitch 10° baja 10° en pantalla. Muestra roll, pitch y yaw con un decimal o «—» sin dato, y no mezcla datos en vivo con los de un archivo | ✅ COD-02 (parcial) |
+| R-118 | Tamaño mínimo de la ventana principal (`tst_main_shell`, con las fuentes del sistema) | Con todos los módulos abiertos: **1058×664** lógicos, dentro de 1280×720 (una pantalla 1920×1080 al 150 %). Sin `QT_QPA_FONTDIR`, offscreen mide con una fuente de reserva mucho más ancha (1690×644); por eso la prueba se omite, con aviso, si no encuentra las fuentes | ⚠️ aproximación offscreen |
+| R-119 | Sensibilidad: 16 mutaciones (verde del Documento 8 en el tema claro; avisos sin agrupar; franja que no se oculta; Grabar sin atajo; cerrar sin confirmar; calibraciones sin su opción; horizonte que gira con el avión; horizonte que sube con el morro; actitud que mezcla vivo y archivo; exportar sin avisar; Configuración que da por guardado lo rechazado; nueva sesión sin confirmar; reproducción fallida sin aviso; tema sin guardar; barra de estado sin la reconexión; lanzador que oculta el error) | **16/16** detectadas | ✅ |
+| R-120 | Clon limpio de `cb11682` | Configura y compila con 0 avisos en 216 s (a la vez que las mutaciones: no es comparable con los 108 s de R-105); 26/26 entradas de `ctest`; el árbol queda sin cambios. Las pruebas Python no se ejecutaron en el clon (sí en el árbol de trabajo: 111/111) | ✅ |
+| R-121 | Totales | C++: 340 casos en 24 suites (las 2 opcionales se omiten sin su variable) más 2 comprobaciones de arquitectura: 26 entradas de `ctest`. Python: 111 | ✅ |
+| R-122 | Estabilidad: `tst_main_shell`, `tst_app_services`, `tst_theme` y `tst_dashboard_snapshot`, 10 veces seguidas | **40/40**: 10 vueltas de cada suite sin un fallo | ✅ |
+
+**Problemas encontrados durante la etapa y corregidos antes de cerrarla:**
+
+- En el tema claro, el verde y el ámbar del Documento 8 no llegaban a 4,5:1 sobre `surface2` (R-109). La prueba se escribió antes de cambiar los colores.
+- La franja de avisos aparecía en el golden master como una tarjeta vacía; se excluye del volcado de tarjetas y se vuelca aparte como «aviso».
+- La ventana principal tenía dos botones con el mismo nombre accesible («Grabación»): el de la cabecera y el segmento de la barra de estado. Un lector de pantalla no los distinguía; el segmento pasa a «Estado de la grabación».
+- En la mutación E4-M10 (exportar sin avisar), la prueba no fallaba con un mensaje: terminaba de golpe al leer el último aviso de una lista vacía. Ahora comprueba antes que la lista no está vacía, y la mutación sale como fallo normal.
+- Primera medida del tamaño mínimo: 1690×644 por la fuente de reserva de la plataforma offscreen. Con las fuentes del sistema, 1058×664 (R-118).
+
+**Pendiente de validación:**
+
+- **Operadores:** el riesgo de la etapa (aceptación) sigue abierto. Falta la prueba de tareas con el equipo y la sesión guiada de GUI. Por eso la ventana principal sigue siendo opcional (`ui.shell`, por defecto `false`).
+- **Escalado real a 150 % y 200 %:** solo se ha medido el tamaño lógico offscreen (R-118). Falta verlo en pantallas reales con esos factores.
+- **Trayectoria ENU** (Documento 8 §5.3): no implementada; la vista 3D sigue con longitud, tiempo y latitud. Es la capa 3 que quedó de la Etapa 3.
+- **Cámaras como módulo propio:** siguen dentro de Trayectoria, con el modo foco y el PiP de antes.
+- **Modelo 3D de actitud dentro de la aplicación:** Qt Quick 3D no está instalado y su descarga necesita autorización. El modelo `.stl` sigue en el visor FRECCIA_XAE, que se inicia desde el módulo Visores.
+- **Mapa dentro de la aplicación:** sigue en su ventana (fase pendiente de ADR-0005); se inicia y se detiene desde el módulo Visores.
+- **Docks y segundo monitor:** no implementados.
+- **i18n (UI-11):** los textos están en español, pero no pasan por `tr()` (1 llamada en `Source_Files`) ni hay archivos `.ts`.
+- **UI-02 completo:** el visor y el mapa Python no envían sus fallos al centro de notificaciones; solo se ve si su proceso cae.
+- **Calibraciones:** ocultas tras `ui.showCalibration` hasta que exista el protocolo de comandos hacia el firmware.
+- La vista 3D (OpenGL) y el video no se prueban offscreen.

@@ -36,7 +36,7 @@
 
 ## Seguimiento de la modernización
 
-Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develop` ni en `main`: mientras no se fusione, estos hallazgos siguen abiertos en esas ramas. Los hallazgos que no aparecen en la tabla siguen abiertos. Evidencias en Test_Results: [§3 Etapa 0](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21), [§4 Etapa 1](../09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21) y [§5 Etapa 2](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22).
+Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develop` ni en `main`: mientras no se fusione, estos hallazgos siguen abiertos en esas ramas. Los hallazgos que no aparecen en la tabla siguen abiertos. Evidencias en Test_Results: [§3 Etapa 0](../09-Testing/Test_Results.md#3-etapa-0--red-de-pruebas-de-caracterización-2026-11-21), [§4 Etapa 1](../09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21) y [§5 Etapa 2](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22), [§6 Etapa 3](../09-Testing/Test_Results.md#6-etapa-3--modernización-de-datos-2026-11-22) y [§7 Etapa 4](../09-Testing/Test_Results.md#7-etapa-4--modernización-de-interfaces-2026-12-01).
 
 | Hallazgo | Etapa | Estado | Evidencia |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | GIT-03 | E0 | **Resuelto en la rama**: archivos de IDE ignorados y fuera del índice | `aacb195` |
 | SEG-07 | E0 | **Parcial**: binarios, IDE y logs fuera del índice. Siguen en el historial, que no se reescribe por regla del encargo | `aacb195` |
 | GIT-02 | E0 | **Parcial**: tags locales `baseline-2026-11-develop` y `baseline-2026-11-main`, sin publicar. La sincronización de `main` por PR queda pendiente: el usuario pidió no tocar las ramas principales hasta revisar todo | — |
-| PRU-01 | E0 | **Parcial**: la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 3 pasan en local 299 casos C++, 2 comprobaciones de arquitectura y 111 pruebas Python, también en un clon limpio. La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34, R-52, R-53, R-105, R-106 |
+| PRU-01 | E0 | **Parcial**: la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 4 pasan en local 340 casos C++, 2 comprobaciones de arquitectura y 111 pruebas Python; las de C++ también en un clon limpio (R-120). La CI está definida pero no se ha ejecutado en GitHub | R-27…R-31, R-34, R-52, R-53, R-105, R-106, R-120, R-121 |
 | PRU-02 | E0 | **Resuelto en la rama**: herramientas parametrizadas y probadas en `tools/` | `tests/python/test_tools.py` |
 | BLD-03 | E0 | **Parcial**: `CMakePresets.json` verificado en un clon limpio. Falta verlo en la CI de GitHub | R-25, R-26, R-31 |
 | DOC-01 | E0 | **Parcial**: README mínimo. El criterio de aceptación exige que lo valide un integrante nuevo instalando desde cero | `README.md` |
@@ -68,9 +68,8 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | UI-01 | E1 | **Resuelto en el código**: indicadores medidos o «—». Falta la sesión guiada de GUI | — |
 | UI-03 | E1 | **Resuelto en el código**: «solo mapa» mantiene la app viva hasta cerrar el visor. Falta la sesión guiada de GUI | — |
 | UI-04 | E1 | **Resuelto en la rama**: estado de recepción único y restaurado tras «Ver antiguos»; una carga fallida no lo cambia | `tst_acquisition_worker`, `tst_acquisition_thread` |
-| UI-10 | E1 | **Resuelto en el código**: confirmación al reiniciar | — |
 | REN-01 | E1, E2 | **Resuelto en la rama**: 13–14 µs/muestra con escritura bufferizada (objetivo ≤ 200 µs). Desde la Etapa 2 corre en el hilo de adquisición: 14,2 µs conectado a la red y 47–78 µs en batería | R-44, R-58 |
-| COD-02 | E1 | **Resuelto en la rama**: ZYX en ambos visores (tolerancia 1e-3). Falta validar la convención con el computador de vuelo | R-47 |
+| COD-02 | E1, E4 | **Parcial**: ZYX en ambos visores (tolerancia 1e-3). Desde la Etapa 4, módulo Actitud nativo (ADR-0012) con horizonte artificial y convención comprobada; el modelo 3D sigue en el visor Python (Qt Quick 3D no instalado). Falta validar la convención con el computador de vuelo | R-47, R-117 |
 | ARQ-04 | E1 | **Parcial**: datos en `%LOCALAPPDATA%\BUHO_CURRU` o `BUHO_DATA_DIR`, recursos compilados, visor buscado sin depender del directorio de trabajo. El STL del visor heredado sigue buscándose relativo al directorio de trabajo | R-48 |
 | ARQ-08 | E1 | **Resuelto en la rama**: `resources.qrc` compilado | R-48 |
 | ARQ-01 | E2 | **Resuelto en la rama**: serie, parser, calidad, disco y publicación en el hilo `adquisicion`; la interfaz usa la fachada `SensorManager`. Con la interfaz bloqueada 500 ms, 0 muestras perdidas y marcas de recepción a tiempo. Tiempo de cuadro aproximado offscreen: p95 4,8–4,9 ms a 50 Hz. El disco se escribe en ese mismo hilo (sin escritor aparte) y la cola hacia la interfaz no está acotada. Falta medir en el equipo real | R-56, R-57, R-62, R-81 · `93cb058` |
@@ -108,6 +107,14 @@ Estado en la rama `feature/modernizacion`, que **no está fusionada** en `develo
 | DAT-18 | E3 | **Resuelto en la rama**: diccionario y esquemas versionados, identificador de sesión, manifiesto y eventos; `seq` por línea desde la Etapa 1 y en el contrato v1. ⚠️ La sesión del contrato v1 y la de disco aún no comparten identificador | R-90, R-98 · `ad6075a`, `d956719` |
 | DAT-19 | E3 | **Resuelto en la rama**: historial acotado a 10.000 muestras (solo diagnóstico y pruebas) | R-100 · `c9da206` |
 | REN-06 | E3 | **Resuelto en la rama**: reproducción con reloj, velocidad, pausa y control de flujo, en el hilo de adquisición y sin cargar el archivo en memoria; con 1 h de datos ningún evento de la interfaz espera más de 16 ms. Falta usar los controles con una persona | R-94, R-95, R-96 · `c9da206` |
+| UI-02 | E4 | **Parcial**: centro de notificaciones con franja, agrupación y reconocimiento; recibe enlace serie, escritura, señal, reproducción, configuración y procesos supervisados. Los fallos internos del visor y del mapa Python no llegan (solo su caída) | R-112 |
+| UI-05 | E4 | **Parcial**: en la aplicación C++, HDOP y satélites sin «°», decimales por magnitud, títulos de tarjetas corregidos, 4 servos (los de la trama) y la opción del visor como «Visor de actitud y mapa». El visor `Source_Files/PyWindow/client_viewer.py` sigue rotulando «Ángulo de ataque» (línea 157) | R-111, R-114 |
+| UI-06 | E4 | **Resuelto en la rama**: estado con icono y texto, insignia en las gráficas, sin parpadeo, reconocimiento en el centro de notificaciones | R-111, R-112 |
+| UI-07 | E4 | **Parcial**: ventana principal con navegación por módulos, cabecera y barra de estado; todo a ≤ 2 clics; «pantalla actual» marcada; calibraciones ocultas tras `ui.showCalibration`. Opcional (`ui.shell`) hasta la prueba con operadores | R-113 |
+| UI-08 | E4 | **Parcial**: fuentes en puntos, ningún tamaño fijo de ventana, mínimo 1058×664 lógico. Falta verlo en pantallas reales al 150 % y 200 % | R-110, R-118 |
+| UI-09 | E4 | **Resuelto en la rama**: tokens, QSS generada y tema claro/oscuro guardado | R-109, R-110 |
+| UI-10 | E1, E4 | **Resuelto en la rama**: confirmación al empezar una sesión nueva y al salir con una grabación en curso | R-115 |
+| UI-12 | E4 | **Resuelto en la rama**: puertos reales con su descripción, sin selector de sistema operativo, botón «Actualizar» | `tst_app_services` |
 
 ---
 

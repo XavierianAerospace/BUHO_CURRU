@@ -36,6 +36,8 @@ Cada prueba indica en su comentario el hallazgo del [registro](../docs/01-Audit/
 | `cpp/tst_acquisition_worker.cpp` | `AcquisitionWorker` sin hilos: adquisición, persistencia, manifiesto y eventos, publicación, «Ver antiguos» con reloj, velocidad, pausa y control de flujo, historial acotado, enlace serie y reconexión, coste por muestra | DAT-02/04/07/08/10/11/18/19, UI-04, REN-01, REN-06, COM-05, COM-13 |
 | `cpp/tst_acquisition_thread.cpp` | `SensorManager` con su hilo: interfaz bloqueada a 200 Hz (y control sin hilo), ráfagas, orden del reinicio, órdenes entre hilos, cierre; 1 h de datos reproducida sin congelar la interfaz (y control con todo de golpe) | ARQ-01, REN-01, REN-06, COM-05 |
 | `cpp/tst_session_exit.cpp` | Ciclo de vida de producción en un proceso aparte, con el hilo de adquisición (cierre normal y forzado) | DAT-03, ARQ-07 |
+| `cpp/tst_theme.cpp` | Contraste WCAG de los tokens de los dos temas, QSS desde los tokens y en puntos, ninguna fuente en píxeles, tema guardado, centro de notificaciones y franja de avisos | UI-02, UI-06, UI-08, UI-09 |
+| `cpp/tst_main_shell.cpp` | Ventana principal offscreen: tabla de equivalencias del Documento 8 §5.6 (≤ 2 clics y atajos), barra de estado y cabecera, confirmaciones, módulos Sesiones, Configuración, Diagnóstico, Visores y Actitud (convención del horizonte), tamaño mínimo con las fuentes del sistema | UI-02, UI-07, UI-08, UI-10, COD-02 |
 | `cpp/tst_app_services.cpp` | Biblioteca `buho_app` offscreen: grabación, cronómetro y diálogo serie sin ventanas (que guarda el puerto elegido); ventana 2D alimentada por el bus; reproducción en la ventana 2D (controles, sin mezclar vivo y archivo); indicador COM; visores externos; ventana de inicio; ventana principal opcional | ARQ-01, ARQ-02, ARQ-03, REN-04, REN-06, COM-05, COM-10 |
 | `python/test_legacy_viewer_tcp.py` | `Source_Py/client_viewer.py::_client_worker` con sockets reales | COM-01, COM-02, DAT-12 |
 | `python/test_pywindow_telemetry.py` | `PyWindow/main.py` (`tcp_worker`, parser) | E9, COM-02 |
@@ -66,7 +68,8 @@ Qt Test escribe la salida en formato TAP: en Windows, su formato de texto se pie
 ## Lo que todavía no cubren
 
 - La lectura serie real con datos (`SerialReader::onReadyRead`) y la desconexión física del USB necesitan un puerto virtual (com0com o socat) o el hardware: TC-INT-01.
-- `Graph3DWindow` (OpenGL, no se prueba offscreen), `TopToolbar` y el video: pruebas de interfaz de la Etapa 4. Mientras tanto, UI-01, UI-03 y UI-10 están verificados leyendo el código.
+- `Graph3DWindow` (OpenGL, no se prueba offscreen) y el video. UI-01 y UI-03 siguen verificados leyendo el código.
+- La ventana principal con una persona usándola (prueba de tareas con operadores) y en pantallas reales al 150 % y 200 %: `tst_main_shell` mide offscreen.
 - El tiempo de cuadro en el equipo real: `tst_gui_frametime` es una aproximación offscreen.
 - Los visores con su ventana (pywebview, WebEngine): el mapa se prueba con `--headless` y el visor heredado con pruebas de texto.
 - El `.exe` del visor generado con PyInstaller (DAT-12 en ejecución).
