@@ -20,7 +20,8 @@ a = Analysis(
     [os.path.join(SRC, 'client_viewer.py')],
     pathex=[SRC],
     binaries=[],
-    datas=[(os.path.join(SRC, 'Map'), 'Map')],   # logo y Leaflet locales
+    datas=[(os.path.join(SRC, 'Map'), 'Map'),   # logo y Leaflet locales
+           (os.path.join(SRC, 'CoheteGUI.STL'), '.')],   # modelo por defecto (ARQ-04)
     hiddenimports=[
         'PyQt6.QtWebEngineWidgets',
         'PyQt6.QtWebEngineCore',

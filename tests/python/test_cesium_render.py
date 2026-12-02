@@ -43,7 +43,12 @@ const Cesium = {
   Cartesian2: class {}, HeadingPitchRange: class {},
   Color: { CYAN: { withAlpha: () => ({}) }, WHITE: {}, BLACK: { withAlpha: () => ({}) } },
   VerticalOrigin: {}, Math: { toRadians: x => x },
-  UrlTemplateImageryProvider: class {},
+  UrlTemplateImageryProvider: class {
+    constructor(o) {
+      this.url = o.url;
+      this.errorEvent = { addEventListener: fn => { created.tileListeners.push(fn); } };
+    }
+  },
   Viewer: class {
     constructor(id, options) {
       created.options = options;
@@ -58,11 +63,32 @@ const Cesium = {
     flyTo() {}
   },
 };
+created.tileListeners = [];
+const errors = [];
+const elements = {};
+const document = {
+  body: { appendChild: el => { elements[el.id] = el; } },
+  getElementById: id => elements[id] || null,
+  createElement: tag => ({ tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }),
+};
 const window = {};
-const context = { window, Cesium, console: { log() {}, error: e => { throw e; } }, document: { body: {} } };
+const context = { window, Cesium, console: { log() {}, error: (...a) => errors.push(a.map(String).join(" ")) }, document };
 vm.createContext(context);
 // La trayectoria es una variable del script: se expone para la prueba.
 vm.runInContext(fs.readFileSync(process.argv[2], "utf8") + ";globalThis.__path = () => flightPath;", context);
+if (errors.some(e => e.includes("startup failed"))) { console.log(JSON.stringify({ startupError: errors })); process.exit(0); }
+// COM-11: dos teselas que fallan (TileServer-GL caído).
+const rendersBeforeError = renders.count;
+created.tileListeners.forEach(fn => { fn({ message: "404" }); fn({ message: "404" }); });
+const problem = elements["map-problem"] || null;
+const tile = {
+  listeners: created.tileListeners.length,
+  shown: !!problem,
+  role: problem ? problem.attrs.role : null,
+  text: problem ? problem.textContent : null,
+  rendered: renders.count > rendersBeforeError,
+  consoleErrors: errors.length,
+};
 const before = renders.count;
 const n = 2000;                       // 2000 s a 1 Hz
 for (let i = 0; i < n; i++) {
@@ -76,6 +102,7 @@ console.log(JSON.stringify({
   rendersPerSample: (renders.count - before) / n,
   samples: samples.length,
   oldest: Math.min(...samples),
+  tile,
 }));
 """
 
@@ -109,3 +136,16 @@ def test_old_samples_are_pruned(node, tmp_path):
     # se acumula entre dos limpiezas (200 muestras), no las 2000.
     assert r["samples"] <= 905 + 200 + 1
     assert r["oldest"] >= 2000 - 905 - 200 - 1
+
+
+def test_missing_tiles_are_shown_on_the_page(node, tmp_path):
+    """COM-11: sin TileServer-GL el mapa lo dice en la página (antes, un globo azul
+    y el error solo en la consola). Un solo aviso aunque fallen muchas teselas."""
+    r = run_harness(node, tmp_path)
+    assert "startupError" not in r
+    tile = r["tile"]
+    assert tile["listeners"] == 1
+    assert tile["shown"] and tile["role"] == "alert"
+    assert "TileServer-GL" in tile["text"] and "127.0.0.1:8080" in tile["text"]
+    assert tile["rendered"]
+    assert tile["consoleErrors"] == 1

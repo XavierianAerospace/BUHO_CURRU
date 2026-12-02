@@ -25,6 +25,34 @@ function requestRender() {
     }
 }
 
+// COM-11 (Etapa 7): sin TileServer-GL el mapa era un globo azul y el error solo
+// iba a la consola. Ahora la página lo dice, con lo que hay que comprobar.
+let tileErrors = 0;
+
+function showMapProblem(text) {
+    let box = document.getElementById("map-problem");
+    if (!box) {
+        box = document.createElement("div");
+        box.id = "map-problem";
+        box.setAttribute("role", "alert");
+        box.style.cssText = "position:absolute;top:12px;left:12px;right:12px;z-index:10;padding:10px 14px;"
+            + "background:#48272B;color:#E6EDF3;border:1px solid #F85149;border-radius:6px;"
+            + "font:14px sans-serif";
+        document.body.appendChild(box);
+    }
+    box.textContent = text;
+}
+
+function onTileError(error) {
+    tileErrors += 1;
+    if (tileErrors === 1) {
+        showMapProblem("✖ Sin teselas del mapa: no responde " + TILESERVER_BASE_URL
+            + ". Compruebe que TileServer-GL está en marcha y que el archivo .mbtiles existe (README_MAPA).");
+        console.error("Teselas no disponibles:", error && error.message);
+    }
+    requestRender();
+}
+
 function pruneOldSamples(now) {
     samplesSincePrune += 1;
     if (samplesSincePrune < PRUNE_EVERY) {
@@ -209,6 +237,7 @@ try {
         credit: "OpenFreeMap + TileServer-GL"
     });
 
+    imageryProvider.errorEvent.addEventListener(onTileError);
     viewer.imageryLayers.addImageryProvider(imageryProvider);
     viewer.scene.globe.enableLighting = false;
     viewer.cesiumWidget.creditContainer.style.display = "none";

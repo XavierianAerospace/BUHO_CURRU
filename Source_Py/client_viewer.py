@@ -45,6 +45,24 @@ def resource_path(relative_path):
     
     return os.path.join(base_path, relative_path)
 
+def default_stl_path(name="CoheteGUI.STL"):
+    """Modelo STL por defecto (Etapa 7, ARQ-04).
+
+    Antes solo se buscaba relativo al directorio de trabajo, así que el visor
+    congelado (o lanzado desde otra carpeta) arrancaba sin modelo. Orden: el
+    directorio de trabajo (como antes), junto al programa (o dentro del visor
+    congelado, sys._MEIPASS). None si no está.
+    """
+    candidates = [Path(name)]
+    if hasattr(sys, "_MEIPASS"):
+        candidates.append(Path(sys._MEIPASS) / name)
+    candidates.append(Path(__file__).resolve().parent / name)
+    for c in candidates:
+        if c.is_file():
+            return str(c)
+    return None
+
+
 def get_logo_paths():
     """Obtiene las rutas de logos compatibles con PyInstaller"""
     paths = []
@@ -188,7 +206,7 @@ class SensorClientWindow(QWidget):
         self.current_yaw = 0.0
 
         # Ruta fija del STL
-        self.fixed_stl_path = stl_fixed_path or "CoheteGUI.STL"
+        self.fixed_stl_path = stl_fixed_path or default_stl_path()
 
         # Configurar UI
         self._setup_ui()

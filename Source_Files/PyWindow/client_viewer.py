@@ -148,13 +148,13 @@ class SensorClientWindow(QWidget):
         tb.addWidget(btn)
         root.addWidget(toolbar)
 
-        # Panel único — Ángulo de ataque / STL 3D
+        # Panel único — Actitud / STL 3D (UI-05: no es el ángulo de ataque, que necesita el viento relativo)
         panel = QFrame()
         rl = QVBoxLayout(panel)
         rl.setContentsMargins(4, 4, 4, 4)
         rl.setSpacing(4)
 
-        title = QLabel("Ángulo de ataque")
+        title = QLabel("Actitud")
         title.setStyleSheet("color:#90caf9;font-weight:bold;font-size:12px;")
         rl.addWidget(title)
 
