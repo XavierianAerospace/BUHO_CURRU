@@ -553,6 +553,45 @@ private slots:
     }
 
     // La herramienta de línea de órdenes hace lo mismo que las funciones.
+    // TC-DIST-08: una sesión que quedó abierta (cierre forzado, con la última
+    // línea de raw.log a medias) se recupera en una copia cerrada; la original
+    // no se toca y deja de aparecer como pendiente.
+    void interruptedSessionIsRecoveredWithoutTouchingIt()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        const QString dir = recordVariedSession();
+        // Como tras un cierre forzado: manifiesto «open» y raw.log cortado.
+        QFile mf(dir + "/manifest.json");
+        QVERIFY(mf.open(QIODevice::ReadOnly));
+        QJsonObject m = QJsonDocument::fromJson(mf.readAll()).object();
+        mf.close();
+        m["state"] = "open";
+        m["ended_utc"] = QJsonValue(QJsonValue::Null);
+        QVERIFY(mf.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        mf.write(QJsonDocument(m).toJson());
+        mf.close();
+        QFile raw(dir + "/raw.log");
+        const qint64 rawSize = raw.size();
+        QVERIFY(raw.resize(rawSize - 25));
+        const QByteArray rawBefore = bytes(dir + "/raw.log");
+        const QByteArray samplesBefore = bytes(dir + "/samples.csv");
+        const QString sessions = QFileInfo(dir).absolutePath();
+
+        QCOMPARE(SessionTools::unclosedSessions(sessions), QStringList{QDir::cleanPath(dir)});
+        QVERIFY(SessionTools::unclosedSessions(sessions, dir).isEmpty());   // la sesión en curso no cuenta
+        const SessionTools::Result r = SessionTools::recover(dir);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QCOMPARE(r.output, SessionTools::recoveredDir(dir));
+        const QJsonObject rec = SessionTools::readManifest(r.output);
+        QCOMPARE(rec.value("state").toString(), QString("closed"));
+        QVERIFY(rec.value("counts").toObject().value("samples").toInteger() > 0);
+        QCOMPARE(bytes(dir + "/raw.log"), rawBefore);          // la original, intacta
+        QCOMPARE(bytes(dir + "/samples.csv"), samplesBefore);
+        QVERIFY(SessionTools::unclosedSessions(sessions).isEmpty());   // ya recuperada
+        QVERIFY(!SessionTools::recover(dir).ok);                // no sobrescribe la copia
+    }
+
     void commandLineTool()
     {
         Workspace ws;

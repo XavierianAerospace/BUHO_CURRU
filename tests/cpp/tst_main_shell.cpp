@@ -33,6 +33,8 @@
 #include <QSlider>
 #include <QStatusBar>
 #include <QToolButton>
+#include <QJsonDocument>
+#include <QFile>
 #include <QtTest>
 
 #include <memory>
@@ -312,6 +314,51 @@ private slots:
         QVERIFY(sessions->playSelected());
         QVERIFY(rig.windows.modoArchivo());
         QCOMPARE(rig.windows.archivoActual(), QString("samples.csv"));
+    }
+
+    // TC-DIST-08: la sesión en curso no cuenta como interrumpida; una sesión
+    // que quedó abierta se recupera desde el módulo, con aviso.
+    void sessionsModuleRecoversInterruptedSessions()
+    {
+        Rig rig;
+        rig.manager.processRawData(frame17() + "\n");
+        const QString first = rig.manager.sessionDirectory();
+        rig.shell->showModule(MainShell::Module::Sessions);
+        auto* sessions = qobject_cast<SessionsView*>(rig.shell->modulePage(MainShell::Module::Sessions));
+        QVERIFY(sessions);
+        sessions->reload();
+        QCOMPARE(sessions->rowCount(), 1);
+        QCOMPARE(sessions->cell(0, 2), QString::fromUtf8("● en curso"));
+        sessions->selectRow(0);
+        QVERIFY(!sessions->canRecoverSelected());
+
+        // Se cierra y se deja como tras un cierre forzado: manifiesto «open».
+        rig.windows.requestReset();
+        QFile mf(first + "/manifest.json");
+        QVERIFY(mf.open(QIODevice::ReadOnly));
+        QJsonObject m = QJsonDocument::fromJson(mf.readAll()).object();
+        mf.close();
+        m["state"] = "open";
+        QVERIFY(mf.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        mf.write(QJsonDocument(m).toJson());
+        mf.close();
+        rig.manager.processRawData(frame17() + "\n");   // otra sesión, ahora en curso
+        sessions->reload();
+        QCOMPARE(sessions->rowCount(), 2);
+        int interrupted = -1;
+        for (int r = 0; r < sessions->rowCount(); ++r)
+            if (sessions->cell(r, 2) == QString::fromUtf8("▲ interrumpida"))
+                interrupted = r;
+        QVERIFY(interrupted >= 0);
+        sessions->selectRow(interrupted);
+        QVERIFY(sessions->canRecoverSelected());
+        QVERIFY(sessions->recoverSelected());
+        QVERIFY(rig.windows.notifications()->all().last().text.contains("recuperada"));
+        QCOMPARE(sessions->rowCount(), 3);   // la original, la recuperada y la que está en curso
+        bool marked = false;
+        for (int r = 0; r < sessions->rowCount(); ++r)
+            marked = marked || sessions->cell(r, 2) == QString::fromUtf8("▲ interrumpida (recuperada)");
+        QVERIFY(marked);
     }
 
     // Una reproducción que falla avisa en el centro de notificaciones (UI-02), sin diálogo.

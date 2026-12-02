@@ -11,10 +11,12 @@
 #include "infrastructure/process/ProcessSupervisor.h"
 #include "infrastructure/publish/DataTopic.h"
 #include "infrastructure/storage/DataPaths.h"
+#include "infrastructure/storage/SessionTools.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDebug>
+#include <QFileInfo>
 #include <QMessageBox>
 #include <QTimer>
 
@@ -231,6 +233,18 @@ int main(int argc, char *argv[]) {
         windows->notifications()->post(Theme::Level::Warn, "Configuración", aviso,
                                        "Corrija el archivo de configuración; se usa el valor anterior");
     ProcessSupervisor* procesos = crearSupervisor(a, windows);
+    // TC-DIST-08: sesiones que quedaron abiertas por un cierre inesperado.
+    const QStringList sinCerrar = SessionTools::unclosedSessions(DataPaths::sessionsDir());
+    if (!sinCerrar.isEmpty()) {
+        QStringList nombres;
+        for (const QString& s : sinCerrar)
+            nombres << QFileInfo(s).fileName();
+        windows->notifications()->post(Theme::Level::Warn, "Sesiones",
+                                       QString("%1 sesión(es) no se cerraron (cierre inesperado): %2")
+                                           .arg(sinCerrar.size())
+                                           .arg(nombres.join(", ")),
+                                       "Sus datos están en disco. En Sesiones, «Recuperar» crea una copia cerrada desde raw.log");
+    }
 
     InicioWindow inicio(windows);
     inicio.resize(300, 150);

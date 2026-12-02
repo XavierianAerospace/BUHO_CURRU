@@ -117,6 +117,9 @@ Lista las sesiones y grabaciones guardadas, con fecha, tipo, estado, duración, 
 - **▶ Reproducir** la seleccionada (o doble clic).
 - **Exportar CSV de 17 columnas…**: el formato anterior a la modernización, con precisión completa.
 - **Abrir carpeta**, **Grabar**, **Nueva sesión…**.
+- **Recuperar**: una sesión «▲ interrumpida» (la aplicación se cerró de golpe) se copia, cerrada y completa, en
+  `<sesión>_recuperada`, a partir de lo que llegó por el puerto; la original no se toca. Al arrancar, un aviso
+  dice si hay alguna. La sesión que se está grabando aparece «● en curso».
 
 ### Configuración
 
@@ -154,4 +157,3 @@ lo quita. La lista completa está en Diagnóstico. Qué significa cada aviso y q
 - Mostrar el mapa o el modelo 3D dentro de la propia aplicación: se abren en ventanas aparte.
 - El mapa offline necesita el servidor de teselas (TileServer-GL) y el archivo del mapa, que no vienen en el
   instalador.
-- Recuperar al arrancar una sesión que quedó abierta por un cierre forzado (los datos sí están en disco).

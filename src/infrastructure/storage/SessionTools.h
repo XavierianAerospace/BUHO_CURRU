@@ -78,6 +78,19 @@ Result convertLegacy(const QString& csvPath, const QualityRules& rules, const QS
 // keepInvalid (entonces se escribe el valor recibido).
 Result exportLegacy17(const QString& input, const QString& outFile, bool keepInvalid);
 
+// Sesiones que no se cerraron ordenadamente (manifest.json con state "open":
+// cierre forzado, corte de luz) y que todavía no tienen su copia recuperada.
+// `exclude` es la sesión en curso, que también está abierta. TC-DIST-08.
+QStringList unclosedSessions(const QString& sessionsDir, const QString& exclude = QString());
+// Carpeta de la copia recuperada de una sesión: <sesión>_recuperada.
+QString recoveredDir(const QString& sessionDir);
+// Recupera una sesión interrumpida sin tocarla (ADR-0004): reprocesa su raw.log
+// con las reglas de su manifiesto en recoveredDir(), que queda cerrada y con los
+// recuentos completos. Una última línea cortada se reprocesa como en vivo
+// (incomplete o parse_error) si conserva sus cinco columnas; si no, se omite y
+// queda un aviso («filas mal formadas de raw.log omitidas»).
+Result recover(const QString& sessionDir);
+
 QString fileSha256(const QString& path);
 
 } // namespace SessionTools

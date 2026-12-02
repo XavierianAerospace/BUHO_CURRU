@@ -2,6 +2,7 @@
 
 #include "AppCommands.h"
 #include "NotificationCenter.h"
+#include "SensorManager.h"
 #include "WindowManager.h"
 #include "infrastructure/storage/DataPaths.h"
 #include "infrastructure/storage/SessionTools.h"
@@ -83,10 +84,13 @@ SessionsView::SessionsView(WindowManager* windows, QWidget* parent) : QWidget(pa
     m_export = new QPushButton("Exportar CSV de 17 columnas…", this);
     m_export->setToolTip("Formato anterior a la Etapa 1 (raw_telemetry.csv), con precisión completa");
     m_folder = new QPushButton("Abrir carpeta", this);
+    m_recover = new QPushButton("Recuperar", this);
+    m_recover->setToolTip("Sesión interrumpida (cierre inesperado): crea una copia cerrada a partir de su raw.log, "
+                          "sin modificar la original");
     m_record = new QPushButton(this);
     auto* newSession = new QPushButton("Nueva sesión…", this);
     newSession->setToolTip("Cierra la sesión actual (sus archivos quedan) y empieza otra («Reiniciar»)");
-    for (QPushButton* b : {refresh, m_play, m_export, m_folder})
+    for (QPushButton* b : {refresh, m_play, m_export, m_folder, m_recover})
         buttons->addWidget(b);
     buttons->addStretch();
     buttons->addWidget(m_record);
@@ -111,6 +115,7 @@ SessionsView::SessionsView(WindowManager* windows, QWidget* parent) : QWidget(pa
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(selectedSamplesPath()).absolutePath()));
     });
     connect(m_record, &QPushButton::clicked, this, [this] { AppCommands::toggleRecording(m_wm); });
+    connect(m_recover, &QPushButton::clicked, this, [this] { recoverSelected(); });
     connect(newSession, &QPushButton::clicked, this, [this] {
         if (AppCommands::newSession(this, m_wm))
             reload();
@@ -125,6 +130,8 @@ void SessionsView::reload()
     m_model->removeRows(0, m_model->rowCount());
     const QLocale locale(QLocale::Spanish);
     int interrupted = 0;
+    const QString current = m_wm->sensorManager()
+        ? QDir::cleanPath(QFileInfo(m_wm->sensorManager()->sessionDirectory()).absoluteFilePath()) : QString();
     const QFileInfoList sessions =
         QDir(DataPaths::sessionsDir()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::Reversed);
     for (const QFileInfo& dir : sessions) {
@@ -145,10 +152,19 @@ void SessionsView::reload()
             const QDateTime start = QDateTime::fromString(m.value("started_utc").toString(), Qt::ISODateWithMs);
             const QDateTime end = QDateTime::fromString(m.value("ended_utc").toString(), Qt::ISODateWithMs);
             const bool closed = m.value("state").toString() == QLatin1String("closed");
-            interrupted += closed ? 0 : 1;
+            const QString dirPath = QDir::cleanPath(dir.absoluteFilePath());
+            const bool live = !closed && !current.isEmpty() && dirPath == current;
+            const bool recovered = !closed && !live
+                && SessionTools::readManifest(SessionTools::recoveredDir(dirPath)).value("state").toString() == QLatin1String("closed");
+            interrupted += closed || live ? 0 : 1;
+            if (!closed && !live && !recovered)
+                row[Start]->setData(dirPath, Qt::UserRole + 1);   // se puede recuperar
             row[Start]->setText(start.toUTC().toString("yyyy-MM-dd HH:mm:ss"));
             row[Kind]->setText(kindName(m.value("kind").toString()));
-            row[State]->setText(closed ? QStringLiteral("✔ cerrada") : QStringLiteral("▲ abierta o interrumpida"));
+            row[State]->setText(closed ? QStringLiteral("✔ cerrada")
+                                : live ? QStringLiteral("● en curso")
+                                : recovered ? QStringLiteral("▲ interrumpida (recuperada)")
+                                            : QStringLiteral("▲ interrumpida"));
             row[Duration]->setText(closed ? duration(start, end) : QStringLiteral("—"));
             row[Samples]->setText(locale.toString(m.value("counts").toObject().value("samples").toInteger()));
         }
@@ -223,9 +239,38 @@ bool SessionsView::exportSelected(const QString& outFile)
     return r.ok;
 }
 
+bool SessionsView::canRecoverSelected() const
+{
+    const QModelIndexList rows = m_table->selectionModel()->selectedRows();
+    return !rows.isEmpty() && !m_model->item(rows.first().row(), Start)->data(Qt::UserRole + 1).toString().isEmpty();
+}
+
+bool SessionsView::recoverSelected()
+{
+    const QModelIndexList rows = m_table->selectionModel()->selectedRows();
+    if (rows.isEmpty())
+        return false;
+    const QString dir = m_model->item(rows.first().row(), Start)->data(Qt::UserRole + 1).toString();
+    if (dir.isEmpty())
+        return false;
+    const SessionTools::Result r = SessionTools::recover(dir);
+    if (r.ok)
+        m_wm->notifications()->post(Theme::Level::Ok, "Sesiones",
+                                    QStringLiteral("Sesión %1 recuperada: %2 muestras en %3")
+                                        .arg(QFileInfo(dir).fileName())
+                                        .arg(r.samples)
+                                        .arg(QDir::toNativeSeparators(r.output)));
+    else
+        m_wm->notifications()->post(Theme::Level::Warn, "Sesiones",
+                                    QStringLiteral("No se pudo recuperar %1: %2").arg(QFileInfo(dir).fileName(), r.error));
+    reload();
+    return r.ok;
+}
+
 void SessionsView::updateButtons()
 {
     const bool selected = !selectedSamplesPath().isEmpty();
+    m_recover->setEnabled(canRecoverSelected());
     m_play->setEnabled(selected);
     m_export->setEnabled(selected);
     m_folder->setEnabled(selected);

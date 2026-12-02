@@ -15,6 +15,9 @@ class WindowManager;
 //     tamaño y carpeta. Las sesiones de las Etapas 1 y 2 aparecen «sin manifiesto».
 //   - Reproducir (lo mismo que «Ver antiguos»), exportar al CSV de 17 columnas,
 //     abrir la carpeta; grabar/detener y nueva sesión (con confirmación).
+//   - Etapa 7 (TC-DIST-08): la sesión en curso se muestra «● en curso» (antes
+//     contaba como interrumpida) y una sesión interrumpida se puede recuperar:
+//     se reprocesa a una copia cerrada, sin tocar la original.
 class SessionsView : public QWidget {
     Q_OBJECT
 
@@ -29,6 +32,9 @@ public:
 
     bool playSelected();
     bool exportSelected(const QString& outFile);
+    // Recupera la sesión interrumpida seleccionada (SessionTools::recover).
+    bool recoverSelected();
+    bool canRecoverSelected() const;
 
 private:
     void updateButtons();
@@ -40,6 +46,7 @@ private:
     QPushButton* m_play = nullptr;
     QPushButton* m_export = nullptr;
     QPushButton* m_folder = nullptr;
+    QPushButton* m_recover = nullptr;
     QPushButton* m_record = nullptr;
 };
 

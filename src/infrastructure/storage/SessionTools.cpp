@@ -106,6 +106,39 @@ bool RawLogReader::next(RawLine& line)
 
 // ---- utilidades ---------------------------------------------------------------
 
+QString recoveredDir(const QString& sessionDir)
+{
+    return QDir::cleanPath(sessionDir) + QStringLiteral("_recuperada");
+}
+
+QStringList unclosedSessions(const QString& sessionsDir, const QString& exclude)
+{
+    QStringList out;
+    const QString skip = exclude.isEmpty() ? QString() : QDir::cleanPath(QFileInfo(exclude).absoluteFilePath());
+    const QFileInfoList dirs = QDir(sessionsDir).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QFileInfo& d : dirs) {
+        const QString dir = QDir::cleanPath(d.absoluteFilePath());
+        if (dir == skip)
+            continue;
+        const QJsonObject m = readManifest(dir);
+        if (m.value(QStringLiteral("state")).toString() != QLatin1String("open"))
+            continue;
+        if (readManifest(recoveredDir(dir)).value(QStringLiteral("state")).toString() == QLatin1String("closed"))
+            continue;   // ya tiene su copia recuperada
+        out << dir;
+    }
+    return out;
+}
+
+Result recover(const QString& sessionDir)
+{
+    QStringList warnings;
+    const QualityRules rules = manifestRules(readManifest(sessionDir), &warnings);
+    Result r = reprocess(sessionDir, rules, recoveredDir(sessionDir));
+    r.warnings = warnings + r.warnings;
+    return r;
+}
+
 QString fileSha256(const QString& path)
 {
     QFile f(path);
