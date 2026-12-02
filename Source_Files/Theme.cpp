@@ -151,6 +151,11 @@ QLabel[level="ok"] { color: @ok; }
 QLabel[level="warn"] { color: @warn; }
 QLabel[level="crit"] { color: @crit; }
 QLabel[level="off"] { color: @muted; }
+QToolButton[level="ok"] { color: @ok; }
+QToolButton[level="warn"] { color: @warn; }
+QToolButton[level="crit"] { color: @crit; }
+QToolButton[level="off"] { color: @muted; }
+QStatusBar QToolButton { padding: 2px 8px; }
 QFrame[role="pill"] { background-color: @surface2; border: 1px solid @border; border-radius: 10px; }
 QFrame[role="pill"] QLabel { background-color: transparent; }
 QFrame[role="banner"] { border-radius: 4px; border: 1px solid @border; background-color: @surface2; }

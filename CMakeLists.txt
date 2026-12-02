@@ -109,6 +109,11 @@ add_library(buho_app STATIC
   Source_Files/NotificationCenter.cpp
   Source_Files/AlertBanner.cpp
   Source_Files/AppCommands.cpp
+  Source_Files/AttitudeView.cpp
+  Source_Files/SessionsView.cpp
+  Source_Files/SettingsView.cpp
+  Source_Files/DiagnosticsView.cpp
+  Source_Files/ViewersPanel.cpp
 
   Header_Files/widget.h
   Header_Files/SensorManager.h
@@ -131,6 +136,11 @@ add_library(buho_app STATIC
   Header_Files/NotificationCenter.h
   Header_Files/AlertBanner.h
   Header_Files/AppCommands.h
+  Header_Files/AttitudeView.h
+  Header_Files/SessionsView.h
+  Header_Files/SettingsView.h
+  Header_Files/DiagnosticsView.h
+  Header_Files/ViewersPanel.h
 )
 target_include_directories(buho_app PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/Header_Files

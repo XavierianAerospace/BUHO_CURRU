@@ -274,3 +274,17 @@ void WindowManager::abrirDialogoSerial(QWidget* parent) {
     if (!m_config->saveUserValues(QJsonObject{{"serial.port", r.port}, {"serial.baud", r.baud}}, &error))
         qWarning() << "WindowManager: no se pudo guardar el puerto serie en" << m_config->userFile() << ":" << error;
 }
+
+bool WindowManager::aplicarPuertoSerie(const QString& port, int baud) {
+    if (!m_sensorManager || port.trimmed().isEmpty() || baud <= 0)
+        return false;
+    const bool opened = m_sensorManager->setSerial(port.trimmed(), baud);
+    QString error;
+    if (!m_config->saveUserValues(QJsonObject{{"serial.port", port.trimmed()}, {"serial.baud", baud}}, &error))
+        m_notifications->post(Theme::Level::Warn, "Configuración", "No se pudo guardar el puerto: " + error);
+    if (!opened)
+        m_notifications->post(Theme::Level::Warn, "Puerto serie",
+                              QString("No se pudo abrir %1; se seguirá intentando").arg(port.trimmed()),
+                              "Pruebe con otro puerto o reconecte el dispositivo");
+    return opened;
+}

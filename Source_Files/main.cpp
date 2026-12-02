@@ -79,14 +79,19 @@ ProcessSupervisor* crearSupervisor(QApplication& a, WindowManager* windows)
 }
 
 // Adquisición, publicación TCP y video. Devuelve el publicador (para el puerto real).
-DataTopic* iniciarServicios(QApplication& a, const AppConfig& config, WindowManager* windows)
+struct Servicios {
+    DataTopic* topic = nullptr;     // CSV del puerto 5000 (visores Python)
+    DataTopic* topicV1 = nullptr;   // contrato v1
+};
+
+Servicios iniciarServicios(QApplication& a, const AppConfig& config, WindowManager* windows)
 {
     // El bus lleva las muestras tipadas a las vistas y al publicador TCP de los
     // visores Python (127.0.0.1:5000, SEG-01).
     auto* bus = new TelemetryBus(&a);
     auto* topic = new DataTopic(bus, config.topicBind(), config.topicPort(), &a);
     // Contrato v1 (COM-03) para consumidores nuevos; el CSV del 5000 sigue igual.
-    new DataTopic(bus, config.topicBind(), config.topicV1Port(), DataTopic::Format::JsonV1, &a);
+    auto* topicV1 = new DataTopic(bus, config.topicBind(), config.topicV1Port(), DataTopic::Format::JsonV1, &a);
     auto* manager = new SensorManager(bus, &a);
     manager->setSerialDefaults(config.serialPort(), config.serialBaud());
     manager->setQualityRules(QualityRules::fromConfig(config));   // Etapa 3: reglas por perfil
@@ -97,7 +102,27 @@ DataTopic* iniciarServicios(QApplication& a, const AppConfig& config, WindowMana
     video->setPorts(config.videoPorts());
     video->setFfmpegPath(config.ffmpegPath());
     windows->setVideoSubsystem(video);
-    return topic;
+    return {topic, topicV1};
+}
+
+// Lanzar un visor desde la ventana principal (módulo Visores): el mismo spec que
+// desde la ventana de inicio. Devuelve el motivo si no se pudo.
+QString lanzarVisor(const QString& nombre, const AppConfig& config, const DataTopic* topic, ProcessSupervisor* procesos)
+{
+    const QString host = ExternalViewers::clientHost(config.topicBind());
+    const quint16 puerto = topic->isListening() ? topic->serverPort() : config.topicPort();
+    if (nombre == QLatin1String("visor")) {
+        const QString exe = ExternalViewers::findLegacyViewer(config);
+        if (exe.isEmpty())
+            return "No se encontró FRECCIA_XAE (clave viewer.path o variable BUHO_VIEWER_PATH).";
+        return procesos->start(ExternalViewers::legacyViewerSpec(exe, host, puerto, DataPaths::logsDir()))
+                   ? QString() : procesos->lastError(nombre);
+    }
+    const ExternalViewers::OfflineMap mapa = ExternalViewers::findOfflineMap(config);
+    if (!mapa.problem.isEmpty())
+        return mapa.problem;
+    return procesos->start(ExternalViewers::offlineMapSpec(mapa, host, puerto, config.mapMbtiles(), DataPaths::logsDir()))
+               ? QString() : procesos->lastError(nombre);
 }
 
 // Los visores se lanzan cuando la telemetría ya escucha y reciben su dirección y
@@ -119,12 +144,17 @@ int lanzarVisores(const InicioWindow::Seleccion& sel, const AppConfig& config, c
 }
 
 void abrirVistas(const InicioWindow::Seleccion& sel, const AppConfig& config, WindowManager* windows,
-                 ProcessSupervisor* procesos)
+                 ProcessSupervisor* procesos, const Servicios& servicios)
 {
     if (config.shellEnabled()) {
-        // Ventana principal en prueba (ui.shell): las mismas vistas, en pestañas.
+        // Ventana principal (ui.shell, Etapa 4): módulos, cabecera y barra de estado.
         auto* shell = new MainShell(windows, procesos);
-        windows->setShell(shell);
+        const DataTopic* topic = servicios.topic;
+        const DataTopic* topicV1 = servicios.topicV1;
+        shell->setTopicClientCounter([topic, topicV1] { return topic->clientCount() + topicV1->clientCount(); });
+        shell->setViewerStarter([&config, topic, procesos](const QString& nombre) {
+            return lanzarVisor(nombre, config, topic, procesos);
+        });
         if (sel.abrir3D)
             shell->showView(WindowManager::View::Graphs3D);
         if (sel.abrir2D)
@@ -192,10 +222,10 @@ int main(int argc, char *argv[]) {
     inicio.show();
 
     QObject::connect(&inicio, &InicioWindow::iniciar, [&](const InicioWindow::Seleccion& sel) {
-        const DataTopic* topic = iniciarServicios(a, config, windows);
-        const int externos = lanzarVisores(sel, config, topic, procesos);
+        const Servicios servicios = iniciarServicios(a, config, windows);
+        const int externos = lanzarVisores(sel, config, servicios.topic, procesos);
         if (sel.abrir2D || sel.abrir3D)
-            abrirVistas(sel, config, windows, procesos);
+            abrirVistas(sel, config, windows, procesos, servicios);
         else
             salirConLosVisores(a, procesos, externos);
     });

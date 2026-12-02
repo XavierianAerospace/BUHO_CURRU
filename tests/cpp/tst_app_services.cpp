@@ -469,8 +469,8 @@ private slots:
         manager.shutdown();
     }
 
-    // Con ui.shell la vista va en una pestaña de la ventana principal, con su
-    // barra de estado: enlace serie, cronómetro, grabación y visores externos.
+    // Con ui.shell la vista va en un módulo de la ventana principal, con su
+    // barra de estado: enlace serie, recepción, grabación y visores externos.
     void shellHostsTheViewsAndShowsTheState()
     {
         Workspace ws;
@@ -490,13 +490,13 @@ private slots:
         windows.openView(WindowManager::View::Dashboard2D);
         QCOMPARE(shell.viewCount(), 1);
         QVERIFY(windows.widget() && !windows.widget()->isWindow());   // dentro de la pestaña
-        QVERIFY2(shell.statusText().contains("COM: " + manager.currentPort() + " abierto"), qPrintable(shell.statusText()));
+        QVERIFY2(shell.statusText().contains("Serie " + manager.currentPort() + " ") && shell.statusText().contains("· abierto"), qPrintable(shell.statusText()));
 
         windows.iniciarGrabacion();
-        QVERIFY(shell.statusText().contains("REC: "));
-        QVERIFY(!shell.statusText().contains("REC: no"));
+        QVERIFY(shell.statusText().contains(QString::fromUtf8("● REC ")));
+        QVERIFY(!shell.statusText().contains("REC no"));
         windows.detenerGrabacion();
-        QVERIFY(shell.statusText().contains("REC: no"));
+        QVERIFY(shell.statusText().contains("REC no"));
 
         ProcessSupervisor::Spec spec;
         spec.name = "visor";

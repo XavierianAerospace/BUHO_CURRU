@@ -113,6 +113,9 @@ public:
     // Serial Dialog (desde cualquier ventana). La elección aceptada se guarda en
     // el archivo de configuración del usuario para el próximo arranque (COM-05).
     void abrirDialogoSerial(QWidget* parent = nullptr);
+    // Lo mismo sin diálogo (módulo Configuración): aplica el puerto, lo guarda y,
+    // si no abre, lo notifica (la adquisición sigue intentándolo).
+    bool aplicarPuertoSerie(const QString& port, int baud);
 
 signals:
     void recordingStatusChanged(bool recording);

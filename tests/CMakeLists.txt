@@ -227,3 +227,25 @@ buho_add_qtest(tst_theme
 target_include_directories(tst_theme PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
 set_tests_properties(tst_theme PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 target_compile_definitions(tst_theme PRIVATE BUHO_SOURCE_ROOT="${BUHO_ROOT}")
+
+# Ventana principal y módulos (Etapa 4): tabla de equivalencias, atajos, barra de
+# estado, Sesiones, Configuración, Diagnóstico, Visores y Actitud.
+buho_add_qtest(tst_main_shell
+    SOURCES
+        cpp/tst_main_shell.cpp
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_main_shell PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+# Fuentes del sistema para que los tamaños mínimos se midan como en pantalla.
+if(WIN32)
+    file(TO_CMAKE_PATH "$ENV{WINDIR}/Fonts" BUHO_SYSTEM_FONTS)
+    set_tests_properties(tst_main_shell PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=${BUHO_SYSTEM_FONTS}")
+elseif(EXISTS "/usr/share/fonts")
+    set_tests_properties(tst_main_shell PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=/usr/share/fonts")
+else()
+    set_tests_properties(tst_main_shell PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

@@ -96,9 +96,8 @@ void SensorManager::setQualityRules(const QualityRules& rules)
 
 void SensorManager::setSessionOperator(const QString& name)
 {
-    if (m_started || !m_worker)
-        return;
-    m_worker->setSessionOperator(name);
+    // Se aplica a la siguiente sesión que se abra (Etapa 4: también en marcha).
+    postToWorker([this, name] { m_worker->setSessionOperator(name); });
 }
 
 void SensorManager::logEvent(const QString& type, const QJsonObject& data)
