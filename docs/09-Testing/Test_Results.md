@@ -187,8 +187,8 @@ Commits `afd8e4b` (reglas de calidad), `ad6075a` (manifiesto y eventos), `07451b
 | R-104 | Cobertura de líneas de `src/core` (mismo método que R-66) | **97,1 %** (879/905). `DataCleaner` 98,7 %, `QualityRules` 98,9 %, `Timeline` 100 %, `SamplePipeline` 85,7 % (6/7), el resto entre 95,2 % y 100 %. La compilación Debug con cobertura también pasa las 24 entradas | ✅ objetivo ≥ 80 % |
 | R-105 | Clon limpio de `0e1dc1d` | Configura, compila en 108 s con 0 avisos, 24/24 entradas de `ctest`, 111/111 pruebas Python; el árbol queda sin cambios | ✅ |
 | R-106 | Totales | C++: 299 casos en 22 suites (las 2 opcionales se omiten sin su variable) más 2 comprobaciones de arquitectura: 24 entradas de `ctest`. Python: 111 | ✅ |
-| R-107 | Estabilidad: las 5 suites con hilos o temporización, 10 veces seguidas | Medición lanzada al cerrar la etapa; su resultado no llegó a registrarse en esta sesión (límite de uso). Pendiente de anotar | ⏳ |
-| R-108 | Tiempo de cuadro de la ventana 2D a 50 Hz con el eje de tiempo (`BUHO_GUI_BENCH=1`) | Pendiente de medir tras el cambio de eje (R-81 es de la Etapa 2) | ⏳ |
+| R-107 | Estabilidad: las 5 suites con hilos o temporización, 10 veces seguidas | **50/50**: `tst_acquisition_worker`, `tst_acquisition_thread`, `tst_app_services`, `tst_session_tools` y `tst_dashboard_snapshot`, 10 vueltas sin un fallo | ✅ |
+| R-108 | Tiempo de cuadro de la ventana 2D a 50 Hz con el eje de tiempo (`BUHO_GUI_BENCH=1`) | 2 ejecuciones offscreen, **en batería**: 622–624 cuadros en 10 s; redibujado completo p50 4,7 ms, p95 6,2–6,3 ms, p99 6,8–7,4 ms; retraso del bucle de eventos p95 6,0 ms. Por debajo de 16 ms. No es comparable con R-81 (4,8–4,9 ms), medido conectado a la red | ✅ aproximación offscreen |
 
 **Problemas encontrados durante la etapa y corregidos antes de cerrarla:**
 
