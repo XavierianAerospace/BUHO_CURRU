@@ -80,6 +80,17 @@ contra el SBOM, ejecuta el autodiagnóstico con un PATH mínimo y desinstala. La
 de unos 55 caracteres (Inno Setup y MAX_PATH). Los paquetes son internos mientras ADR-0010 siga abierto. Detalle:
 [Documento 13](../08-Deployment/Main_Build_Plan.md).
 
+### Auditoría de dependencias Python
+
+```powershell
+python -m pip install pip-audit
+python -m pip_audit -r Source_Py/requirements.lock.txt --no-deps --disable-pip
+```
+
+Igual con `Source_Files/PyWindow/requirements.lock.txt` y `deployment/docker/map-web/requirements.lock.txt`
+(bloqueos con todas las dependencias); `release-windows.yml` lo hace antes de empaquetar y se detiene si hay
+vulnerabilidades conocidas. No cubre Qt, MinGW, CesiumJS ni Leaflet.
+
 ## 6. Documentación
 
 - Toda modificación de comportamiento actualiza el documento afectado ([Documento 16 §3](../11-Roadmap/Documentation_Plan.md#3-reglas-de-mantenimiento)).
