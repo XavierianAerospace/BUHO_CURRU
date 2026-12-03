@@ -5,18 +5,16 @@
 > la fuente y se regenera. Estado en la rama `feature/modernizacion`; en `develop` y `main` siguen abiertos
 > todos los hallazgos mientras la rama no se fusione.
 
-De 105 hallazgos, 63 están resueltos en la rama con prueba o verificación; 42 siguen abiertos, parciales o resueltos sin prueba que los cubra.
+De 105 hallazgos, 69 están resueltos en la rama con prueba o verificación; 36 siguen abiertos, parciales o resueltos sin prueba que los cubra.
 
 ## 1. Hallazgos abiertos o parciales
 
-### Alto (13)
+### Alto (11)
 
 | ID | Área | Hallazgo | Estado | Qué falta |
 |---|---|---|---|---|
 | ARQ-03 | Arquitectura | El C++ lanza el visor heredado `Source_Py/dist/FRECCIA_XAE.exe` (Leaflet online); el mapa 3D offline Cesium (`PyWindow/main.py`) no está… | Parcial | el mapa offline se inicia y se detiene desde la app, sin terminal (opción de la ventana de inicio, proceso supervisado), como decidió el usuario para la PoC. Falta el resto de ADR-0005 (teselas… |
-| ARQ-04 | Arquitectura | Todas las rutas son relativas al directorio de trabajo (`../data`, `../Source_Py`, `./assets`, `./Source_Py/dist`). | Parcial | datos en `%LOCALAPPDATA%\BUHO_CURRU` o `BUHO_DATA_DIR`, recursos compilados, visor buscado sin depender del directorio de trabajo. El STL del visor heredado sigue buscándose relativo al directorio de… |
 | COD-02 | Código | Orden de rotaciones de Euler invertido (`Rx·Ry·Rz` en vez de `Rz·Ry·Rx`): con yaw = 90° el pitch se muestra como roll. | Parcial | ZYX en ambos visores (tolerancia 1e-3). Desde la Etapa 4, módulo Actitud nativo (ADR-0012) con horizonte artificial y convención comprobada; el modelo 3D sigue en el visor Python (Qt Quick 3D no… |
-| DAT-12 | Datos | El visor empaquetado (PyInstaller onefile) escribe sus CSV junto a `__file__`, que reside en el directorio temporal `_MEI*` borrado al… | Resuelto en el código | CSV del visor en la carpeta de datos del usuario. Falta comprobarlo con el `.exe` |
 | SEG-02 | Seguridad | Licenciamiento no resuelto: sin `LICENSE`; Qt Charts/Data Visualization y PyQt6 (GPLv3/comercial), FFmpeg (builds GPL), Cesium (Apache-2.0… | Parcial | `THIRD_PARTY_NOTICES.md`, textos de licencia de Qt, GCC y winpthreads y SBOM en el paquete; señala que Qt Charts y Data Visualization son GPL o comerciales. La licencia del proyecto (ADR-0010) sigue… |
 | UI-01 | Interfaz | Indicadores falsos: "Estable: 3", "Inicializado", "N/A" fijos; calidad de imagen/señal de cámaras generada con `rand()` incluso sin video. | Resuelto en el código | indicadores medidos o «—». Falta la sesión guiada de GUI |
 | UI-02 | Interfaz | Fallos solo en `qDebug`/consola: ejecutable del mapa ausente, escritura fallida, desconexión serie, TileServer caído. | Parcial | centro de notificaciones con franja, agrupación y reconocimiento; recibe enlace serie, escritura, señal, reproducción, configuración y procesos supervisados. Los fallos internos del visor y del mapa… |
@@ -27,7 +25,7 @@ De 105 hallazgos, 63 están resueltos en la rama con prueba o verificación; 42 
 | DOC-01 | Documentación | README de una línea (`# Atenea_UI`). | Parcial | README con compilación, ejecución, pruebas, paquetes y estructura; desde la Etapa 7, manual de usuario, de instalación, guía de desarrollo, SAD y SDD. El criterio de aceptación exige que lo valide un… |
 | PRU-01 | Pruebas | Sin pruebas automatizadas (0 tests C++/Python), sin CTest/pytest, sin CI. | Parcial | la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 6 pasan en local 362 casos C++, 2 comprobaciones de arquitectura, el autodiagnóstico del ejecutable y 119 pruebas Python. La CI está… |
 
-### Medio (18)
+### Medio (14)
 
 | ID | Área | Hallazgo | Estado | Qué falta |
 |---|---|---|---|---|
@@ -35,19 +33,15 @@ De 105 hallazgos, 63 están resueltos en la rama con prueba o verificación; 42 
 | COD-04 | Código | Cuatro parsers distintos del mismo formato, sin verificación de conversión. | Parcial | en C++ un solo parser (`TelemetryParser`) y un contrato v1 con pruebas en C++ y Python. Los visores Python siguen leyendo el CSV con su propio parser hasta pasarse a v1 |
 | COD-07 | Código | QSS en línea duplicado y números mágicos (puertos, timeouts, tamaños, umbrales). | Parcial | puertos, rutas, umbrales y plazos en la configuración con esquema. Los estilos QSS en línea y los *design tokens* son de la Etapa 4 |
 | COM-08 | Comunicación | Modo biblioteca FFmpeg: `stimeout` no aplica a UDP (bloqueo sin timeout); punteros `AVPacket*`/`AVCodecParameters*` emitidos por señal solo… | Abierto | — |
-| COM-11 | Comunicación | Si TileServer no está activo, el mapa muestra un globo azul y los errores solo van a la consola (verificado en navegador). | Abierto | — |
-| SEG-03 | Seguridad | Puertos UDP de video escuchando en todas las interfaces. | Abierto | — |
+| COM-11 | Comunicación | Si TileServer no está activo, el mapa muestra un globo azul y los errores solo van a la consola (verificado en navegador). | Resuelto en el código | aviso visible en la página del mapa sin teselas, comprobado ejecutando `script.js`. Falta verlo con el mapa abierto en el navegador |
 | SEG-04 | Seguridad | WebEngine con acceso de contenido local a URLs remotas, contenido inseguro, portapapeles y ventanas desde JS; Leaflet por CDN sin SRI; UA… | Resuelto en el código | ajustes seguros de WebEngine (solo se mantiene lo que el mapa en línea necesita), sin agente de usuario falso y Leaflet de la CDN con SRI. Falta abrir el visor para confirmar que el mapa carga igual |
-| SEG-06 | Seguridad | Ejecutables resueltos por `PATH` (ffmpeg, tileserver-gl, npx) y `.ps1` con `-ExecutionPolicy Bypass`. | Abierto | — |
 | SEG-07 | Seguridad | Binario ELF `build/Atenea`, `.obj` y archivos IDE/log versionados con rutas personales (`C:\Users\…`, `/home/…`, Escritorio en… | Parcial | binarios, IDE y logs fuera del índice. Siguen en el historial, que no se reescribe por regla del encargo |
 | SEG-08 | Seguridad | Dependencias sin fijar: sin `requirements`/lock, `tileserver-gl` global sin versión, ffmpeg del sistema, sin SBOM. | Parcial | bloqueos con hashes de los visores, SBOM con el hash de cada archivo y versiones fijadas en el visor congelado. Sin `pip-audit` ni `trivy`; los *digests* de las imágenes Docker se exigen en `.env`… |
 | REN-03 | Rendimiento | Reconstrucción completa del scatter 3D por muestra (O(n), O(n²) acumulado). | Resuelto en la lógica | trayectoria 3D acotada y cargada por partes (antes, reconstruida entera con cada muestra). El coste de dibujo de la vista 3D (OpenGL) no se ha medido |
-| UI-05 | Interfaz | Etiquetas/unidades erróneas: HDOP en "°", "Satélital" muestra la fecha, "Ángulo de ataque" para actitud, "3D y OSM" sin OSM, "Iniciar… | Parcial | en la aplicación C++, HDOP y satélites sin «°», decimales por magnitud, títulos de tarjetas corregidos, 4 servos (los de la trama) y la opción del visor como «Visor de actitud y mapa». El visor… |
 | UI-07 | Interfaz | Navegación multiventana; funciones en menú hamburguesa; ítem deshabilitado pintado de verde como "pantalla actual"; calibraciones sin… | Parcial | ventana principal con navegación por módulos, cabecera y barra de estado; todo a ≤ 2 clics; «pantalla actual» marcada; calibraciones ocultas tras `ui.showCalibration`. Opcional (`ui.shell`) hasta la… |
 | UI-08 | Interfaz | Tamaños fijos en píxeles y fuentes en px. | Parcial | fuentes en puntos, ningún tamaño fijo de ventana, mínimo 1058×664 lógico. Falta verlo en pantallas reales al 150 % y 200 % |
 | DEP-02 | Dependencias | Instrucciones contradictorias (PyQt5 y PyQt6, pyvista/vtk sin uso en el visor principal; PySide2/PySide6 en prototipos). | Parcial | `requirements.txt` por componente con versiones observadas; desde la Etapa 6, bloqueos con hashes de los dos visores (y del contenedor del mapa) que se instalan con `--require-hashes`. `tools/` y… |
 | DEP-03 | Dependencias | Qt Charts y Qt Data Visualization: el kit Qt 6.10.2 instalado en la máquina auditada no incluye Data Visualization (el proyecto no compila… | Abierto | — |
-| BLD-02 | Compilación | Búsqueda manual de FFmpeg enlaza bibliotecas `-NOTFOUND` si solo `avcodec` existe; `add_definitions` global; sin opción para elegir backend. | Abierto | — |
 | BLD-03 | Compilación | Reproducibilidad atada al kit local; `build.sh` solo Linux y escribe en el `build/` versionado. | Parcial | `CMakePresets.json` verificado en un clon limpio. Falta verlo en la CI de GitHub |
 
 ### Bajo (8)

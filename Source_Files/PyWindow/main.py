@@ -170,7 +170,8 @@ def resolve_tileserver_command():
 
     for command_name in ("tileserver-gl.cmd", "tileserver-gl"):
         command_path = shutil.which(command_name)
-        if command_path:
+        # Sin extensión, which() puede devolver un .ps1 si PATHEXT lo incluye.
+        if command_path and Path(command_path).suffix.lower() != ".ps1":
             candidate_commands.append([command_path])
 
     if npm_dir and (npm_dir / "npx.cmd").exists():

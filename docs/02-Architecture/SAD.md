@@ -31,7 +31,7 @@ enlace de radio y el control del vuelo (no hay comandos hacia el cohete).
 | RAS-02 | La interfaz no se bloquea (p95 < 16 ms a 50 Hz y 4×30 fps) | ADR-0001, ADR-0011 | Hilo de adquisición, `SeriesBuffer`, `FrameMailbox`, `ReplaySource` | R-95, R-125, R-127, R-129 | ⚠️ medido offscreen, sin las cámaras dibujándose |
 | RAS-03 | Un mismo código para Windows y Docker | ADR-0002 | `cmake/BuhoPackaging.cmake`, `deployment/docker` | R-137, R-144 | ⚠️ Docker sin arrancar |
 | RAS-04 | Sin instalar Python, Node ni Qt para operar | ADR-0006 | Instalador con el visor congelado | R-140 | ⚠️ ffmpeg y mapa offline siguen fuera |
-| RAS-05 | Nada expuesto a la red por defecto; mínimo privilegio | — | `DataTopic` en 127.0.0.1, instalación por usuario | R-45, R-140 | ⚠️ UDP de video en todas las interfaces (SEG-03) |
+| RAS-05 | Nada expuesto a la red por defecto; mínimo privilegio | — | `DataTopic` en 127.0.0.1, instalación por usuario | R-45, R-140 | ✅ también el video (127.0.0.1 por defecto, `video.bind`) |
 | RAS-06 | Estado real visible; fallos nunca silenciosos | — | `NotificationCenter`, barra de estado, Diagnóstico | R-112, R-115 | ✅ (fallos internos de los visores Python, no) |
 | RAS-07 | Contratos versionados y probados | ADR-0003 | `TelemetryV1`, esquemas | R-98, R-99 | ✅ |
 | RAS-08 | Arranque y apagado ordenados, sin procesos residuales | ADR-0007 | `ProcessSupervisor`, Job Object, `VideoSubsystem::stopAll` | R-72, R-140 | ✅ |
@@ -146,8 +146,8 @@ Detalle en el [SDD §2](SDD.md#2-hilos). Medido: con la interfaz bloqueada 5 s, 
 | Superficie | Control | Riesgo residual |
 |---|---|---|
 | TCP de telemetría | 127.0.0.1 por defecto, 8 clientes como máximo | Con `topic.bind` en otra dirección, sin autenticación (el modo LAN con token no existe) |
-| UDP de video | — | Escucha en todas las interfaces (SEG-03) |
-| Procesos externos | Supervisados, terminan con la aplicación (Job Object) | ffmpeg y Python se buscan en el `PATH` (SEG-06) |
+| UDP de video | 127.0.0.1 por defecto (`video.bind`), medido | Para cámaras en la red hay que abrir una interfaz: cualquier equipo de ella puede enviar video |
+| Procesos externos | Supervisados, terminan con la aplicación (Job Object); ffmpeg y TileServer-GL de la configuración o de su carpeta antes que del `PATH` | Python del mapa se busca en el `PATH` si `map.python` está vacío |
 | Instalación | Por usuario, sin elevación | Sin firma Authenticode |
 | Dependencias | Bloqueos con hashes de los visores, SBOM | Sin `pip-audit` ni `trivy` |
 

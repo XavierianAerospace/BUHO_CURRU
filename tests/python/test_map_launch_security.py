@@ -44,9 +44,13 @@ def test_user_npm_folder_before_path(dirs):
     assert main.resolve_tileserver_command() == [str(installed)]
 
 
-def test_ps1_on_path_is_never_run_with_bypass(dirs):
+def test_ps1_on_path_is_never_run_with_bypass(dirs, monkeypatch):
     npm, on_path = dirs
     touch(on_path / "tileserver-gl.ps1")   # un script cualquiera en el PATH
+    # Con PowerShell disponible: si el código aceptara el .ps1, lo ejecutaría.
+    real_which = main.shutil.which
+    monkeypatch.setattr(main.shutil, "which",
+                        lambda name: r"C:\Windows\powershell.exe" if name in ("powershell.exe", "pwsh.exe") else real_which(name))
     with pytest.raises(FileNotFoundError):
         main.resolve_tileserver_command()
 

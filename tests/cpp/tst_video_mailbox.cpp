@@ -14,6 +14,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QTemporaryDir>
+#include <QScopeGuard>
 #include <QThread>
 #include <QUdpSocket>
 #include <QtTest>
@@ -101,6 +102,12 @@ private slots:
         QFile(onPath).open(QIODevice::WriteOnly);
         const QByteArray oldPath = qgetenv("PATH");
         qputenv("PATH", QDir::toNativeSeparators(dir.path()).toLocal8Bit() + ";" + oldPath);
+        // Limpieza aunque falle una comprobación (un QCOMPARE sale de la función):
+        // un ffmpeg.exe vacío junto al ejecutable rompería el video de este árbol.
+        const auto cleanup = qScopeGuard([&] {
+            QFile::remove(bundled);
+            qputenv("PATH", oldPath);
+        });
         QCOMPARE(QFileInfo(VideoManager(0, QString()).findFfmpegExecutable()).absoluteFilePath(),
                  QFileInfo(onPath).absoluteFilePath());   // sin otro, el del PATH
         {
@@ -112,8 +119,6 @@ private slots:
         QFile(configured).open(QIODevice::WriteOnly);
         QCOMPARE(QFileInfo(VideoManager(0, configured).findFfmpegExecutable()).absoluteFilePath(),
                  QFileInfo(configured).absoluteFilePath());   // la configuración, antes que todo
-        QFile::remove(bundled);
-        qputenv("PATH", oldPath);
     }
 
     // Un frame pendiente como mucho; el nuevo reemplaza al viejo y lo cuenta.
