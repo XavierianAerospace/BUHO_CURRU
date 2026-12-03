@@ -27,7 +27,9 @@ jobs:
       - name: Repositorio sin artefactos versionados (GIT-01, GIT-03, SEG-07)
         shell: pwsh
         run: |
-          $bad = git ls-files build .qtcreator 'CMakeLists.txt.user*' '*.pyc' '*.log' '*.pyproject.user'
+          # Las sesiones de referencia (tests/fixtures, Etapa 3) llevan su raw.log a
+          # propósito: son datos de prueba, no registros generados.
+          $bad = git ls-files -- build .qtcreator 'CMakeLists.txt.user*' '*.pyc' '*.log' '*.pyproject.user' ':(exclude)tests/fixtures/**'
           if ($bad) { $bad; throw "Hay artefactos de compilación o de IDE versionados" }
 
       - name: Instalar Qt 6.7.3 MinGW, MinGW 11.2 y Ninja
