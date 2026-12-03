@@ -12,6 +12,10 @@ FROM ${PYTHON_IMAGE}
 RUN useradd --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=deps /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
+# pip no hace falta en ejecución y trae sus propias copias de urllib3 y msgpack
+# (trivy, 2026-12-03): se quita de la imagen final, después de copiar las
+# dependencias (la etapa deps también lo trae).
+RUN python -m pip uninstall -y pip
 COPY Source_Files/PyWindow/backend/ backend/
 COPY Source_Files/PyWindow/cesium_app/ cesium_app/
 COPY deployment/docker/map-web/serve.py .

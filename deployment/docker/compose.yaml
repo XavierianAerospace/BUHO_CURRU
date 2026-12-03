@@ -11,9 +11,9 @@
 #   docker compose config        # valida el archivo y las variables
 #   docker compose up -d         # requiere descargar las imágenes
 #
-# Estado: archivo validado con `docker compose config`; los servicios NO se han
-# arrancado (sin descargar imágenes, por decisión del 2026-12-02). Ver
-# Test_Results, Etapa 6. Los servicios sim, bridge, tiles-job y builder del
+# Estado: arrancado el 2026-12-03 con las imágenes de .env.example y el MBTiles
+# del planeta: servicios healthy, teselas servidas, mapa dibujado (Test_Results
+# R-164). Los servicios sim, bridge, tiles-job y builder del
 # borrador del Documento 14 quedan pendientes: dependen de componentes que aún
 # no existen (núcleo sin interfaz, simulador en contenedor, guion de teselas).
 name: buho
@@ -40,8 +40,9 @@ services:
     ports:
       - "127.0.0.1:${TILESERVER_PORT:-8080}:8080"   # solo en el equipo local
     healthcheck:
-      # [PENDIENTE de verificar con la imagen: que incluya wget y la ruta /health]
-      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      # La imagen (TileServer-GL 5.7.0) no trae wget ni curl: se usa node, que
+      # sí trae. /health responde 200 cuando los datos están cargados.
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:8080/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
       interval: 10s
       timeout: 3s
       retries: 12
