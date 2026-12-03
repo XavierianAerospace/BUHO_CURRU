@@ -14,6 +14,8 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
 - El ejecutable pasa a llamarse `BUHO_CURRU_XAE_003.exe` (antes `GUI_FRECCIA.exe`); la carpeta de datos y la configuración
   siguen en `BUHO_CURRU`, así que no se pierde nada al actualizar.
 - La atribución del mapa Cesium (OpenStreetMap, OpenMapTiles, MapTiler) vuelve a verse.
+- `tools/sandbox_verify.ps1`: verificación del instalador en Windows Sandbox, un Windows limpio sin red; el
+  instalador 2.0.0 pasa (Test_Results R-167).
 
 ### Etapa 7 — Documentación (2026-12-02)
 - SAD, SDD (con inventario de clases generado), manual de usuario, manual de instalación, guía de desarrollo,

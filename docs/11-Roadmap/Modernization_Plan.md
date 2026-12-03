@@ -235,7 +235,7 @@ Hallazgos de la etapa: REN-02, REN-05 y REN-07 resueltos en la rama (REN-07 sin 
 | Criterio | Estado |
 |---|---|
 | Artefactos de release reproducibles con hash | ⚠️ el ZIP es reproducible bit a bit desde dos clones del mismo commit; el instalador no (Inno Setup guarda metadatos de compilación), aunque instala los mismos archivos (R-138). Ambos llevan SHA-256 y SBOM |
-| Checklist de equipo limpio aprobada | ⚠️ `verify_install.ps1` correcto (instalación por usuario sin elevación, integridad contra el SBOM, autodiagnóstico con PATH mínimo, desinstalación sin restos), pero no en Windows Sandbox ni en una VM, y sin abrir la interfaz instalada (R-140) |
+| Checklist de equipo limpio aprobada | ⚠️ `verify_install.ps1` correcto en el equipo de desarrollo (R-140) y, desde el 2026-12-03, en Windows Sandbox sin Qt, Python ni FFmpeg (R-167): instalación sin elevación, integridad contra el SBOM, autodiagnóstico, visor y desinstalación sin restos. Falta abrir la interfaz instalada con un usuario normal y comprobar los accesos directos |
 
 | Cambio previsto | Estado en la rama |
 |---|---|

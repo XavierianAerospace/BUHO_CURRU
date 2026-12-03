@@ -117,8 +117,15 @@ Start-Sleep -Seconds 2
 $left = @(if (Test-Path $dir) { Get-ChildItem $dir -Recurse -Force })
 Check "Desinstalación: carpeta" ($left.Count -eq 0) $(if ($left.Count) { "quedan $($left.Count) elementos" } else { "sin restos" })
 Check "Desinstalación: entrada del registro" (-not (Test-Path $key)) $key
-$menu = Join-Path ([Environment]::GetFolderPath("Programs")) "BUHO_CURRU"
-Check "Desinstalación: menú Inicio" (-not (Test-Path $menu)) $menu
+# La cuenta SYSTEM sin sesión (wsb exec en Windows Sandbox) no tiene carpeta de
+# menú Inicio: se anota en lugar de abortar y perder los demás resultados.
+$programs = [Environment]::GetFolderPath("Programs")
+if ($programs) {
+    $menu = Join-Path $programs "BUHO_CURRU"
+    Check "Desinstalación: menú Inicio" (-not (Test-Path $menu)) $menu
+} else {
+    $results.Add("[INFO] Sin carpeta de menú Inicio para esta cuenta; no se comprueban los accesos directos")
+}
 $procs = @(Get-Process -Name BUHO_CURRU_XAE_003, FRECCIA_XAE -ErrorAction SilentlyContinue)
 Check "Procesos residuales" ($procs.Count -eq 0) ("{0}" -f $procs.Count)
 Check "Datos del usuario conservados" (Test-Path $data) "la carpeta de datos no se borra al desinstalar (Documento 13 §4)"

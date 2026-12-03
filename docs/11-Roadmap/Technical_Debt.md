@@ -114,7 +114,6 @@ De 105 hallazgos, 71 están resueltos en la rama con prueba o verificación; 34 
 
 ### 9. Etapa 6 — distribución (2026-12-02)
 
-- **Equipo limpio de verdad (TC-DIST-02):** Windows Sandbox necesita activarse con elevación y no se usó; la prueba aísla el PATH, pero Qt, Python y FFmpeg siguen instalados en el equipo. **Después:** `tools/sandbox_verify.ps1` listo (R-167); falta activar Windows Sandbox.
 - **Uso real del paquete instalado:** el autodiagnóstico no abre ventanas; abrir la interfaz instalada y adquirir con el simulador (TC-DIST-03), cierre forzado (TC-DIST-04), reinstalación y actualización (TC-DIST-06) no se probaron.
 - **Docker:** `docker compose up` con las imágenes fijadas por digest (TC-DIST-09); el *healthcheck* de TileServer-GL supone `wget` y `/health` en la imagen. Los servicios sim, bridge, tiles-job y builder del Documento 14 quedan sin crear. **Después:** arrancado con las imágenes fijadas y el *healthcheck* corregido (R-164); siguen sin crear sim, bridge, tiles-job y builder.
 - **Firma Authenticode:** sin certificado; el instalador mostrará la advertencia de SmartScreen. **Después:** firma opcional en el script de paquetes (R-166); falta el certificado.
@@ -131,6 +130,6 @@ De 105 hallazgos, 71 están resueltos en la rama con prueba o verificación; 34 
 
 - Validación jurídica de la licencia y de los avisos de terceros (ADR-0010, SEG-02).
 - Firma con un certificado real de la institución (R-166).
-- La verificación en Windows Sandbox (R-167), cuando se active la característica.
+- En un equipo limpio con un usuario normal: abrir la interfaz instalada y comprobar los accesos directos del menú Inicio (R-167 corre como SYSTEM, sin sesión ni pantalla).
 - Una imagen de TileServer-GL sin las vulnerabilidades de R-165, cuando MapTiler la publique.
 - `release-windows.yml` en GitHub (solo se lanza a mano o con una etiqueta `v*`).

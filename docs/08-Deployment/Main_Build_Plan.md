@@ -123,7 +123,7 @@ Notas: el `PATH` de la sesión debe tener primero `C:\Qt\Tools\mingw1120_64\bin`
 
 ## 7. Prueba en equipo limpio
 
-Entorno: Windows Sandbox (`.wsb` versionado en `packaging/windows/`) o VM sin Qt/Python/Node/FFmpeg en `PATH`. Checklist en [Test_Strategy §8](../09-Testing/Test_Strategy.md#8-pruebas-de-distribución).
+Entorno: Windows Sandbox con `tools/sandbox_verify.ps1`, que genera la configuración en `out/sandbox/` y ejecuta `packaging/windows/verify_install.ps1` dentro (correcto el 2026-12-03, Test_Results R-167), o una VM sin Qt/Python/Node/FFmpeg en `PATH`. Checklist en [Test_Strategy §8](../09-Testing/Test_Strategy.md#8-pruebas-de-distribución).
 
 ## 8. Solución de problemas (build y despliegue)
 

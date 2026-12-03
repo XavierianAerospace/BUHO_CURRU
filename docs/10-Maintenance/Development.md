@@ -103,8 +103,13 @@ powershell -File tools/sandbox_verify.ps1 -Installer out/package/BUHO_CURRU_XAE_
 ```
 
 Ejecuta `verify_install.ps1` en un Windows desechable sin red, sin Qt, Python ni FFmpeg; el resultado queda en
-`out/sandbox/verify.log`. Requiere activar Windows Sandbox una vez, como administrador, y reiniciar:
-`Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -All`. **Sin ejecutar todavía.**
+`out/sandbox/verify.log` y tarda menos de un minuto. Requiere activar Windows Sandbox una vez, como administrador, y
+reiniciar: `Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -All`, o «Espacio aislado de
+Windows» en «Activar o desactivar las características de Windows». Con la CLI `wsb` (Windows 11 24H2 y posteriores) el
+Sandbox arranca sin ventana y la verificación corre como SYSTEM: no comprueba los accesos directos del menú Inicio ni
+abre la interfaz. Probado el 2026-12-03 ([Test_Results R-167](../09-Testing/Test_Results.md#12-licencia-versión-200-firma-docker-y-trivy-2026-12-03)).
+Sin `wsb`, el script recurre a un `.wsb` con `LogonCommand`, **sin probar**: en este equipo la sesión del Sandbox no
+llegó a iniciarse y el comando no corrió.
 
 ### Auditoría de dependencias Python
 

@@ -135,3 +135,20 @@ def test_package_preset_is_reproducible_and_without_source_paths():
     assert pkg["cacheVariables"]["BUHO_VIDEO_BACKEND"] == "CLI"   # el modo de video probado (BLD-02)
     names = {p["name"] for p in presets["packagePresets"]}
     assert {"win-package", "ci-package"} <= names
+
+
+def test_sandbox_verify_never_reads_a_failure_as_success():
+    """R-167: el resultado del Sandbox solo es correcto con código 0 y la línea final."""
+    text = (ROOT / "tools" / "sandbox_verify.ps1").read_text(encoding="utf-8-sig")
+    assert "wsb.Source exec" in text and "-r System" in text      # sin depender de una sesión de usuario
+    assert "wsb.Source stop" in text                              # el Sandbox se cierra siempre (finally)
+    assert "$c = 1" in text and "catch" in text                   # una excepción cuenta como fallo
+    assert "RESULTADO: correcto" in text
+    assert "<Networking>Disable</Networking>" in text
+
+
+def test_verify_install_survives_an_account_without_start_menu():
+    """SYSTEM sin sesión no tiene carpeta de menú Inicio: se anota, no aborta (R-167)."""
+    text = (ROOT / "packaging" / "windows" / "verify_install.ps1").read_text(encoding="utf-8-sig")
+    assert 'if ($programs)' in text
+    assert 'Join-Path ([Environment]::GetFolderPath("Programs"))' not in text
