@@ -6,7 +6,7 @@ Fuentes, para que la lista no se desincronice:
     fila de seguimiento sigue abierto; uno «Parcial» o «Resuelto en el código»
     (sin prueba que lo cubra) también se lista.
   - docs/09-Testing/Test_Results.md: las listas «Pendiente de validación» de
-    cada etapa.
+    cada etapa, sin los puntos anotados después como «**Hecho después**».
 
 Uso:
     python tools/gen_pending.py           # reescribe el documento
@@ -78,7 +78,9 @@ def pending_validations():
         items = []
         for line in body[p:].splitlines()[1:]:
             if line.startswith("- "):
-                items.append(line[2:].strip())
+                # Anotado más tarde como hecho («**Hecho después**»): ya no es deuda.
+                if "**Hecho después**" not in line:
+                    items.append(line[2:].strip())
             elif line.strip() and not line.startswith("  ") and items:
                 break
         if items:

@@ -33,7 +33,7 @@ Total orientativo: **16–23,5 ps**. Las etapas 3–5 pueden solaparse parcialme
 | Criterio | Estado |
 |---|---|
 | `git ls-files build` vacío | ✅ en la rama |
-| CI compila y ejecuta ≥ 20 pruebas | ⚠️ 100 pruebas pasan en local, también con el preset de CI. El workflow no se ha ejecutado en GitHub porque requiere publicar la rama |
+| CI compila y ejecuta ≥ 20 pruebas | ✅ En GitHub desde el 2026-12-03 (R-169): compila con avisos como errores y pasan las 31 entradas de `ctest` y 142 pruebas Python |
 | Tags creados | ⚠️ creados en local, sin publicar |
 | README mínimo de compilación | ✅ |
 | PR de sincronización de `main` (Doc 10 §4) | ⏸️ aplazado a petición del usuario: no tocar las ramas principales hasta revisar todo |
@@ -132,7 +132,7 @@ Hallazgos de la etapa que quedan abiertos o parciales: ARQ-03 (resto de ADR-0005
 | Criterio | Estado |
 |---|---|
 | Diccionario y esquemas publicados | ✅ [Data_Dictionary §1.2 y §3.2](../04-Data/Data_Dictionary.md#32-sesión-v1-desde-la-etapa-3-dat-14-dat-15-dat-18) y cuatro esquemas en `docs/04-Data/schemas`, validados contra sesiones generadas por el código (R-98) |
-| Reproceso determinista verificado en CI | ⚠️ la prueba existe y pasa en local y en un clon limpio (R-91, R-105): mismo `raw.log` + mismas reglas = mismo `samples.csv`, byte a byte. La CI de GitHub no se ha ejecutado (la rama no se ha publicado) y TC-REG-02 pide además Linux, no probado |
+| Reproceso determinista verificado en CI | ⚠️ la prueba existe y pasa en local y en un clon limpio (R-91, R-105): mismo `raw.log` + mismas reglas = mismo `samples.csv`, byte a byte. En la CI de GitHub pasa desde el 2026-12-03 (R-169) en Windows; TC-REG-02 pide además Linux, no probado |
 
 | Cambio previsto | Estado en la rama |
 |---|---|

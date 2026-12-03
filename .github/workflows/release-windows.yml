@@ -6,7 +6,8 @@
 # artefactos del workflow; cuando se decida publicar, añadir aquí la creación del
 # release con los mismos archivos (y su código fuente, que la GPL exige ofrecer).
 #
-# Estado: escrito y revisado, sin ejecutar (la rama no se ha publicado).
+# Estado: sin ejecutar en GitHub (solo se lanza a mano o con una etiqueta v*);
+# lo mismo, en local, con tools/package_windows.ps1 (Test_Results R-162).
 name: release-windows
 
 on:

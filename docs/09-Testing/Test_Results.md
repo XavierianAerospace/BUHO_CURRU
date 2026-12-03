@@ -200,7 +200,7 @@ Commits `afd8e4b` (reglas de calidad), `ad6075a` (manifiesto y eventos), `07451b
 **Pendiente de validación** (además de lo pendiente de la Etapa 2, §5):
 
 - **Reglas con datos reales:** los valores por defecto (rangos, tasas, escala mínima de Hampel, 4 satélites) no se han contrastado con sesiones reales de vuelo ni de banco. Con el simulador, que genera valores aleatorios en cada trama, muchas muestras salen con `rate_exceeded`.
-- **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`, pero la CI de GitHub no se ha ejecutado (rama sin publicar) y TC-REG-02 pide también Linux.
+- **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`, pero la CI de GitHub no se ha ejecutado (rama sin publicar) y TC-REG-02 pide también Linux. **Después:** la CI de GitHub ya pasa en Windows (R-169); Linux sigue pendiente.
 - **Interfaz:** los controles de reproducción y el eje de tiempo de la vista 3D (OpenGL) no se han usado con una persona ni con pantalla; la vista 3D no se prueba offscreen.
 - **Parquet:** no implementado (dependencia nueva, requiere autorización).
 - **Identificador de sesión:** la sesión del contrato v1 (puerto 5010) y la de disco aún no comparten identificador.
@@ -298,7 +298,7 @@ Antes, cada muestra pasaba por las 10 gráficas y procesar 1 s de datos costaba 
 - **Mapa Cesium:** CPU y GPU en reposo y a 10 Hz con el mapa abierto 30 min (Documento 9 §7), sin medir.
 - **ADR-0011:** el buzón está hecho; la evaluación de libav en proceso o de Qt Multimedia (que sí está instalado: `Qt6Multimedia` y el plugin `ffmpegmediaplugin`) y el render moderno (sin `glBegin`) siguen pendientes. COM-08 (modo biblioteca, no compilado) sigue abierto.
 - **REN-09** (tamaño del paquete) pasa a la Etapa 6 (distribución), donde se valida en un equipo limpio.
-- La CI de GitHub no se ha ejecutado (no se ha publicado la rama).
+- La CI de GitHub no se ha ejecutado (no se ha publicado la rama). **Hecho después** (R-169).
 
 ## 9. Etapa 6 — distribución (2026-12-02)
 
@@ -327,13 +327,13 @@ Commits `0477e32` (paquetes, autodiagnóstico y Docker), `625d594` (longitud de 
 
 **Pendiente de validación:**
 
-- **Equipo limpio de verdad (TC-DIST-02):** Windows Sandbox necesita activarse con elevación y no se usó; la prueba aísla el PATH, pero Qt, Python y FFmpeg siguen instalados en el equipo.
+- **Equipo limpio de verdad (TC-DIST-02):** Windows Sandbox necesita activarse con elevación y no se usó; la prueba aísla el PATH, pero Qt, Python y FFmpeg siguen instalados en el equipo. **Después:** `tools/sandbox_verify.ps1` listo (R-167); falta activar Windows Sandbox.
 - **Uso real del paquete instalado:** el autodiagnóstico no abre ventanas; abrir la interfaz instalada y adquirir con el simulador (TC-DIST-03), cierre forzado (TC-DIST-04), reinstalación y actualización (TC-DIST-06) no se probaron.
-- **Docker:** `docker compose up` con las imágenes fijadas por digest (TC-DIST-09); el *healthcheck* de TileServer-GL supone `wget` y `/health` en la imagen. Los servicios sim, bridge, tiles-job y builder del Documento 14 quedan sin crear.
-- **Auditoría de dependencias (TC-DIST-10):** `pip-audit` y `trivy` no se ejecutaron (requieren descargas no autorizadas).
-- **Licencia (ADR-0010):** bloquea publicar. El workflow `release-windows` sube los paquetes como artefactos y no crea un release; no se ha ejecutado (la rama no se ha publicado).
-- **Firma Authenticode:** sin certificado; el instalador mostrará la advertencia de SmartScreen.
-- **Numeración de versiones:** 0.6.0 es preliminar.
+- **Docker:** `docker compose up` con las imágenes fijadas por digest (TC-DIST-09); el *healthcheck* de TileServer-GL supone `wget` y `/health` en la imagen. Los servicios sim, bridge, tiles-job y builder del Documento 14 quedan sin crear. **Después:** arrancado con las imágenes fijadas y el *healthcheck* corregido (R-164); siguen sin crear sim, bridge, tiles-job y builder.
+- **Auditoría de dependencias (TC-DIST-10):** `pip-audit` y `trivy` no se ejecutaron (requieren descargas no autorizadas). **Hecho después** (pip-audit R-161, trivy R-165).
+- **Licencia (ADR-0010):** bloquea publicar. El workflow `release-windows` sube los paquetes como artefactos y no crea un release; no se ha ejecutado (la rama no se ha publicado). **Hecho después**: licencia decidida (R-162); lo que falta está en §12.
+- **Firma Authenticode:** sin certificado; el instalador mostrará la advertencia de SmartScreen. **Después:** firma opcional en el script de paquetes (R-166); falta el certificado.
+- **Numeración de versiones:** 0.6.0 es preliminar. **Hecho después**: 2.0.0 (R-162).
 - **ffmpeg y mapa offline:** fuera del paquete (licencias y dependencias externas); siguen siendo requisitos del equipo.
 
 ## 10. Etapa 7 — documentación (2026-12-02)
@@ -361,7 +361,7 @@ Rama `feature/modernizacion` sin fusionar. Criterio de la etapa: «revisión cru
 - **Manual de usuario con operadores:** nadie del equipo lo ha seguido con la aplicación instalada.
 - **Exactitud de la prosa:** la comprobación automática cubre referencias, no afirmaciones; el SAD, el SDD y los manuales se revisaron leyendo el código.
 - **Seguridad:** `Threat_Model` y `Permissions_Matrix` sin crear.
-- **Versionado:** la política depende de la decisión de numeración.
+- **Versionado:** la política depende de la decisión de numeración. **Después:** numeración decidida (2.0.0, R-162); falta escribir la política de versiones.
 
 ## 11. Pendientes atacados tras la Etapa 7 (2026-12-03)
 
@@ -398,6 +398,7 @@ Decisiones del equipo del 2026-12-03: licencia GPL-3.0-or-later con titular «Se
 | R-165 | Imágenes y repositorio con trivy 0.77.0 (TC-DIST-10), ejecutado como contenedor sin acceso al motor de Docker: imágenes por `docker save`, repositorio con los archivos versionados | **map-web**: 5 HIGH en Python venían del `pip` de la imagen base (sus copias de urllib3 y msgpack, y setuptools); se quitó `pip` de la imagen final y quedan **0** en Python. Quedan 54 HIGH del Debian 13.8 de la imagen oficial de Python (14 CVE en 22 paquetes del sistema; solo 1 con versión corregida). **tileserver-gl** (imagen de terceros): Ubuntu 24.04 con 1059 avisos (1055 en `linux-libc-dev`, las cabeceras del núcleo) y 62 en sus módulos Node (33 CVE en `tar`, `cross-spawn`, `body-parser` y `undici`, 2 críticos), todos con versión corregida aguas arriba. **Repositorio**: 0 vulnerabilidades en los `requirements.txt`; 3 «secretos» `jwt-token` que son el token público por defecto que CesiumJS trae en su biblioteca (`script.js` lo deja vacío); `DS-0026` (LOW): el *healthcheck* de map-web está en `compose.yaml`, no en el Dockerfile | ✅ map-web; ⚠️ tileserver-gl depende de una imagen nueva de MapTiler (mitigado: solo 127.0.0.1, solo lectura, sin capacidades) |
 | R-166 | Firma Authenticode opcional en `package_windows.ps1` | Sin certificado no se firma nada y el paquete sale igual (R-162). Con `BUHO_SIGN_THUMBPRINT` o `BUHO_SIGN_PFX` firma los ejecutables antes de CPack y el instalador después, con sello de tiempo, y verifica cada firma; la contraseña del `.pfx` solo por variable de entorno (`test_license.py`). No hay certificado ni `signtool` (Windows SDK) en este equipo | ⏳ sin probar con un certificado real |
 | R-167 | Equipo limpio en Windows Sandbox (TC-DIST-02): `tools/sandbox_verify.ps1` | Escrito: genera un `.wsb` sin red que ve solo `packaging/windows`, la carpeta del instalador (solo lectura) y `out/sandbox`, y ejecuta `verify_install.ps1` dentro | ⏳ sin ejecutar: activar Windows Sandbox exige administrador y reiniciar |
+| R-169 | Rama publicada (2026-12-03) como `origin/feature/modernizacion`, rama nueva sin fusionar (`main` y `develop` sin cambios), y CI `ci-windows` en GitHub | Primera ejecución: falló en la comprobación de artefactos, que tomaba por registros los `raw.log` de las sesiones de referencia (`ece0748`). Segunda: compiló y pasaron las pruebas C++, pero pytest no podía importar el visor (faltaba PyQt6-WebEngine en `tests/python/requirements.txt`; reproducido en un clon limpio con un entorno nuevo, `44b7b67`). Tercera, [en verde](https://github.com/XavierianAerospace/BUHO_CURRU/actions/runs/47061936203) en 6 min: compilación con avisos como errores, 31 entradas de `ctest` y pytest. Aviso de GitHub: `checkout@v4`, `setup-python@v5` y `upload-artifact@v4` usan Node.js 20, en retirada | ✅ |
 | R-168 | Totales | C++: 369 casos en 28 suites más 2 comprobaciones de arquitectura y el autodiagnóstico de `BUHO_CURRU_XAE_003`: 31/31 entradas de `ctest`. Python: 142 (7 nuevas: licencia, nombre del paquete, firma y atribución del mapa). `check_docs.py`: 0 discrepancias | ✅ |
 
 **Pendiente de validación:**
@@ -406,4 +407,5 @@ Decisiones del equipo del 2026-12-03: licencia GPL-3.0-or-later con titular «Se
 - Firma con un certificado real de la institución (R-166).
 - La verificación en Windows Sandbox (R-167), cuando se active la característica.
 - Una imagen de TileServer-GL sin las vulnerabilidades de R-165, cuando MapTiler la publique.
+- `release-windows.yml` en GitHub (solo se lanza a mano o con una etiqueta `v*`).
 

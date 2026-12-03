@@ -1,7 +1,7 @@
 # Registro de cambios
 
 Formato inspirado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). La rama prepara la
-versión 2.0.0, la segunda de la aplicación, bajo licencia GPL-3.0-or-later (ADR-0010); todavía no se ha publicado. El
+versión 2.0.0, la segunda de la aplicación, bajo licencia GPL-3.0-or-later (ADR-0010); la rama está publicada en GitHub, sin fusionar ni versión publicada. El
 detalle de cada etapa, con sus mediciones, está en [Test_Results](docs/09-Testing/Test_Results.md) y el estado
 por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
 

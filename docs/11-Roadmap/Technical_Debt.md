@@ -85,7 +85,7 @@ De 105 hallazgos, 71 están resueltos en la rama con prueba o verificación; 34 
 ### 6. Etapa 3 — modernización de datos (2026-11-22)
 
 - **Reglas con datos reales:** los valores por defecto (rangos, tasas, escala mínima de Hampel, 4 satélites) no se han contrastado con sesiones reales de vuelo ni de banco. Con el simulador, que genera valores aleatorios en cada trama, muchas muestras salen con `rate_exceeded`.
-- **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`, pero la CI de GitHub no se ha ejecutado (rama sin publicar) y TC-REG-02 pide también Linux.
+- **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`, pero la CI de GitHub no se ha ejecutado (rama sin publicar) y TC-REG-02 pide también Linux. **Después:** la CI de GitHub ya pasa en Windows (R-169); Linux sigue pendiente.
 - **Interfaz:** los controles de reproducción y el eje de tiempo de la vista 3D (OpenGL) no se han usado con una persona ni con pantalla; la vista 3D no se prueba offscreen.
 - **Parquet:** no implementado (dependencia nueva, requiere autorización).
 - **Identificador de sesión:** la sesión del contrato v1 (puerto 5010) y la de disco aún no comparten identificador.
@@ -111,17 +111,13 @@ De 105 hallazgos, 71 están resueltos en la rama con prueba o verificación; 34 
 - **Mapa Cesium:** CPU y GPU en reposo y a 10 Hz con el mapa abierto 30 min (Documento 9 §7), sin medir.
 - **ADR-0011:** el buzón está hecho; la evaluación de libav en proceso o de Qt Multimedia (que sí está instalado: `Qt6Multimedia` y el plugin `ffmpegmediaplugin`) y el render moderno (sin `glBegin`) siguen pendientes. COM-08 (modo biblioteca, no compilado) sigue abierto.
 - **REN-09** (tamaño del paquete) pasa a la Etapa 6 (distribución), donde se valida en un equipo limpio.
-- La CI de GitHub no se ha ejecutado (no se ha publicado la rama).
 
 ### 9. Etapa 6 — distribución (2026-12-02)
 
-- **Equipo limpio de verdad (TC-DIST-02):** Windows Sandbox necesita activarse con elevación y no se usó; la prueba aísla el PATH, pero Qt, Python y FFmpeg siguen instalados en el equipo.
+- **Equipo limpio de verdad (TC-DIST-02):** Windows Sandbox necesita activarse con elevación y no se usó; la prueba aísla el PATH, pero Qt, Python y FFmpeg siguen instalados en el equipo. **Después:** `tools/sandbox_verify.ps1` listo (R-167); falta activar Windows Sandbox.
 - **Uso real del paquete instalado:** el autodiagnóstico no abre ventanas; abrir la interfaz instalada y adquirir con el simulador (TC-DIST-03), cierre forzado (TC-DIST-04), reinstalación y actualización (TC-DIST-06) no se probaron.
-- **Docker:** `docker compose up` con las imágenes fijadas por digest (TC-DIST-09); el *healthcheck* de TileServer-GL supone `wget` y `/health` en la imagen. Los servicios sim, bridge, tiles-job y builder del Documento 14 quedan sin crear.
-- **Auditoría de dependencias (TC-DIST-10):** `pip-audit` y `trivy` no se ejecutaron (requieren descargas no autorizadas).
-- **Licencia (ADR-0010):** bloquea publicar. El workflow `release-windows` sube los paquetes como artefactos y no crea un release; no se ha ejecutado (la rama no se ha publicado).
-- **Firma Authenticode:** sin certificado; el instalador mostrará la advertencia de SmartScreen.
-- **Numeración de versiones:** 0.6.0 es preliminar.
+- **Docker:** `docker compose up` con las imágenes fijadas por digest (TC-DIST-09); el *healthcheck* de TileServer-GL supone `wget` y `/health` en la imagen. Los servicios sim, bridge, tiles-job y builder del Documento 14 quedan sin crear. **Después:** arrancado con las imágenes fijadas y el *healthcheck* corregido (R-164); siguen sin crear sim, bridge, tiles-job y builder.
+- **Firma Authenticode:** sin certificado; el instalador mostrará la advertencia de SmartScreen. **Después:** firma opcional en el script de paquetes (R-166); falta el certificado.
 - **ffmpeg y mapa offline:** fuera del paquete (licencias y dependencias externas); siguen siendo requisitos del equipo.
 
 ### 10. Etapa 7 — documentación (2026-12-02)
@@ -129,7 +125,7 @@ De 105 hallazgos, 71 están resueltos en la rama con prueba o verificación; 34 
 - **Manual de usuario con operadores:** nadie del equipo lo ha seguido con la aplicación instalada.
 - **Exactitud de la prosa:** la comprobación automática cubre referencias, no afirmaciones; el SAD, el SDD y los manuales se revisaron leyendo el código.
 - **Seguridad:** `Threat_Model` y `Permissions_Matrix` sin crear.
-- **Versionado:** la política depende de la decisión de numeración.
+- **Versionado:** la política depende de la decisión de numeración. **Después:** numeración decidida (2.0.0, R-162); falta escribir la política de versiones.
 
 ### 12. Licencia, versión 2.0.0, firma, Docker y trivy (2026-12-03)
 
@@ -137,3 +133,4 @@ De 105 hallazgos, 71 están resueltos en la rama con prueba o verificación; 34 
 - Firma con un certificado real de la institución (R-166).
 - La verificación en Windows Sandbox (R-167), cuando se active la característica.
 - Una imagen de TileServer-GL sin las vulnerabilidades de R-165, cuando MapTiler la publique.
+- `release-windows.yml` en GitHub (solo se lanza a mano o con una etiqueta `v*`).

@@ -132,6 +132,7 @@ con trivy como contenedor ([Test_Results R-165](../09-Testing/Test_Results.md#12
 - Mensajes con el estilo del historial reciente: `tipo(ámbito): resumen` en español (`feat`, `fix`, `perf`,
   `refactor`, `build`, `docs`, `test`), un commit por incremento con sus pruebas.
 - La CI (`.github/workflows/ci-windows.yml`) compila, ejecuta las pruebas C++ y Python y comprueba que no haya
-  artefactos versionados. `release-windows.yml` genera los paquetes como artefactos. **Ninguno de los dos se ha
-  ejecutado en GitHub**: la rama no se ha publicado.
+  artefactos versionados; en verde en GitHub desde la publicación de la rama ([ejecución](https://github.com/XavierianAerospace/BUHO_CURRU/actions/runs/47061936203), R-169).
+  `release-windows.yml` genera los paquetes como artefactos; se lanza a mano o con una etiqueta `v*` y **aún no se ha
+  ejecutado en GitHub**.
 - No se reescribe el historial (sin `rebase`, `reset` ni `push --force`).
