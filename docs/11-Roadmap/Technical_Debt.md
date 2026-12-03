@@ -5,22 +5,21 @@
 > la fuente y se regenera. Estado en la rama `feature/modernizacion`; en `develop` y `main` siguen abiertos
 > todos los hallazgos mientras la rama no se fusione.
 
-De 105 hallazgos, 69 están resueltos en la rama con prueba o verificación; 36 siguen abiertos, parciales o resueltos sin prueba que los cubra.
+De 105 hallazgos, 71 están resueltos en la rama con prueba o verificación; 34 siguen abiertos, parciales o resueltos sin prueba que los cubra.
 
 ## 1. Hallazgos abiertos o parciales
 
-### Alto (11)
+### Alto (10)
 
 | ID | Área | Hallazgo | Estado | Qué falta |
 |---|---|---|---|---|
 | ARQ-03 | Arquitectura | El C++ lanza el visor heredado `Source_Py/dist/FRECCIA_XAE.exe` (Leaflet online); el mapa 3D offline Cesium (`PyWindow/main.py`) no está… | Parcial | el mapa offline se inicia y se detiene desde la app, sin terminal (opción de la ventana de inicio, proceso supervisado), como decidió el usuario para la PoC. Falta el resto de ADR-0005 (teselas… |
 | COD-02 | Código | Orden de rotaciones de Euler invertido (`Rx·Ry·Rz` en vez de `Rz·Ry·Rx`): con yaw = 90° el pitch se muestra como roll. | Parcial | ZYX en ambos visores (tolerancia 1e-3). Desde la Etapa 4, módulo Actitud nativo (ADR-0012) con horizonte artificial y convención comprobada; el modelo 3D sigue en el visor Python (Qt Quick 3D no… |
-| SEG-02 | Seguridad | Licenciamiento no resuelto: sin `LICENSE`; Qt Charts/Data Visualization y PyQt6 (GPLv3/comercial), FFmpeg (builds GPL), Cesium (Apache-2.0… | Parcial | `THIRD_PARTY_NOTICES.md`, textos de licencia de Qt, GCC y winpthreads y SBOM en el paquete; señala que Qt Charts y Data Visualization son GPL o comerciales. La licencia del proyecto (ADR-0010) sigue… |
+| SEG-02 | Seguridad | Licenciamiento no resuelto: sin `LICENSE`; Qt Charts/Data Visualization y PyQt6 (GPLv3/comercial), FFmpeg (builds GPL), Cesium (Apache-2.0… | Parcial | licencia decidida, GPL-3.0-or-later (ADR-0010); `LICENSE` en la raíz y en el paquete, página de licencia en el instalador, SBOM con la licencia, `THIRD_PARTY_NOTICES.md` con los textos de Qt, GCC y… |
 | UI-01 | Interfaz | Indicadores falsos: "Estable: 3", "Inicializado", "N/A" fijos; calidad de imagen/señal de cámaras generada con `rand()` incluso sin video. | Resuelto en el código | indicadores medidos o «—». Falta la sesión guiada de GUI |
 | UI-02 | Interfaz | Fallos solo en `qDebug`/consola: ejecutable del mapa ausente, escritura fallida, desconexión serie, TileServer caído. | Parcial | centro de notificaciones con franja, agrupación y reconocimiento; recibe enlace serie, escritura, señal, reproducción, configuración y procesos supervisados. Los fallos internos del visor y del mapa… |
 | UI-03 | Interfaz | Marcar solo "Graficas Map" cierra la aplicación (última ventana cerrada) y deja el visor sin fuente de datos. | Resuelto en el código | «solo mapa» mantiene la app viva hasta cerrar el visor. Falta la sesión guiada de GUI |
 | DEP-01 | Dependencias | Dependencias de ejecución no declaradas ni empaquetadas: Python 3.13 + PyQt6/WebEngine, pyqtgraph, numpy, trimesh/numpy-stl, Flask,… | Parcial | el paquete lleva la aplicación con sus DLL y el visor congelado con su Python. ffmpeg y el mapa offline (Node.js, TileServer-GL, MBTiles) siguen siendo requisitos externos |
-| DKR-01 | Docker | **No existe Dockerfile, compose ni `.dockerignore` en `develop`, `main` ni en todo el historial.** | Parcial | `deployment/docker` con TileServer-GL y el backend del mapa (waitress, usuario sin privilegios, sistema de archivos de solo lectura, puertos en 127.0.0.1), validado con `docker compose config`. Sin… |
 | GIT-02 | Repositorio | `origin/main` carece del subsistema de video y de 23 commits; `main` local tiene un merge no publicado (`c5bd8d1`); sin tags; la misma rama… | Parcial | tags locales `baseline-2026-11-develop` y `baseline-2026-11-main`, sin publicar. La sincronización de `main` por PR queda pendiente: el usuario pidió no tocar las ramas principales hasta revisar todo |
 | DOC-01 | Documentación | README de una línea (`# Atenea_UI`). | Parcial | README con compilación, ejecución, pruebas, paquetes y estructura; desde la Etapa 7, manual de usuario, de instalación, guía de desarrollo, SAD y SDD. El criterio de aceptación exige que lo valide un… |
 | PRU-01 | Pruebas | Sin pruebas automatizadas (0 tests C++/Python), sin CTest/pytest, sin CI. | Parcial | la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 6 pasan en local 362 casos C++, 2 comprobaciones de arquitectura, el autodiagnóstico del ejecutable y 119 pruebas Python. La CI está… |
@@ -44,11 +43,10 @@ De 105 hallazgos, 69 están resueltos en la rama con prueba o verificación; 36 
 | DEP-03 | Dependencias | Qt Charts y Qt Data Visualization: el kit Qt 6.10.2 instalado en la máquina auditada no incluye Data Visualization (el proyecto no compila… | Abierto | — |
 | BLD-03 | Compilación | Reproducibilidad atada al kit local; `build.sh` solo Linux y escribe en el `build/` versionado. | Parcial | `CMakePresets.json` verificado en un clon limpio. Falta verlo en la CI de GitHub |
 
-### Bajo (8)
+### Bajo (7)
 
 | ID | Área | Hallazgo | Estado | Qué falta |
 |---|---|---|---|---|
-| ARQ-10 | Arquitectura | Nombre del producto inconsistente: BUHO_CURRU, GUI_FRECCIA, FRECCIA_XAE, Atenea_UI, Freccia_Proyect. | Abierto | — |
 | COD-10 | Código | 6 warnings con `-Wall -Wextra`; QObjects con lógica en headers; `SensorData` sin inicializadores por defecto. | Parcial | `-Wall -Wextra` en todos los objetivos con 0 avisos, y `-Werror` en el preset de CI. Lo demás del hallazgo (QObjects con lógica en cabeceras) no se ha revisado |
 | COD-11 | Código | Mezcla español/inglés en identificadores, UI y logs. | Abierto | — |
 | SEG-09 | Seguridad | Se confía en cualquier proceso que escuche en 127.0.0.1:8080/5000. | Abierto | — |
@@ -132,3 +130,10 @@ De 105 hallazgos, 69 están resueltos en la rama con prueba o verificación; 36 
 - **Exactitud de la prosa:** la comprobación automática cubre referencias, no afirmaciones; el SAD, el SDD y los manuales se revisaron leyendo el código.
 - **Seguridad:** `Threat_Model` y `Permissions_Matrix` sin crear.
 - **Versionado:** la política depende de la decisión de numeración.
+
+### 12. Licencia, versión 2.0.0, firma, Docker y trivy (2026-12-03)
+
+- Validación jurídica de la licencia y de los avisos de terceros (ADR-0010, SEG-02).
+- Firma con un certificado real de la institución (R-166).
+- La verificación en Windows Sandbox (R-167), cuando se active la característica.
+- Una imagen de TileServer-GL sin las vulnerabilidades de R-165, cuando MapTiler la publique.

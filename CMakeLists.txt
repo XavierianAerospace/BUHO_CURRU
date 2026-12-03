@@ -1,9 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
-# Versión (Etapa 6): 0.6.0 es una numeración PRELIMINAR de la rama de
-# modernización; el proyecto no tenía número de versión y la numeración
-# definitiva la decide el equipo [PENDIENTE]. Va en el ejecutable
-# (QCoreApplication::applicationVersion, --self-test) y en el paquete.
-project(GUI_FRECCIA VERSION 0.6.0 LANGUAGES CXX)
+# Versión: 2.0.0, la segunda versión de la aplicación (decisión del equipo,
+# 2026-12-03). Va en el ejecutable (QCoreApplication::applicationVersion,
+# --self-test), en sus metadatos y en el paquete.
+# Nombre (ARQ-10): BUHO_CURRU es la estación de tierra; XAE, el decodificador
+# y visor (FRECCIA_XAE); 003, la tercera aplicación del Semillero
+# XavierianAerospace. El ejecutable es BUHO_CURRU_XAE_003.exe.
+# Licencia: GPL-3.0-or-later (LICENSE; ADR-0010).
+project(BUHO_CURRU VERSION 2.0.0 LANGUAGES CXX)
 
 # Qt 3D se retiró en la Etapa 2 (ARQ-09): estaba requerido y enlazado sin ningún uso.
 find_package(Qt6 REQUIRED COMPONENTS
@@ -129,12 +132,12 @@ target_compile_definitions(buho_app PUBLIC BUHO_VERSION="${PROJECT_VERSION}")
 buho_enable_warnings(buho_app)
 
 # Ejecutable: solo la raíz de composición y los recursos.
-qt_add_executable(GUI_FRECCIA Source_Files/main.cpp)
-buho_enable_warnings(GUI_FRECCIA)
+qt_add_executable(BUHO_CURRU_XAE_003 Source_Files/main.cpp)
+buho_enable_warnings(BUHO_CURRU_XAE_003)
 
 # Iconos y GIF compilados en el ejecutable (ARQ-08): ":/assets/...".
-qt_add_resources(GUI_FRECCIA_RESOURCES resources.qrc)
-target_sources(GUI_FRECCIA PRIVATE ${GUI_FRECCIA_RESOURCES})
+qt_add_resources(BUHO_APP_RESOURCES resources.qrc)
+target_sources(BUHO_CURRU_XAE_003 PRIVATE ${BUHO_APP_RESOURCES})
 
 configure_file(
     ${CMAKE_SOURCE_DIR}/assets/logo_xae.png
@@ -156,7 +159,7 @@ configure_file(
 
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/assets/model)
 
-set_target_properties(GUI_FRECCIA PROPERTIES
+set_target_properties(BUHO_CURRU_XAE_003 PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE   # BLD-04: sin MACOSX_BUNDLE_INFO_PLIST (apuntaba a un archivo que no existe)
 )
@@ -183,14 +186,14 @@ endif()
 
 # Orden de enlace: la app usa los adaptadores de serie y publicación, que no
 # declara como dependencia para que las pruebas puedan sustituirlos.
-target_link_libraries(GUI_FRECCIA PRIVATE buho_app buho_serial buho_publish buho_logging)
+target_link_libraries(BUHO_CURRU_XAE_003 PRIVATE buho_app buho_serial buho_publish buho_logging)
 
 # Instalación y paquetes (Etapa 6, BLD-01). Antes, install() apuntaba a
 # examples/charts/GUI_FRECCIA (copiado de un ejemplo de Qt) y no copiaba
 # ninguna dependencia.
 if(WIN32)
     if(BUHO_REPRODUCIBLE AND NOT MSVC)
-        foreach(t GUI_FRECCIA buho_data)
+        foreach(t BUHO_CURRU_XAE_003 buho_data)
             target_link_options(${t} PRIVATE -Wl,--no-insert-timestamp)
         endforeach()
     endif()

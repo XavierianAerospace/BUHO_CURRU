@@ -1,6 +1,6 @@
 # Manual de usuario — Estación de tierra BUHO_CURRU
 
-> Versión preliminar 0.6.0 (rama `feature/modernizacion`, 2026-12-02). Describe lo que la aplicación hace hoy.
+> Versión 2.0.0 (rama `feature/modernizacion`, 2026-12-03). Describe lo que la aplicación hace hoy.
 > **Pendiente de validación con los operadores** (Documento 16): ninguna persona del equipo ha seguido todavía
 > este manual con la aplicación instalada. Si algo no coincide, anótelo: el manual se corrige, no la memoria.
 
@@ -20,7 +20,7 @@ Lo que conviene saber desde el principio:
 
 ## 2. Instalar y abrir
 
-1. Ejecute `BUHO_CURRU-0.6.0-win64.exe`. Se instala para su usuario, sin pedir permisos de administrador.
+1. Ejecute `BUHO_CURRU_XAE_003-2.0.0-win64.exe`. Se instala para su usuario, sin pedir permisos de administrador.
 2. Ábrala desde el menú Inicio (carpeta BUHO_CURRU).
 3. Para el video hace falta `ffmpeg.exe` (no viene en el instalador): pídalo al responsable técnico.
 

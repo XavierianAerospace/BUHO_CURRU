@@ -234,13 +234,14 @@ try {
         url: `${TILESERVER_BASE_URL}/{z}/{x}/{y}.png`,
         minimumLevel: 0,
         maximumLevel: 14,
-        credit: "OpenFreeMap + TileServer-GL"
+        // Atribución obligatoria de los datos (ODbL de OpenStreetMap; términos
+        // de OpenMapTiles/MapTiler del MBTiles por defecto). SEG-02: visible.
+        credit: "© MapTiler © OpenMapTiles © OpenStreetMap contributors"
     });
 
     imageryProvider.errorEvent.addEventListener(onTileError);
     viewer.imageryLayers.addImageryProvider(imageryProvider);
     viewer.scene.globe.enableLighting = false;
-    viewer.cesiumWidget.creditContainer.style.display = "none";
 
     ensureRocketEntity();
 

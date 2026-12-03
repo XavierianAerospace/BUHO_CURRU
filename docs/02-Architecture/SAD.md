@@ -21,7 +21,7 @@ enlace de radio y el control del vuelo (no hay comandos hacia el cohete).
 | Analista de datos | Sesiones completas, trazables y reproducibles; formatos documentados | §5.5, [Diccionario de datos](../04-Data/Data_Dictionary.md) |
 | Equipo de desarrollo | Código probado, módulos separados, compilación reproducible | §5.3, [SDD](SDD.md), [Guía de desarrollo](../10-Maintenance/Development.md) |
 | Responsable de distribución | Instalar sin dependencias manuales; licencias en regla | §5.6, RAS-04/10 |
-| Institución | Licencia y uso de los datos | ADR-0010 (**pendiente**) |
+| Institución | Licencia y uso de los datos | ADR-0010 (GPL-3.0-or-later; validación jurídica pendiente) |
 
 ## 3. Requisitos significativos y su trazabilidad
 
@@ -36,7 +36,7 @@ enlace de radio y el control del vuelo (no hay comandos hacia el cohete).
 | RAS-07 | Contratos versionados y probados | ADR-0003 | `TelemetryV1`, esquemas | R-98, R-99 | ✅ |
 | RAS-08 | Arranque y apagado ordenados, sin procesos residuales | ADR-0007 | `ProcessSupervisor`, Job Object, `VideoSubsystem::stopAll` | R-72, R-140 | ✅ |
 | RAS-09 | Núcleo sin interfaz con pruebas unitarias | ADR-0001 | `buho_core` | R-104 (97,1 %), `core_dependencies` | ✅ |
-| RAS-10 | Distribución legalmente posible | ADR-0010 | `THIRD_PARTY_NOTICES.md`, SBOM | R-137 | ⏳ licencia sin decidir |
+| RAS-10 | Distribución legalmente posible | ADR-0010 | `THIRD_PARTY_NOTICES.md`, SBOM | R-137 | ✅ GPL-3.0-or-later en `LICENSE` y en el instalador; ⏳ validación jurídica |
 
 ## 4. Decisiones
 
@@ -62,7 +62,7 @@ enlace de radio y el control del vuelo (no hay comandos hacia el cohete).
 ```mermaid
 flowchart LR
     COH["Cohete<br/>(computador de vuelo)"] -->|radio, trama de 17 campos| RAD["Radio USB-serie"]
-    RAD -->|COMx, 115200 8N1| APP["BUHO_CURRU<br/>(GUI_FRECCIA.exe)"]
+    RAD -->|COMx, 115200 8N1| APP["BUHO_CURRU<br/>(BUHO_CURRU_XAE_003.exe)"]
     CAM["4 cámaras"] -->|UDP 5600–5603<br/>MPEG-TS| APP
     OP["Operador"] <--> APP
     APP -->|sesiones y grabaciones| FS[("Disco<br/>%LOCALAPPDATA%\BUHO_CURRU")]
@@ -75,7 +75,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph PC["Equipo de operación (Windows)"]
-        APP["GUI_FRECCIA.exe (Qt 6.7.3)<br/>adquisición · sesión · interfaz · video"]
+        APP["BUHO_CURRU_XAE_003.exe (Qt 6.7.3)<br/>adquisición · sesión · interfaz · video"]
         FF["ffmpeg.exe ×4<br/>(uno por cámara)"]
         VIS["FRECCIA_XAE.exe<br/>(Python congelado)"]
         MAP["Mapa offline<br/>python main.py + TileServer-GL (Node)"]
@@ -108,7 +108,7 @@ flowchart BT
     APPL["buho_app<br/>(Widgets, Charts, DataVis, OpenGL)"] --> STO
     APPL --> PROC
     APPL --> CORE
-    EXE["GUI_FRECCIA"] --> APPL
+    EXE["BUHO_CURRU_XAE_003"] --> APPL
     EXE --> SER
     EXE --> PUB
     EXE --> LOG
@@ -138,7 +138,7 @@ Detalle en el [SDD §2](SDD.md#2-hilos). Medido: con la interfaz bloqueada 5 s, 
 
 | Modalidad | Contenido | Estado |
 |---|---|---|
-| Instalador Windows (por usuario) y ZIP | Aplicación, DLL de Qt y MinGW, visor congelado, licencias y SBOM | ✅ generado y verificado en este equipo ([manual](../08-Deployment/Main_Executable.md)); publicación bloqueada por ADR-0010 |
+| Instalador Windows (por usuario) y ZIP | Aplicación, DLL de Qt y MinGW, visor congelado, licencias y SBOM | ✅ generado y verificado en este equipo ([manual](../08-Deployment/Main_Executable.md)); sin firma Authenticode; sin publicar como release |
 | Docker (desarrollo) | TileServer-GL y backend del mapa (waitress) | ⚠️ validado con `docker compose config`, sin arrancar ([Documento 14](../08-Deployment/Develop_Docker_Plan.md)) |
 
 ### 5.7 Seguridad

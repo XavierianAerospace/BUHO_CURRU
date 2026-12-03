@@ -15,8 +15,9 @@
   SOURCE_DATE_EPOCH es la fecha del commit: con el mismo commit y las mismas
   herramientas, los binarios salen iguales (ver Test_Results, Etapa 6).
 
-  La licencia del proyecto no está decidida (ADR-0010): los paquetes son para uso
-  interno y no deben publicarse.
+  Licencia del proyecto: GPL-3.0-or-later (LICENSE; ADR-0010). Quien reciba el
+  paquete tiene derecho al código fuente correspondiente: publíquelo junto al
+  paquete (el commit va en el SBOM).
 
 .PARAMETER WithViewer
   Incluye el visor FRECCIA_XAE congelado en viewers/FRECCIA_XAE.
@@ -28,6 +29,20 @@
   Ruta de ISCC.exe si no está en las ubicaciones habituales de Inno Setup 6.
 .PARAMETER Preset
   Preset de CMake: win-package (Qt en C:\Qt) o ci-package (la CI).
+.PARAMETER SignThumbprint
+  Firma Authenticode (opcional) con el certificado de firma de código de ese
+  huella (SHA-1) del almacén del usuario. Por defecto, $env:BUHO_SIGN_THUMBPRINT.
+.PARAMETER SignPfx
+  Firma (opcional) con un archivo .pfx; la contraseña, si la tiene, solo por
+  $env:BUHO_SIGN_PFX_PASSWORD. Por defecto, $env:BUHO_SIGN_PFX.
+.PARAMETER SignTool
+  Ruta de signtool.exe (Windows SDK) si no está en Windows Kits\10\bin.
+
+  Sin certificado no se firma nada y la aplicación funciona igual: la firma
+  solo evita el aviso de Windows SmartScreen. El certificado tiene que emitirlo
+  una autoridad de certificación (o la institución); uno autofirmado no quita el
+  aviso en otros equipos. Firmar cambia los binarios: un paquete firmado ya no
+  es idéntico bit a bit al de otro clon.
 
 .EXAMPLE
   powershell -File tools/package_windows.ps1 -WithViewer
@@ -38,8 +53,14 @@ param(
     [string]$OutDir = "",
     [string]$Iscc = "",
     [string]$Python = "python",
-    [string]$Preset = "win-package"
+    [string]$Preset = "win-package",
+    [string]$SignThumbprint = $env:BUHO_SIGN_THUMBPRINT,
+    [string]$SignPfx = $env:BUHO_SIGN_PFX,
+    [string]$SignTool = "",
+    [string]$SignTimestampUrl = "http://timestamp.digicert.com"
 )
+# Nombre de los paquetes: CPACK_PACKAGE_FILE_NAME de cmake/BuhoPackaging.cmake.
+$packageBase = "BUHO_CURRU_XAE_003"
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -68,6 +89,29 @@ if (-not $Iscc) {
     }
 }
 if (-not $Iscc -or -not (Test-Path $Iscc)) { throw "No se encontró ISCC.exe (Inno Setup 6); use -Iscc" }
+
+# --- Firma Authenticode (opcional) ----------------------------------------------
+$sign = [bool]($SignThumbprint -or $SignPfx)
+if ($sign) {
+    if (-not $SignTool) {
+        $SignTool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+    }
+    if (-not $SignTool -or -not (Test-Path $SignTool)) { throw "Se pidió firmar, pero no se encontró signtool.exe (Windows SDK); use -SignTool" }
+    if ($SignPfx -and -not (Test-Path $SignPfx)) { throw "No existe el certificado $SignPfx" }
+}
+function Invoke-Sign([string[]]$files) {
+    $signArgs = @("sign", "/fd", "SHA256", "/tr", $SignTimestampUrl, "/td", "SHA256")
+    if ($SignThumbprint) { $signArgs += @("/sha1", $SignThumbprint) }
+    else {
+        $signArgs += @("/f", $SignPfx)
+        if ($env:BUHO_SIGN_PFX_PASSWORD) { $signArgs += @("/p", $env:BUHO_SIGN_PFX_PASSWORD) }
+    }
+    & $SignTool @signArgs @files
+    if ($LASTEXITCODE -ne 0) { throw "Falló la firma de: $($files -join ', ')" }
+    & $SignTool verify /pa /q @files
+    if ($LASTEXITCODE -ne 0) { throw "La firma no se verifica: $($files -join ', ')" }
+}
 
 $work = Join-Path $root "out\package-work"
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
@@ -108,7 +152,7 @@ if ($WithViewer) {
     # ISCC no abre rutas de 260 caracteres o más (MAX_PATH) y el visor tiene
     # rutas relativas de más de 100: se comprueba antes de compilar.
     $version = ([regex]::Match((Get-Content (Join-Path $root "CMakeLists.txt") -Raw), "project\([^)]*VERSION\s+([0-9.]+)")).Groups[1].Value
-    $stage = Join-Path $root "out\build\$Preset\_CPack_Packages\win64\INNOSETUP\BUHO_CURRU-$version-win64\viewers\FRECCIA_XAE"
+    $stage = Join-Path $root "out\build\$Preset\_CPack_Packages\win64\INNOSETUP\$packageBase-$version-win64\viewers\FRECCIA_XAE"
     $longest = (Get-ChildItem $viewer -Recurse -File | ForEach-Object { $_.FullName.Length - $viewer.Length } | Measure-Object -Maximum).Maximum
     if ($stage.Length + $longest -ge 260) {
         throw ("La ruta más larga del paquete tendría {0} caracteres (límite 259 de Inno Setup). Clone el repositorio en una carpeta más corta (raíz de {1} caracteres)." -f ($stage.Length + $longest), $root.Length)
@@ -120,12 +164,23 @@ $build = Join-Path $root "out\build\$Preset"
 if (Test-Path $build) { Remove-Item -Recurse -Force $build }
 Invoke-Step "Configurar ($Preset)" { cmake --preset $Preset }
 Invoke-Step "Compilar" { cmake --build --preset $Preset }
+if ($sign) {
+    # Antes de CPack: el instalador y el ZIP copian los ejecutables ya firmados.
+    $exes = @((Join-Path $build "$packageBase.exe"), (Join-Path $build "buho_data.exe"))
+    if ($WithViewer) { $exes += (Join-Path $env:BUHO_VIEWER_DIST_DIR "FRECCIA_XAE.exe") }
+    Write-Host "==> Firmar ejecutables"
+    Invoke-Sign $exes
+}
 Invoke-Step "Paquetes (Inno Setup y ZIP)" { cpack --preset $Preset -D "CPACK_INNOSETUP_EXECUTABLE=$Iscc" }
 
 # --- 3. Salida y hashes ----------------------------------------------------------
 New-Item -ItemType Directory -Force $OutDir | Out-Null
-$artifacts = Get-ChildItem $build -File | Where-Object { $_.Name -match "^BUHO_CURRU-.*\.(exe|zip)$" }
+$artifacts = @(Get-ChildItem $build -File | Where-Object { $_.Name -match "^$packageBase-.*\.(exe|zip)$" })
 if ($artifacts.Count -eq 0) { throw "CPack no generó paquetes en $build" }
+if ($sign) {
+    Write-Host "==> Firmar el instalador"
+    Invoke-Sign @($artifacts | Where-Object { $_.Extension -eq ".exe" } | ForEach-Object { $_.FullName })
+}
 $lines = @()
 foreach ($a in $artifacts) {
     Copy-Item $a.FullName $OutDir -Force

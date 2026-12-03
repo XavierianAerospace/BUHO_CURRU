@@ -16,7 +16,7 @@
 | `buho_logging` | `AppLog` y `LogFiles` (registros con rotación) | Qt Core |
 | `buho_process` | `ProcessSupervisor` (procesos externos, Job Object) | `buho_logging`, Qt Core |
 | `buho_app` | Interfaz, coordinación (`WindowManager`, `SensorManager`, `AcquisitionWorker`), video, autodiagnóstico | todo lo anterior salvo `buho_serial` y `buho_publish`, Qt Widgets, Charts, Data Visualization, OpenGL |
-| `GUI_FRECCIA` | `main.cpp`: raíz de composición | `buho_app`, `buho_serial`, `buho_publish`, `buho_logging` |
+| `BUHO_CURRU_XAE_003` | `main.cpp`: raíz de composición | `buho_app`, `buho_serial`, `buho_publish`, `buho_logging` |
 | `buho_data` | Herramienta de línea de órdenes (reproceso, conversión, exportación) | `buho_storage` |
 
 La regla de dependencias del núcleo (solo biblioteca estándar, QtCore y el propio núcleo) la comprueba

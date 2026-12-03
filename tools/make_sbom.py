@@ -1,7 +1,7 @@
 """SBOM CycloneDX 1.5 de una carpeta instalada (Etapa 6; SEG-02, SEG-08).
 
 Uso (lo llama `cmake --install` / CPack, ver cmake/BuhoPackaging.cmake):
-    python tools/make_sbom.py --root <carpeta> --version 0.6.0 --commit <hash>
+    python tools/make_sbom.py --root <carpeta> --version 2.0.0 --commit <hash>
         --qt-version 6.7.3 [--python-lock Source_Py/requirements.lock.txt] --out sbom.cdx.json
 
 Contenido:
@@ -101,7 +101,8 @@ def main(argv=None) -> int:
         print(f"No existe la carpeta {args.root}", file=sys.stderr)
         return 2
     app = {"type": "application", "name": "BUHO_CURRU", "version": args.version,
-           "licenses": [{"license": {"name": "PENDIENTE (ADR-0010): sin licencia decidida"}}]}
+           "licenses": [{"expression": "GPL-3.0-or-later"}],
+           "copyright": "Copyright (C) 2026 Semillero XavierianAerospace"}
     if args.commit:
         app["properties"] = [{"name": "buho:git-commit", "value": args.commit}]
     metadata = {"component": app, "tools": {"components": [{"type": "application", "name": "tools/make_sbom.py"}]}}

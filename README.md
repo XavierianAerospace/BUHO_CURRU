@@ -1,6 +1,6 @@
 # BUHO_CURRU
 
-Estación de tierra de telemetría de XavierianAerospace (antes *Atenea_UI*). Aplicación de escritorio Qt 6 / C++17 (`GUI_FRECCIA.exe`) que:
+Estación de tierra de telemetría de XavierianAerospace (antes *Atenea_UI*). Aplicación de escritorio Qt 6 / C++17 (`BUHO_CURRU_XAE_003.exe`, versión 2.0.0) que:
 
 - lee tramas CSV por puerto serie (115200 8N1),
 - las valida y marca los valores dudosos sin corregirlos, guarda cada sesión completa (bitácora cruda y muestras) y las grafica en 2D y 3D,
@@ -32,7 +32,7 @@ cmake --preset win-release
 cmake --build --preset win-release
 ```
 
-El ejecutable queda en `out\build\win-release\GUI_FRECCIA.exe`. Para depuración use `win-debug`. Los presets fijan el compilador MinGW 11.2 de Qt, así que otro `g++` en el `PATH` no interfiere.
+El ejecutable queda en `out\build\win-release\BUHO_CURRU_XAE_003.exe`. Para depuración use `win-debug`. Los presets fijan el compilador MinGW 11.2 de Qt, así que otro `g++` en el `PATH` no interfiere.
 
 **Qt instalado en otra ruta:** cree un `CMakeUserPresets.json` en la raíz (Git lo ignora):
 
@@ -62,7 +62,7 @@ El ejecutable queda en `out\build\win-release\GUI_FRECCIA.exe`. Para depuración
 - **Tema y avisos:** tema oscuro (por defecto) o claro (`ui.theme`, o el botón de la cabecera, que lo guarda). Los fallos (puerto serie, escritura, reproducción, configuración, procesos) aparecen en una franja de avisos con su acción sugerida y se reconocen allí o en Diagnóstico. Las calibraciones, que aún no hacen nada, solo se muestran con `ui.showCalibration`.
 - **Video:** hace falta `ffmpeg.exe`. Se busca en la variable `FRECCIA_FFMPEG_PATH`, en el `PATH`, junto al ejecutable y en `C:/ffmpeg/bin`.
 - **Puerto serie:** al pulsar «Iniciar» se intenta abrir el puerto configurado (`serial.port`; por defecto `COM3`). Si no abre, o si el dispositivo se desconecta, se reintenta solo cada 1, 2, 4 y luego 8 s; el indicador COM de la ventana de gráficas muestra «abriendo», «reconectando» o el puerto abierto. El puerto se cambia con la acción de configuración COM de la barra superior, desde cualquier ventana, y la elección se guarda para el próximo arranque. La lectura corre en un hilo propio: la interfaz no la frena.
-- **Configuración:** valores por defecto en [`config/defaults.json`](config/defaults.json), descritos en el esquema [`config/config.schema.json`](config/config.schema.json). Cada usuario puede cambiar cualquier clave en `%APPDATA%\BUHO_CURRU\config.json` (solo las que cambian), y la app y los visores Python leen ese mismo archivo. Por orden de prioridad, encima del archivo se aplican las variables de entorno de la tabla y los argumentos `--set clave=valor` (p. ej. `GUI_FRECCIA.exe --set serial.port=COM5`); `--config <ruta>` usa otro archivo. Una clave desconocida, de otro tipo o fuera de rango se ignora con un aviso en el registro.
+- **Configuración:** valores por defecto en [`config/defaults.json`](config/defaults.json), descritos en el esquema [`config/config.schema.json`](config/config.schema.json). Cada usuario puede cambiar cualquier clave en `%APPDATA%\BUHO_CURRU\config.json` (solo las que cambian), y la app y los visores Python leen ese mismo archivo. Por orden de prioridad, encima del archivo se aplican las variables de entorno de la tabla y los argumentos `--set clave=valor` (p. ej. `BUHO_CURRU_XAE_003.exe --set serial.port=COM5`); `--config <ruta>` usa otro archivo. Una clave desconocida, de otro tipo o fuera de rango se ignora con un aviso en el registro.
 
 Variables de entorno opcionales:
 
@@ -105,7 +105,7 @@ La CI de GitHub ([`.github/workflows/ci-windows.yml`](.github/workflows/ci-windo
 powershell -File tools/package_windows.ps1 -WithViewer
 ```
 
-Genera en `out/package/` el instalador (Inno Setup, por usuario, sin administrador) y el ZIP portable, con `SHA256SUMS.txt`; cada paquete lleva `licenses/` con los avisos de terceros y el SBOM. Necesita Inno Setup 6 y Python 3.13 (para el visor y el SBOM). `packaging/windows/verify_install.ps1 -Installer <exe>` instala, comprueba y desinstala. `GUI_FRECCIA --self-test=<archivo>` comprueba una instalación sin abrir ventanas. ffmpeg y el mapa offline no van en el paquete. **Uso interno**: la licencia del proyecto está sin decidir (ADR-0010). Los servicios del mapa en contenedores (solo desarrollo) están en `deployment/docker/`.
+Genera en `out/package/` el instalador (Inno Setup, por usuario, sin administrador) y el ZIP portable, con `SHA256SUMS.txt`; cada paquete lleva `licenses/` con los avisos de terceros y el SBOM. Necesita Inno Setup 6 y Python 3.13 (para el visor y el SBOM). `packaging/windows/verify_install.ps1 -Installer <exe>` instala, comprueba y desinstala. `BUHO_CURRU_XAE_003 --self-test=<archivo>` comprueba una instalación sin abrir ventanas. ffmpeg y el mapa offline no van en el paquete. El instalador muestra la licencia del proyecto antes de instalar. No está firmado: Windows SmartScreen puede avisar la primera vez ([manual de instalación](docs/08-Deployment/Main_Executable.md)). Los servicios del mapa en contenedores (solo desarrollo) están en `deployment/docker/`.
 
 ## Herramientas de datos
 
@@ -152,4 +152,6 @@ El prototipo «Atenea» (`src/*.cpp`, `include/`, `data/gps_log.csv`), que no se
 
 ## Licencia
 
-Pendiente de decisión ([ADR-0010](docs/02-Architecture/ADRs.md)). Qt Charts, Qt Data Visualization y PyQt6 se distribuyen bajo GPLv3 o licencia comercial; hasta resolverlo, no distribuya binarios.
+Copyright (C) 2026 Semillero XavierianAerospace.
+
+Este programa es software libre: puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General de GNU, versión 3 o (a su elección) cualquier versión posterior (**GPL-3.0-or-later**), publicada por la Free Software Foundation. Se distribuye SIN NINGUNA GARANTÍA. El texto completo está en [`LICENSE`](LICENSE) y la decisión en [ADR-0010](docs/02-Architecture/ADRs.md#adr-0010). Quien reciba un binario tiene derecho al código fuente correspondiente: el commit de cada paquete va en su SBOM (`licenses/sbom.cdx.json`). Las licencias de terceros (Qt Charts y Data Visualization, PyQt6, CesiumJS, Leaflet y los datos de OpenStreetMap) están en [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). **Validación jurídica pendiente.**

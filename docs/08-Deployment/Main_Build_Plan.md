@@ -6,7 +6,7 @@
 > # Paquetes (con el visor congelado; las dependencias se instalan desde su bloqueo con hashes)
 > powershell -File tools/package_windows.ps1 -WithViewer
 > # Verificación: instala por usuario, compara con el SBOM, autodiagnóstico con PATH mínimo, desinstala
-> powershell -File packaging/windows/verify_install.ps1 -Installer out/package/BUHO_CURRU-0.6.0-win64.exe
+> powershell -File packaging/windows/verify_install.ps1 -Installer out/package/BUHO_CURRU_XAE_003-2.0.0-win64.exe
 > ```
 >
 > Requisitos: Qt 6.7.3 MinGW en `C:\Qt` (o el preset `ci-package` con las rutas de la CI), Inno Setup 6, Python 3.13 y, con `-WithViewer`, acceso a PyPI o `-FindLinks` con las ruedas. **Límite:** la raíz del repositorio no puede pasar de unos 55 caracteres (Inno Setup y MAX_PATH; el script lo comprueba). La aplicación instalada se comprueba con `GUI_FRECCIA --self-test=<archivo>`.
@@ -54,7 +54,7 @@
 | CPack generadores `INNOSETUP` y `ZIP` | Instalador y portable | Disponibles en CMake 3.30.5 instalado (`cpack --help`) |
 | PyInstaller *onedir* | Sidecars Python (transitorio) | Ya usado por el proyecto (en modo `--onefile`, a cambiar) |
 | Nuitka | Alternativa a PyInstaller | Evaluar solo si el arranque del sidecar es problemático |
-| Firma Authenticode (`signtool`) | Reputación SmartScreen | Requiere certificado (decisión de la institución) |
+| Firma Authenticode (`signtool`) | Reputación SmartScreen | Opcional en `package_windows.ps1` (`BUHO_SIGN_THUMBPRINT` o `BUHO_SIGN_PFX`); requiere un certificado de la institución, sin probar |
 
 ## 3. Gestión de servicios internos
 
@@ -100,8 +100,8 @@ Prerrequisitos verificados en la máquina auditada: Qt 6.7.3 (`mingw_64`), MinGW
 
 # 3) Desplegar (equivalente actual; en la Etapa 6 lo hará `cmake --install` + script de deploy de Qt)
 New-Item -ItemType Directory -Force out\stage | Out-Null
-Copy-Item out\build\win-release\GUI_FRECCIA.exe out\stage\
-& "C:\Qt\6.7.3\mingw_64\bin\windeployqt.exe" --release --no-translations --compiler-runtime out\stage\GUI_FRECCIA.exe
+Copy-Item out\build\win-release\BUHO_CURRU_XAE_003.exe out\stage\
+& "C:\Qt\6.7.3\mingw_64\bin\windeployqt.exe" --release --no-translations --compiler-runtime out\stage\BUHO_CURRU_XAE_003.exe
 
 # 4) (Etapa 6) Empaquetar
 # & "C:\Qt\Tools\CMake_64\bin\cpack.exe" --config out\build\win-release\CPackConfig.cmake -G "INNOSETUP;ZIP"
@@ -113,7 +113,7 @@ Notas: el `PATH` de la sesión debe tener primero `C:\Qt\Tools\mingw1120_64\bin`
 
 | Control | Acción |
 |---|---|
-| Licencias | Resolver ADR-0010; incluir `LICENSE`, `THIRD_PARTY_NOTICES.md` (Qt, FFmpeg, Cesium Apache-2.0 + NOTICE, Leaflet, Python y paquetes) |
+| Licencias | ✅ ADR-0010 resuelto (GPL-3.0-or-later); `LICENSE`, `THIRD_PARTY_NOTICES.md` (Qt, FFmpeg, Cesium Apache-2.0 + NOTICE, Leaflet, Python y paquetes) |
 | Integridad | SHA-256 de cada artefacto publicado en el release |
 | Versiones fijadas | Qt, FFmpeg, Python, paquetes (lock con hashes) |
 | Dependencias vulnerables | `pip-audit`, revisión de avisos de FFmpeg y Qt en cada release |

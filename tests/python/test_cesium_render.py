@@ -46,6 +46,7 @@ const Cesium = {
   UrlTemplateImageryProvider: class {
     constructor(o) {
       this.url = o.url;
+      created.credit = o.credit;
       this.errorEvent = { addEventListener: fn => { created.tileListeners.push(fn); } };
     }
   },
@@ -103,6 +104,8 @@ console.log(JSON.stringify({
   samples: samples.length,
   oldest: Math.min(...samples),
   tile,
+  credit: created.credit || null,
+  creditDisplay: created.viewer.cesiumWidget.creditContainer.style.display || null,
 }));
 """
 
@@ -149,3 +152,12 @@ def test_missing_tiles_are_shown_on_the_page(node, tmp_path):
     assert "TileServer-GL" in tile["text"] and "127.0.0.1:8080" in tile["text"]
     assert tile["rendered"]
     assert tile["consoleErrors"] == 1
+
+
+def test_map_attribution_is_visible(node, tmp_path):
+    # SEG-02: los datos del mapa (OpenStreetMap, ODbL; OpenMapTiles/MapTiler)
+    # exigen atribución visible; antes se ocultaba el contenedor de créditos.
+    r = run_harness(node, tmp_path)
+    assert r["creditDisplay"] != "none"
+    assert "OpenStreetMap contributors" in r["credit"]
+    assert "OpenMapTiles" in r["credit"]

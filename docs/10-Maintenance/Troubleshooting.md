@@ -15,7 +15,7 @@
 | Registro de los visores externos | `%LOCALAPPDATA%\BUHO_CURRU\logs\visor.log` y `mapa.log` |
 | Rotación de los registros | Al superar 10 MB, cada uno pasa a `.1` y se guardan 5 (`.1` a `.5`) |
 | Configuración del usuario | `%APPDATA%\BUHO_CURRU\config.json` ([referencia](../08-Deployment/Configuration.md)) |
-| Estado de la instalación | `GUI_FRECCIA.exe --self-test=informe.txt` (no abre ventanas; código 0 si no falta nada imprescindible) |
+| Estado de la instalación | `BUHO_CURRU_XAE_003.exe --self-test=informe.txt` (no abre ventanas; código 0 si no falta nada imprescindible) |
 
 ## 2. Avisos de la aplicación
 

@@ -72,13 +72,39 @@ la salida de texto puede no llegar a la consola: use `-o archivo.txt,txt` o `-o 
 
 ```powershell
 powershell -File tools/package_windows.ps1 -WithViewer
-powershell -File packaging/windows/verify_install.ps1 -Installer out/package/BUHO_CURRU-0.6.0-win64.exe
+powershell -File packaging/windows/verify_install.ps1 -Installer out/package/BUHO_CURRU_XAE_003-2.0.0-win64.exe
 ```
 
 El primero genera el instalador, el ZIP y `SHA256SUMS.txt` en `out/package/`; el segundo instala, comprueba
 contra el SBOM, ejecuta el autodiagnóstico con un PATH mínimo y desinstala. La raíz del repositorio no puede pasar
-de unos 55 caracteres (Inno Setup y MAX_PATH). Los paquetes son internos mientras ADR-0010 siga abierto. Detalle:
+de unos 55 caracteres (Inno Setup y MAX_PATH). La versión sale de `project()` en `CMakeLists.txt`. Detalle:
 [Documento 13](../08-Deployment/Main_Build_Plan.md).
+
+### Firma (opcional)
+
+Sin firma la aplicación funciona igual; Windows SmartScreen avisa al abrir el instalador. Con un certificado de
+firma de código (de una autoridad de certificación o de la institución; uno autofirmado no quita el aviso en otros
+equipos) y `signtool.exe` del Windows SDK, el script firma `BUHO_CURRU_XAE_003.exe`, `buho_data.exe` y el visor antes
+de empaquetar, y después el instalador, con sello de tiempo, y comprueba cada firma:
+
+```powershell
+$env:BUHO_SIGN_THUMBPRINT = "<huella SHA-1 del certificado en el almacén del usuario>"
+powershell -File tools/package_windows.ps1 -WithViewer
+```
+
+Con un `.pfx`: `BUHO_SIGN_PFX` (ruta) y, si tiene, `BUHO_SIGN_PFX_PASSWORD`. La contraseña no se acepta como
+parámetro para que no quede en el historial. Un paquete firmado no es idéntico bit a bit al de otro clon. El
+desinstalador que genera Inno Setup no se firma. **Sin probar con un certificado real** (no hay ninguno).
+
+### Equipo limpio (Windows Sandbox)
+
+```powershell
+powershell -File tools/sandbox_verify.ps1 -Installer out/package/BUHO_CURRU_XAE_003-2.0.0-win64.exe
+```
+
+Ejecuta `verify_install.ps1` en un Windows desechable sin red, sin Qt, Python ni FFmpeg; el resultado queda en
+`out/sandbox/verify.log`. Requiere activar Windows Sandbox una vez, como administrador, y reiniciar:
+`Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -All`. **Sin ejecutar todavía.**
 
 ### Auditoría de dependencias Python
 
@@ -89,7 +115,8 @@ python -m pip_audit -r Source_Py/requirements.lock.txt --no-deps --disable-pip
 
 Igual con `Source_Files/PyWindow/requirements.lock.txt` y `deployment/docker/map-web/requirements.lock.txt`
 (bloqueos con todas las dependencias); `release-windows.yml` lo hace antes de empaquetar y se detiene si hay
-vulnerabilidades conocidas. No cubre Qt, MinGW, CesiumJS ni Leaflet.
+vulnerabilidades conocidas. No cubre Qt, MinGW, CesiumJS ni Leaflet. Las imágenes de `deployment/docker` se revisaron
+con trivy como contenedor ([Test_Results R-165](../09-Testing/Test_Results.md#12-licencia-versión-200-firma-docker-y-trivy-2026-12-03)).
 
 ## 6. Documentación
 

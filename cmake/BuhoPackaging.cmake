@@ -15,8 +15,8 @@
 # en video.ffmpegPath, FRECCIA_FFMPEG_PATH o el PATH), el mapa offline (necesita
 # TileServer-GL y un MBTiles de decenas de GB; ADR-0005) ni Python.
 #
-# La licencia del proyecto (ADR-0010) no está decidida: los paquetes son para
-# uso interno y no deben publicarse hasta resolverla.
+# Licencia del proyecto: GPL-3.0-or-later (LICENSE; ADR-0010). El paquete
+# lleva LICENSE en la raíz y el instalador la muestra antes de instalar.
 
 option(BUHO_DEPLOY_OPENGL_SW
     "Incluir opengl32sw.dll (OpenGL por software, unos 20 MB) para equipos sin controlador OpenGL 2.1"
@@ -25,7 +25,7 @@ set(BUHO_VIEWER_DIST_DIR "" CACHE PATH
     "Carpeta onedir de PyInstaller del visor FRECCIA_XAE (con FRECCIA_XAE.exe); vacía = no se incluye")
 
 # --- Ejecutables -------------------------------------------------------------
-install(TARGETS GUI_FRECCIA buho_data
+install(TARGETS BUHO_CURRU_XAE_003 buho_data
     RUNTIME DESTINATION .
     BUNDLE DESTINATION .)
 
@@ -50,7 +50,7 @@ string(REPLACE ";" " " BUHO_DEPLOY_OPTIONS_TEXT "${BUHO_DEPLOY_OPTIONS}")
 install(CODE "
     set(prefix \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
     if(EXISTS \"${BUHO_WINDEPLOYQT}\")
-        foreach(exe GUI_FRECCIA.exe buho_data.exe)
+        foreach(exe BUHO_CURRU_XAE_003.exe buho_data.exe)
             execute_process(
                 COMMAND \"${BUHO_WINDEPLOYQT}\" ${BUHO_DEPLOY_OPTIONS_TEXT} --dir \"\${prefix}\" \"\${prefix}/\${exe}\"
                 RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
@@ -70,6 +70,7 @@ if(BUHO_VIEWER_DIST_DIR)
 endif()
 
 # --- Avisos de terceros y SBOM -----------------------------------------------------
+install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" DESTINATION . RENAME LICENSE.txt)
 install(FILES "${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.md" DESTINATION licenses)
 # Textos de licencia de lo que despliega windeployqt, tomados de la instalación
 # de Qt y del toolchain (THIRD_PARTY_NOTICES.md §1).
@@ -115,26 +116,28 @@ else()
 endif()
 
 # --- CPack: Inno Setup (por usuario, sin administrador) y ZIP --------------------
-set(CPACK_PACKAGE_NAME "BUHO_CURRU")
-set(CPACK_PACKAGE_VENDOR "BUHO_CURRU")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Estación de tierra de telemetría BUHO_CURRU")
+set(CPACK_PACKAGE_NAME "BUHO_CURRU_XAE_003")
+set(CPACK_PACKAGE_VENDOR "Semillero XavierianAerospace")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Estación de tierra de telemetría BUHO_CURRU con el decodificador y visor XAE")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "BUHO_CURRU")
-set(CPACK_PACKAGE_FILE_NAME "BUHO_CURRU-${PROJECT_VERSION}-win64")
-set(CPACK_PACKAGE_EXECUTABLES "GUI_FRECCIA" "BUHO_CURRU")
+set(CPACK_PACKAGE_FILE_NAME "BUHO_CURRU_XAE_003-${PROJECT_VERSION}-win64")
+set(CPACK_PACKAGE_EXECUTABLES "BUHO_CURRU_XAE_003" "BUHO_CURRU XAE")
 set(CPACK_GENERATOR "INNOSETUP;ZIP")
 set(CPACK_VERBATIM_VARIABLES ON)
 set(CPACK_STRIP_FILES OFF)
 # Inno Setup: instalación por usuario en %LOCALAPPDATA%\Programs (Documento 13
-# §4, SEG-12), 64 bits, sin página de licencia mientras ADR-0010 siga abierto.
+# §4, SEG-12), 64 bits, con la página de la licencia (GPL-3.0-or-later).
 set(CPACK_INNOSETUP_ARCHITECTURE "x64")
 set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
-set(CPACK_INNOSETUP_IGNORE_LICENSE_PAGE ON)
+# Inno Setup necesita la extensión .txt para mostrarla como texto.
+configure_file("${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_BINARY_DIR}/LICENSE.txt" COPYONLY)
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_BINARY_DIR}/LICENSE.txt")
 set(CPACK_INNOSETUP_IGNORE_README_PAGE ON)
 set(CPACK_INNOSETUP_INSTALL_ROOT "{autopf}")
 set(CPACK_INNOSETUP_SETUP_PrivilegesRequired "lowest")
 set(CPACK_INNOSETUP_SETUP_AppId "{{9B1F2C64-6E1B-4B57-9B47-3D5E0C3F7A21}")
 set(CPACK_INNOSETUP_SETUP_CloseApplications "yes")
-set(CPACK_INNOSETUP_SETUP_UninstallDisplayIcon "{app}\\GUI_FRECCIA.exe")
+set(CPACK_INNOSETUP_SETUP_UninstallDisplayIcon "{app}\\BUHO_CURRU_XAE_003.exe")
 set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER "BUHO_CURRU")
 include(CPack)

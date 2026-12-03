@@ -113,12 +113,12 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 ## ADR-0010
 
 **Título:** Licencia del proyecto
-**Estado:** Propuesto — **requiere decisión institucional y validación jurídica**
-**Implementación (Etapa 7, 2026-12-02):** Sin decidir: bloquea publicar los paquetes.
+**Estado:** Aceptado por el equipo (2026-12-03) — **validación jurídica pendiente**
+**Implementación (2026-12-03):** `LICENSE` (texto de la GPLv3) en la raíz y como `LICENSE.txt` en el paquete, página de licencia en el instalador, SBOM con `GPL-3.0-or-later` y el titular, `THIRD_PARTY_NOTICES.md` y atribución del mapa visible (`test_license.py`, `test_cesium_render.py`).
 **Contexto:** Sin `LICENSE`; dependencias GPLv3 (Qt Charts, Qt Data Visualization, PyQt6) (SEG-02).
 **Alternativas:** GPLv3; licencias comerciales de Qt/PyQt; sustituir módulos (QCustomPlot es GPL/comercial; PySide6 LGPL sustituye a PyQt6; Qt Graphs también requiere verificar licencia).
-**Decisión propuesta:** GPLv3 para el proyecto + PySide6 si se mantiene Python + `THIRD_PARTY_NOTICES.md` y SBOM en cada release.
-**Consecuencias:** + distribución legal sin costo; − el código fuente debe ofrecerse con los binarios.
+**Decisión:** GPL-3.0-or-later para el proyecto, titular «Semillero XavierianAerospace», con `THIRD_PARTY_NOTICES.md` y SBOM en cada paquete. PyQt6 (GPL-3.0) es compatible con esta licencia, así que el cambio a PySide6 deja de ser necesario por licencia (no se hizo).
+**Consecuencias:** + distribución sin costo de licencias; − quien reciba un binario tiene derecho al código fuente correspondiente (el commit va en el SBOM), y las obras derivadas que se distribuyan también son GPL.
 
 ## ADR-0011
 

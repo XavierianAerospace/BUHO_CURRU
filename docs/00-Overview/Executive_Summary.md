@@ -1,6 +1,6 @@
 # Documento 1 — Informe ejecutivo
 
-**Proyecto:** BUHO_CURRU (binario `GUI_FRECCIA`, visor `FRECCIA_XAE`) — estación de tierra de telemetría para cohete/vehículo de XavierianAerospace.
+**Proyecto:** BUHO_CURRU (binario `BUHO_CURRU_XAE_003`, antes `GUI_FRECCIA`; visor `FRECCIA_XAE`) — estación de tierra de telemetría para cohete/vehículo de XavierianAerospace.
 **Alcance:** ramas `develop` y `main` (remota y local), todo el árbol versionado, historial Git.
 **Fecha de la línea base:** 2026-11-20. **Estado:** Momento A (auditoría y diseño) completado. Momento B: dirección aprobada el 2026-11-21; **Etapas 0, 1, 2 y 3 ejecutadas en la rama `feature/modernizacion`** (la 2 y la 3, con pendientes de hardware, de datos reales y de validación con el equipo), sin fusionar en `develop` ni en `main` (ver §5 y [Test_Results §3–§6](../09-Testing/Test_Results.md)).
 
@@ -12,7 +12,7 @@
 
 ## 1. Qué es el sistema hoy (AS-IS)
 
-Una **aplicación de escritorio Qt 6 / C++17 monolítica** (`GUI_FRECCIA.exe`) que:
+Una **aplicación de escritorio Qt 6 / C++17 monolítica** (`GUI_FRECCIA.exe` en la auditoría) que:
 
 1. lee tramas CSV ASCII por **puerto serie** (115200 8N1),
 2. las limpia con un filtro estadístico y las guarda en **CSV** (cuatro formatos distintos),
@@ -85,12 +85,12 @@ Arquitectura real: **monolito no modular + procesos independientes acoplados por
 |---|---|
 | 1. Dirección arquitectónica | Aprobada. La modernización avanza en `feature/modernizacion` y no se fusiona hasta revisarla completa |
 | 2. Estrategia del mapa | Para la PoC de la Etapa 2, el usuario eligió el sidecar actual sin Docker (2026-11-22). La estrategia final de ADR-0005 (teselas raster y mapa embebido) sigue pendiente |
-| 3. Licencia | Pendiente. Bloquea la distribución de binarios (Etapa 6) |
+| 3. Licencia | Decidida (2026-12-03): GPL-3.0-or-later, titular Semillero XavierianAerospace (ADR-0010). Falta la validación jurídica |
 | 4. Ramas | Tags de línea base creados en local, sin publicar. El PR de sincronización de `main` queda aplazado: no tocar las ramas principales |
 | 5. Retirar artefactos del índice | Hecho en la rama (2.216 archivos; siguen en disco) |
 | 6. Exportación a Parquet (Etapa 3) | Pendiente: necesita una dependencia nueva (pyarrow o Apache Arrow) y descargarla. Sin autorización no se añadió; la exportación CSV de 17 columnas sí está |
 | 7. Ventana principal por defecto (Etapa 4) | Pendiente: la ventana por módulos está hecha y probada offscreen, pero sigue opcional (`ui.shell`) hasta probarla con los operadores. Decidir si pasa a ser la predeterminada tras esas sesiones |
-| 8. Numeración de versiones (Etapa 6) | Pendiente: los paquetes usan 0.6.0 como versión preliminar. Decidir el esquema (p. ej. SemVer) antes del primer paquete que se entregue |
+| 8. Numeración y nombre (Etapa 6) | Decididos (2026-12-03): versión 2.0.0 (la segunda de la aplicación) y ejecutable `BUHO_CURRU_XAE_003.exe` (BUHO_CURRU + XAE, el decodificador, + 003, tercera aplicación del Semillero) |
 
 ## 6. Limitaciones de esta auditoría
 

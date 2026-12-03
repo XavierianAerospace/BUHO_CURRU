@@ -62,7 +62,7 @@ def test_lock_rejects_two_versions_and_unknown_files(tmp_path):
 def staged(tmp_path):
     root = tmp_path / "stage"
     (root / "platforms").mkdir(parents=True)
-    (root / "GUI_FRECCIA.exe").write_bytes(b"exe")
+    (root / "BUHO_CURRU_XAE_003.exe").write_bytes(b"exe")
     (root / "Qt6Core.dll").write_bytes(b"core")
     (root / "Qt6Charts.dll").write_bytes(b"charts")
     (root / "libwinpthread-1.dll").write_bytes(b"wp")
@@ -80,7 +80,7 @@ def run_sbom(root, lockfile, out, monkeypatch, epoch=None):
         monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)
     else:
         monkeypatch.setenv("SOURCE_DATE_EPOCH", epoch)
-    args = ["--root", str(root), "--version", "0.6.0", "--commit", "abc123", "--qt-version", "6.7.3",
+    args = ["--root", str(root), "--version", "2.0.0", "--commit", "abc123", "--qt-version", "6.7.3",
             "--python-lock", str(lockfile), "--out", str(out)]
     assert sbom.main(args) == 0
     return json.loads(out.read_text(encoding="utf-8"))
@@ -92,7 +92,9 @@ def test_sbom_inventories_components_licenses_and_files(staged, tmp_path, monkey
     bom = run_sbom(root, lockfile, out, monkeypatch)
     assert bom["bomFormat"] == "CycloneDX" and bom["specVersion"] == "1.5"
     app = bom["metadata"]["component"]
-    assert app["version"] == "0.6.0"
+    assert app["version"] == "2.0.0"
+    assert app["licenses"] == [{"expression": "GPL-3.0-or-later"}]   # ADR-0010
+    assert "Semillero XavierianAerospace" in app["copyright"]
     assert {"name": "buho:git-commit", "value": "abc123"} in app["properties"]
     assert "timestamp" not in bom["metadata"]   # sin SOURCE_DATE_EPOCH: reproducible
     comps = {c["name"]: c for c in bom["components"]}
@@ -100,7 +102,7 @@ def test_sbom_inventories_components_licenses_and_files(staged, tmp_path, monkey
     assert comps["qt6-charts"]["licenses"][0]["expression"].startswith("GPL-3.0-only")   # no LGPL
     assert comps["winpthreads:libwinpthread-1.dll"]["licenses"][0]["license"]["id"] == "MIT"
     assert comps["numpy"]["purl"] == "pkg:pypi/numpy@2.4.6"
-    assert comps["GUI_FRECCIA.exe"]["hashes"][0]["content"] == sha(b"exe")
+    assert comps["BUHO_CURRU_XAE_003.exe"]["hashes"][0]["content"] == sha(b"exe")
     assert comps["platforms/qwindows.dll"]["hashes"][0]["content"] == sha(b"qw")
     assert "licenses/sbom.cdx.json" not in comps   # no se incluye a sí mismo
 

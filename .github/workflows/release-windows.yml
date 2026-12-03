@@ -1,9 +1,10 @@
 # Paquetes de Windows (Etapa 6; Documento 13): instalador Inno Setup y ZIP
 # portable con el visor congelado, SBOM y SHA256SUMS.txt.
 #
-# NO publica un release: la licencia del proyecto no está decidida (ADR-0010).
-# Los paquetes quedan como artefactos del workflow, para uso interno. Cuando se
-# resuelva, añadir aquí la creación del release con los mismos archivos.
+# Licencia del proyecto: GPL-3.0-or-later (ADR-0010). NO crea un release: la
+# rama no está fusionada y falta la validación jurídica. Los paquetes quedan como
+# artefactos del workflow; cuando se decida publicar, añadir aquí la creación del
+# release con los mismos archivos (y su código fuente, que la GPL exige ofrecer).
 #
 # Estado: escrito y revisado, sin ejecutar (la rama no se ha publicado).
 name: release-windows
@@ -70,7 +71,7 @@ jobs:
       - name: Subir paquetes
         uses: actions/upload-artifact@v4
         with:
-          name: BUHO_CURRU-windows
+          name: BUHO_CURRU_XAE_003-windows
           path: |
             out/package/*.exe
             out/package/*.zip

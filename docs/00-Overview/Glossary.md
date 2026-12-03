@@ -12,7 +12,8 @@
 | **ENU** | Sistema local Este-Norte-Arriba en metros respecto al punto de lanzamiento; propuesto para la vista de trayectoria. |
 | **Euler ZYX** | Convención aeroespacial yaw→pitch→roll (R = Rz·Ry·Rx). El visor Python aplica la inversa (COD-02). |
 | **FRECCIA_XAE** | Nombre del visor Python empaquetado y prefijo de títulos de ventana. |
-| **GUI_FRECCIA** | Nombre del ejecutable C++ (target de CMake). |
+| **BUHO_CURRU_XAE_003** | Nombre del ejecutable C++ (target de CMake) desde la versión 2.0.0: BUHO_CURRU (la estación de tierra), XAE (el decodificador y visor) y 003 (tercera aplicación del Semillero XavierianAerospace). |
+| **GUI_FRECCIA** | Nombre anterior del ejecutable (hasta la versión 2.0.0); aparece en los documentos de auditoría. |
 | **Hampel (filtro)** | Detector de atípicos basado en mediana y MAD; propuesto para **marcar** picos sin imputar. |
 | **HDOP** | Dilución horizontal de la precisión GNSS; adimensional (la UI lo rotula en "°"). |
 | **Imputación** | Sustituir un valor por otro estimado (la media, una constante). La limpieza actual imputa y persiste el resultado (DAT-01/04). |

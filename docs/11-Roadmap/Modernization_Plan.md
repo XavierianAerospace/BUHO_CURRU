@@ -244,7 +244,7 @@ Hallazgos de la etapa: REN-02, REN-05 y REN-07 resueltos en la rama (REN-07 sin 
 | Sidecar del mapa congelado o retirado | ⚠️ el visor FRECCIA_XAE se congela (onedir) y va en el paquete; el mapa offline no (necesita TileServer-GL y el MBTiles) |
 | Teselas raster | ⏳ ADR-0005 sin hacer |
 | Compose con perfiles | ⚠️ TileServer-GL y backend del mapa, validados con `docker compose config`, sin arrancar; perfiles sim, bridge, tiles y ci sin crear |
-| CI de release | ⚠️ `release-windows.yml` escrito, sin ejecutar; no publica release (ADR-0010) |
+| CI de release | ⚠️ `release-windows.yml` escrito, sin ejecutar; no publica release (la rama no está fusionada) |
 
 Hallazgos de la etapa: BLD-01, BLD-04 y REN-09 resueltos en la rama; DEP-01, DEP-02, SEG-02, SEG-08 y DKR-01 parciales; SEG-12 verificado (instalación por usuario sin elevación).
 

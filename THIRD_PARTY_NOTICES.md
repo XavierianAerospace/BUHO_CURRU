@@ -1,13 +1,13 @@
 # Avisos de terceros — BUHO_CURRU
 
-> **Borrador técnico, sin validación jurídica (SEG-02).** La licencia del propio
-> proyecto no está decidida (ADR-0010): los paquetes generados son para uso
-> interno y **no deben publicarse** hasta resolverla. Este inventario sale de los
+> **Borrador técnico, sin validación jurídica (SEG-02).** El propio proyecto se
+> distribuye bajo **GPL-3.0-or-later** (`LICENSE`, ADR-0010; Copyright (C) 2026
+> Semillero XavierianAerospace); el paquete lleva el texto en `LICENSE.txt`. Este inventario sale de los
 > archivos de licencia de las herramientas instaladas y de los metadatos de cada
 > paquete; el inventario exacto de cada paquete generado, con versiones y
 > SHA-256, está en `licenses/sbom.cdx.json` (CycloneDX).
 
-## 1. Aplicación (`GUI_FRECCIA.exe`, `buho_data.exe`)
+## 1. Aplicación (`BUHO_CURRU_XAE_003.exe`, `buho_data.exe`)
 
 | Componente | Versión | Licencia | Origen del dato | Texto en el paquete |
 |---|---|---|---|---|
@@ -22,7 +22,8 @@ Consecuencia práctica (a confirmar con asesoría jurídica): al enlazar Qt Char
 Qt Data Visualization, que no están bajo LGPL, distribuir la aplicación exige o
 bien una licencia compatible con la GPL-3.0 para el proyecto, o bien una
 licencia comercial de Qt, o bien sustituir esos módulos (DEP-03 propone Qt
-Graphs). Es la decisión de ADR-0010.
+Graphs). ADR-0010 eligió la primera: el proyecto es GPL-3.0-or-later, compatible
+con la GPL-3.0 de esos módulos.
 
 ## 2. Visor FRECCIA_XAE congelado (`viewers/FRECCIA_XAE`, opcional)
 

@@ -1,11 +1,19 @@
 # Registro de cambios
 
-Formato inspirado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El proyecto todavía no ha
-publicado ninguna versión: la numeración (0.6.0 es preliminar) y la licencia (ADR-0010) están pendientes. El
+Formato inspirado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). La rama prepara la
+versión 2.0.0, la segunda de la aplicación, bajo licencia GPL-3.0-or-later (ADR-0010); todavía no se ha publicado. El
 detalle de cada etapa, con sus mediciones, está en [Test_Results](docs/09-Testing/Test_Results.md) y el estado
 por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-la-modernización).
 
-## [Sin publicar] — rama `feature/modernizacion` (sin fusionar)
+## [2.0.0] — sin publicar, rama `feature/modernizacion` (sin fusionar)
+
+### Licencia, versión y nombre (2026-12-03)
+- Licencia GPL-3.0-or-later (Copyright (C) 2026 Semillero XavierianAerospace): `LICENSE` en la raíz y en el
+  paquete, página de licencia en el instalador y licencia en el SBOM.
+- Versión 2.0.0 (antes 0.6.0 preliminar).
+- El ejecutable pasa a llamarse `BUHO_CURRU_XAE_003.exe` (antes `GUI_FRECCIA.exe`); la carpeta de datos y la configuración
+  siguen en `BUHO_CURRU`, así que no se pierde nada al actualizar.
+- La atribución del mapa Cesium (OpenStreetMap, OpenMapTiles, MapTiler) vuelve a verse.
 
 ### Etapa 7 — Documentación (2026-12-02)
 - SAD, SDD (con inventario de clases generado), manual de usuario, manual de instalación, guía de desarrollo,

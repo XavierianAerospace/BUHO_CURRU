@@ -1,18 +1,18 @@
 # Manual de instalación (Windows)
 
-> Paquetes de la Etapa 6 (versión preliminar 0.6.0). **Uso interno**: la licencia del proyecto (ADR-0010) no
-> está decidida y los paquetes no deben publicarse. Cómo se generan: [Guía de desarrollo §5](../10-Maintenance/Development.md#5-paquetes-de-windows).
+> Versión 2.0.0. Licencia GPL-3.0-or-later (`LICENSE.txt` en el paquete; el instalador la muestra antes de
+> instalar). Cómo se generan: [Guía de desarrollo §5](../10-Maintenance/Development.md#5-paquetes-de-windows).
 > Lo comprobado está en [Test_Results R-140](../09-Testing/Test_Results.md#9-etapa-6--distribución-2026-12-02).
 
 ## 1. Qué hay en cada paquete
 
 | Archivo | Uso |
 |---|---|
-| `BUHO_CURRU-0.6.0-win64.exe` | Instalador (Inno Setup). Instala para el usuario actual, sin administrador, en `%LOCALAPPDATA%\Programs\BUHO_CURRU` |
-| `BUHO_CURRU-0.6.0-win64.zip` | La misma aplicación sin instalar: se descomprime y se ejecuta `GUI_FRECCIA.exe` |
+| `BUHO_CURRU_XAE_003-2.0.0-win64.exe` | Instalador (Inno Setup). Instala para el usuario actual, sin administrador, en `%LOCALAPPDATA%\Programs\BUHO_CURRU` |
+| `BUHO_CURRU_XAE_003-2.0.0-win64.zip` | La misma aplicación sin instalar: se descomprime y se ejecuta `BUHO_CURRU_XAE_003.exe` |
 | `SHA256SUMS.txt` | SHA-256 de los dos; compruébelo con `Get-FileHash <archivo> -Algorithm SHA256` |
 
-Contenido: `GUI_FRECCIA.exe` con las bibliotecas de Qt y del compilador, `buho_data.exe` (herramienta de datos),
+Contenido: `BUHO_CURRU_XAE_003.exe` con las bibliotecas de Qt y del compilador, `buho_data.exe` (herramienta de datos),
 `viewers\FRECCIA_XAE\` (visor de actitud y mapa, con su propio Python) y `licenses\` (avisos de terceros y el
 SBOM con el SHA-256 de cada archivo).
 
@@ -33,16 +33,18 @@ TileServer-GL y el archivo `.mbtiles`). Ver §6.
 Con la interfaz: doble clic en el instalador y siga los pasos. En silencio (por ejemplo, para varios equipos):
 
 ```powershell
-.\BUHO_CURRU-0.6.0-win64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
+.\BUHO_CURRU_XAE_003-2.0.0-win64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
 ```
 
 Se crea un acceso en el menú Inicio (carpeta BUHO_CURRU) y una entrada en «Aplicaciones instaladas». Windows
-puede mostrar el aviso de SmartScreen: el instalador **no está firmado** (sin certificado Authenticode).
+puede mostrar el aviso de SmartScreen: el instalador **no está firmado** (sin certificado Authenticode). El aviso
+no cambia nada de la aplicación: pulse «Más información» y «Ejecutar de todas formas». Para quitarlo hace falta
+firmar con un certificado de firma de código emitido por una autoridad de certificación ([Guía de desarrollo §5](../10-Maintenance/Development.md#5-paquetes-de-windows)).
 
 ## 4. Comprobar la instalación
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\BUHO_CURRU\GUI_FRECCIA.exe" --self-test=$env:TEMP\buho-self-test.txt
+& "$env:LOCALAPPDATA\Programs\BUHO_CURRU\BUHO_CURRU_XAE_003.exe" --self-test=$env:TEMP\buho-self-test.txt
 Get-Content $env:TEMP\buho-self-test.txt
 ```
 

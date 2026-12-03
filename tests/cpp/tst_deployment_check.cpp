@@ -1,5 +1,5 @@
 // Autodiagnóstico de la instalación (Etapa 6; Documento 13 §7): lo que
-// comprueba `GUI_FRECCIA --self-test` en el equipo donde se instala.
+// comprueba `BUHO_CURRU_XAE_003 --self-test` en el equipo donde se instala.
 #include "BuhoTestSupport.h"
 #include "DeploymentCheck.h"
 #include "core/config/AppConfig.h"

@@ -280,7 +280,7 @@ endif()
 set_tests_properties(tst_video_mailbox PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS "performance")
 
 # Autodiagnóstico de la instalación (Etapa 6): la lógica, con los recursos del
-# ejecutable, y el propio GUI_FRECCIA --self-test del árbol de compilación.
+# ejecutable, y el propio BUHO_CURRU_XAE_003 --self-test del árbol de compilación.
 qt_add_resources(BUHO_TEST_RESOURCES ${BUHO_ROOT}/resources.qrc)
 buho_add_qtest(tst_deployment_check
     SOURCES
@@ -294,7 +294,7 @@ target_include_directories(tst_deployment_check PRIVATE ${CMAKE_CURRENT_SOURCE_D
 set_tests_properties(tst_deployment_check PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_test(NAME app_self_test
-    COMMAND GUI_FRECCIA --self-test=${CMAKE_BINARY_DIR}/test-results/self-test.txt)
+    COMMAND BUHO_CURRU_XAE_003 --self-test=${CMAKE_BINARY_DIR}/test-results/self-test.txt)
 # Con su propia carpeta de datos y sin el archivo de configuración del usuario.
 set_tests_properties(app_self_test PROPERTIES LABELS "integration" ENVIRONMENT
     "QT_QPA_PLATFORM=offscreen;BUHO_DATA_DIR=${CMAKE_BINARY_DIR}/test-results/self-test-data;BUHO_CONFIG=${CMAKE_BINARY_DIR}/test-results/self-test-config.json")

@@ -49,6 +49,7 @@ Ayuda de cada herramienta: `python tools/<herramienta>.py --help`.
 |---|---|
 | `package_windows.ps1` | Instalador Inno Setup y ZIP portable con `SHA256SUMS.txt` ([guía de desarrollo §5](../docs/10-Maintenance/Development.md#5-paquetes-de-windows)) |
 | `lock_requirements.py` | Bloqueo de dependencias Python con el SHA-256 de cada archivo descargado |
+| `sandbox_verify.ps1` | Verificación del instalador en Windows Sandbox, un Windows limpio sin red ([guía de desarrollo §5](../docs/10-Maintenance/Development.md#5-paquetes-de-windows)) |
 | `make_sbom.py` | SBOM CycloneDX de una carpeta instalada (lo llama CPack) |
 | `check_docs.py` | Revisión cruzada: lo que citan los Markdown existe en el código |
 | `gen_config_doc.py`, `gen_design_system.py`, `gen_class_index.py`, `gen_pending.py` | Generan la referencia de configuración, el sistema de diseño, el inventario de clases del SDD y la deuda técnica; con `--check`, comprueban que están al día |
