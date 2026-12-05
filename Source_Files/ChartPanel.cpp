@@ -41,6 +41,9 @@ ChartPanel::ChartPanel(const ChartSpec& spec, Theme::Mode mode, QWidget* parent)
     setMinimumSize(150, 150);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setChart(m_chart);
+    // Después de setChart: el fondo se pinta en chart(), que antes era nulo, y la
+    // ventana 2D clásica quedaba con el fondo blanco de Qt Charts (UI-09).
+    applyTheme(m_mode);
 
     connect(this, &HoverChartView::hoverUpdate, this,
             [this](QPointF chartPos, QPoint, bool inside) { onHover(chartPos, inside); });
@@ -93,7 +96,6 @@ void ChartPanel::buildChart()
     m_badge->setZValue(10);
     m_badge->hide();
     connect(m_chart, &QChart::plotAreaChanged, this, [this](const QRectF&) { updateBadge(); });
-    applyTheme(m_mode);
 }
 
 void ChartPanel::applyTheme(Theme::Mode mode)

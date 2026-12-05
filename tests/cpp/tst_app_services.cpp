@@ -565,6 +565,20 @@ private slots:
         QVERIFY(received[0].mapa.script.isEmpty());
     }
 
+    // UI-09 (Windows Sandbox, 2026-12-05): en la ventana 2D clásica las gráficas
+    // salían con el fondo blanco por defecto de Qt Charts y el texto del tema
+    // oscuro (claro sobre blanco): el tema se aplicaba antes de setChart y el
+    // fondo no llegaba al QChart. En la ventana única lo tapaba un cambio de tema.
+    void chartPanelPaintsTheThemeBackgroundFromTheStart()
+    {
+        for (Theme::Mode mode : {Theme::Mode::Dark, Theme::Mode::Light}) {
+            ChartPanel panel(DashboardViewModel::charts().first(), mode);
+            const Theme::Palette& p = Theme::palette(mode);
+            QCOMPARE(panel.chart()->backgroundBrush().color(), p.surface);
+            QCOMPARE(panel.chart()->axes(Qt::Horizontal).first()->titleBrush().color(), p.text);
+        }
+    }
+
     // UI-08 (Windows Sandbox, 2026-12-05): con un mínimo explícito de 480×320 y el
     // resize(300, 150) de main.cpp, la ventana quedaba por debajo de lo que pide
     // su contenido y a 125 % se cortaban las opciones y los botones.
