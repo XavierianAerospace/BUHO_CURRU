@@ -31,7 +31,7 @@ a = Analysis(
     ],
     hookspath=[],
     hooksconfig={},
-    runtime_hooks=[],
+    runtime_hooks=[os.path.join(SPECPATH, 'rthook_opengl32sw.py')],   # OpenGL por software sin GPU (R-171)
     excludes=['tkinter'],
     noarchive=False,
     optimize=0,
