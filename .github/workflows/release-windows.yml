@@ -23,7 +23,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Instalar Qt 6.7.3 MinGW, MinGW 11.2 y Ninja
         uses: jurplel/install-qt-action@v4
@@ -47,7 +47,7 @@ jobs:
           "BUHO_CI_QT_DIR=$qt" >> $env:GITHUB_ENV
           "BUHO_CI_QT_TOOLS=$tools" >> $env:GITHUB_ENV
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
@@ -70,7 +70,7 @@ jobs:
         run: ./tools/package_windows.ps1 -WithViewer -Preset ci-package
 
       - name: Subir paquetes
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: BUHO_CURRU_XAE_003-windows
           path: |
