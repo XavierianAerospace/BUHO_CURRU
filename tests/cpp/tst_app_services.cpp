@@ -564,6 +564,41 @@ private slots:
         QCOMPARE(received[0].visor, QFileInfo(existing).absoluteFilePath());
         QVERIFY(received[0].mapa.script.isEmpty());
     }
+
+    // UI-08 (Windows Sandbox, 2026-12-05): con un mínimo explícito de 480×320 y el
+    // resize(300, 150) de main.cpp, la ventana quedaba por debajo de lo que pide
+    // su contenido y a 125 % se cortaban las opciones y los botones.
+    void startWindowIsNeverSmallerThanItsContent()
+    {
+        AppConfig config;
+        WindowManager windows;
+        windows.setConfig(&config);
+
+        // Como la abre main.cpp: sin resize, nada recortado.
+        InicioWindow inicio(&windows);
+        inicio.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&inicio));
+        // Casillas y botones tienen política vertical fija: su alto es el de sizeHint.
+        for (QAbstractButton* b : inicio.findChildren<QAbstractButton*>())
+            QVERIFY2(b->height() >= b->sizeHint().height() && b->width() >= b->minimumSizeHint().width(),
+                     qPrintable(QString("%1: %2×%3, necesita %4×%5; ventana %6×%7")
+                                    .arg(b->text()).arg(b->width()).arg(b->height())
+                                    .arg(b->minimumSizeHint().width()).arg(b->sizeHint().height())
+                                    .arg(inicio.width()).arg(inicio.height())));
+
+        // Ningún llamador puede dejarla por debajo del mínimo del contenido (el
+        // fallo era el ancho: 480 frente a ~550). El alto mínimo de Qt no cuenta
+        // el título con ajuste de línea (heightForWidth), así que ahí solo se
+        // exige el mínimo del layout.
+        InicioWindow pequena(&windows);
+        pequena.resize(300, 150);
+        pequena.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&pequena));
+        const QSize need = pequena.layout()->totalMinimumSize();
+        QVERIFY2(pequena.width() >= need.width() && pequena.height() >= need.height(),
+                 qPrintable(QString("ventana %1×%2, contenido %3×%4")
+                                .arg(pequena.width()).arg(pequena.height()).arg(need.width()).arg(need.height())));
+    }
 };
 
 QTEST_MAIN(TestAppServices)

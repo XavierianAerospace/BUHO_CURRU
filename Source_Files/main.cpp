@@ -254,8 +254,7 @@ int main(int argc, char *argv[]) {
     }
 
     InicioWindow inicio(windows);
-    inicio.resize(300, 150);
-    inicio.show();
+    inicio.show();   // tamaño del contenido (antes resize(300, 150), que la recortaba)
 
     QObject::connect(&inicio, &InicioWindow::iniciar, [&](const InicioWindow::Seleccion& sel) {
         const Servicios servicios = iniciarServicios(a, config, windows);

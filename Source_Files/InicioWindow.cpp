@@ -9,7 +9,8 @@
 InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(parent), m_wm(windows) {
     setWindowTitle("FRECCIA_XAE - Inicio");
     // UI-08 (Etapa 4): sin tamaño fijo en píxeles; el mínimo sale del contenido.
-    setMinimumSize(480, 320);
+    // Sin setMinimumSize: un mínimo explícito sustituye al del layout y dejaba
+    // recortar las opciones y los botones (visto en Windows Sandbox a 125 %).
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
 
     QLabel* titulo = new QLabel("Bienvenido a la estación de tierra del proyecto FRECCIA");
