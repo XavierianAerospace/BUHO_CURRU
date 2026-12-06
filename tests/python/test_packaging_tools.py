@@ -172,3 +172,14 @@ def test_sandbox_ui_mode_checks_smart_app_control_first():
     assert "<vGPU>Disable</vGPU>" in text               # con vGPU la sesión no llega a iniciarse
     assert "-r ExistingLogin" in text and "verify_ui.ps1" in text
     assert "sac_check.ps1" in text and "BLOQUEADO" in text
+
+
+def test_upgrade_removes_what_the_previous_version_left():
+    """R-176: actualizar desde 0.6.0 dejaba GUI_FRECCIA.exe y un acceso que lo abría."""
+    cmake = (ROOT / "cmake" / "BuhoPackaging.cmake").read_text(encoding="utf-8")
+    assert "packaging/windows/upgrade.iss" in cmake and "CPACK_INNOSETUP_EXTRA_SCRIPTS" in cmake
+    iss = (ROOT / "packaging" / "windows" / "upgrade.iss").read_text(encoding="utf-8")
+    assert "[InstallDelete]" in iss
+    for target in (r'"{app}\GUI_FRECCIA.exe"', r'"{group}\BUHO_CURRU.lnk"', r'"{app}\viewers\FRECCIA_XAE"'):
+        assert target in iss, target
+    assert "{localappdata}" not in iss and "{userappdata}" not in iss   # nunca los datos del usuario

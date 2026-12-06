@@ -140,4 +140,7 @@ set(CPACK_INNOSETUP_SETUP_AppId "{{9B1F2C64-6E1B-4B57-9B47-3D5E0C3F7A21}")
 set(CPACK_INNOSETUP_SETUP_CloseApplications "yes")
 set(CPACK_INNOSETUP_SETUP_UninstallDisplayIcon "{app}\\BUHO_CURRU_XAE_003.exe")
 set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER "BUHO_CURRU")
+# Al actualizar, borra lo que dejó una versión anterior (GUI_FRECCIA.exe de la 0.6.0,
+# su acceso y el visor anterior): Test_Results R-176.
+set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${CMAKE_SOURCE_DIR}/packaging/windows/upgrade.iss")
 include(CPack)
