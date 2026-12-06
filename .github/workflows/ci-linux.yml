@@ -55,6 +55,26 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --preset ci-linux
 
+      # Las anotaciones se ven sin iniciar sesión (el registro completo, no): cada
+      # prueba que falla se publica con sus líneas de fallo.
+      - name: Resumen de las pruebas C++ que fallan
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import re
+          from pathlib import Path
+          log = Path("out/build/ci-linux/Testing/Temporary/LastTest.log")
+          text = log.read_text(errors="replace") if log.exists() else ""
+          for block in re.split(r"\n-{20,}\n", text):
+              m = re.search(r'^\d+/\d+ Test: (\S+)', block, re.M)
+              if not m or "Test Passed" in block:
+                  continue
+              lines = [l.strip() for l in block.splitlines()
+                       if re.search(r"not ok|FAIL|Loc:|message:|wanted:|found:|actual|expected|Segmentation|Exception|error|QWARN", l)]
+              detail = " | ".join(lines[:12]).replace("%", "%25").replace("\n", " ")[:1500]
+              print(f"::error title=ctest {m.group(1)}::{detail or block[-800:]}")
+          EOF
+
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
