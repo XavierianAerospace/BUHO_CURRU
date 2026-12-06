@@ -156,7 +156,7 @@ Rama `feature/modernizacion`, mismo equipo y kit. Commits `8cc66ae` (núcleo `bu
 - **Hardware real:** desconexión y reconexión física del USB (COM-05) y adquisición a 200 Hz con el computador de vuelo. Sin un par de puertos virtuales (com0com) tampoco se probó la lectura real de datos (`SerialReader::onReadyRead`).
 - **Interfaz:** el tiempo de cuadro en el equipo real (R-81 es offscreen) y la sesión guiada de GUI con el equipo, también con `ui.shell` y la vista 3D.
 - **Visores con ventana:** el mapa offline con su ventana pywebview y el visor heredado (WebEngine) tras los cambios de SEG-04 no se abrieron: no se abren ventanas en el equipo del usuario sin una sesión guiada. Están probados por código, con `--headless` el mapa y con pruebas de texto el visor. **Después:** el visor con WebEngine y el mapa 3D se abrieron en este equipo y en Windows Sandbox (R-171, R-172); el mapa ya no usa pywebview cuando lo muestra el visor.
-- **Python de Microsoft Store:** sus hijos (TileServer-GL) salen del Job Object. Al detener el mapa se terminan (R-73), pero si la aplicación se cerrara de forma anómala podrían quedar vivos. Con un Python de python.org no pasa (`map.python`).
+- **Python de Microsoft Store:** sus hijos (TileServer-GL) salen del Job Object. Al detener el mapa se terminan (R-73), pero si la aplicación se cerrara de forma anómala podrían quedar vivos. Con un Python de python.org no pasa (`map.python`). **Hecho después** (R-177): el servidor del mapa ata TileServer-GL a un Job Object propio; tras un cierre forzado no queda nada en 2 s.
 - **Cola hacia la interfaz:** las muestras viajan al hilo de la interfaz por la cola de eventos de Qt, que no está acotada. Si la interfaz se bloquea mucho tiempo, esa cola crece (a 200 Hz, unas 12.000 muestras por minuto). La adquisición y el disco no se ven afectados. No se ha medido el consumo de memoria en ese caso.
 - **CI de GitHub:** sin publicar la rama. **Hecho después** (R-169).
 
@@ -200,7 +200,7 @@ Commits `afd8e4b` (reglas de calidad), `ad6075a` (manifiesto y eventos), `07451b
 **Pendiente de validación** (además de lo pendiente de la Etapa 2, §5):
 
 - **Reglas con datos reales:** los valores por defecto (rangos, tasas, escala mínima de Hampel, 4 satélites) no se han contrastado con sesiones reales de vuelo ni de banco. Con el simulador, que genera valores aleatorios en cada trama, muchas muestras salen con `rate_exceeded`.
-- **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`, pero la CI de GitHub no se ha ejecutado (rama sin publicar) y TC-REG-02 pide también Linux. **Después:** la CI de GitHub ya pasa en Windows (R-169); Linux sigue pendiente.
+- **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`, pero la CI de GitHub no se ha ejecutado (rama sin publicar) y TC-REG-02 pide también Linux. **Después:** la CI de GitHub ya pasa en Windows (R-169); Linux: CI en Ubuntu desde el 2026-12-06 (R-180).
 - **Interfaz:** los controles de reproducción y el eje de tiempo de la vista 3D (OpenGL) no se han usado con una persona ni con pantalla; la vista 3D no se prueba offscreen.
 - **Parquet:** no implementado (dependencia nueva, requiere autorización).
 - **Identificador de sesión:** la sesión del contrato v1 (puerto 5010) y la de disco aún no comparten identificador.
@@ -243,7 +243,7 @@ Commits `bb1a199` (sistema de diseño, avisos y centro de notificaciones) y `cb1
 - **Modelo 3D de actitud dentro de la aplicación:** Qt Quick 3D no está instalado y su descarga necesita autorización. El modelo `.stl` sigue en el visor FRECCIA_XAE, que se inicia desde el módulo Visores. **Hecho después**: el equipo decidió (2026-12-05) que el modelo 3D va en el visor, junto al mapa 3D (R-172); ya no hace falta Qt Quick 3D para esto.
 - **Mapa dentro de la aplicación:** sigue en su ventana (fase pendiente de ADR-0005); se inicia y se detiene desde el módulo Visores. **Hecho después**: decisión del equipo (2026-12-05), el mapa 3D va en la ventana del visor, en 2/3, con el ángulo de ataque (R-172).
 - **Docks y segundo monitor:** no implementados.
-- **i18n (UI-11):** los textos están en español, pero no pasan por `tr()` (1 llamada en `Source_Files`) ni hay archivos `.ts`.
+- **i18n (UI-11):** los textos están en español, pero no pasan por `tr()` (1 llamada en `Source_Files`) ni hay archivos `.ts`. **Después:** los botones y diálogos de Qt salen en español con su traducción (R-178); `tr()` y archivos `.ts` siguen sin hacer, y no hacen falta mientras la interfaz sea solo en español.
 - **UI-02 completo:** el visor y el mapa Python no envían sus fallos al centro de notificaciones; solo se ve si su proceso cae.
 - **Calibraciones:** ocultas tras `ui.showCalibration` hasta que exista el protocolo de comandos hacia el firmware.
 - La vista 3D (OpenGL) y el video no se prueban offscreen.
@@ -328,7 +328,7 @@ Commits `0477e32` (paquetes, autodiagnóstico y Docker), `625d594` (longitud de 
 **Pendiente de validación:**
 
 - **Equipo limpio de verdad (TC-DIST-02):** Windows Sandbox necesita activarse con elevación y no se usó; la prueba aísla el PATH, pero Qt, Python y FFmpeg siguen instalados en el equipo. **Hecho después** (R-167): correcto en Windows Sandbox, sin Qt, Python ni FFmpeg.
-- **Uso real del paquete instalado:** el autodiagnóstico no abre ventanas; abrir la interfaz instalada y adquirir con el simulador (TC-DIST-03), cierre forzado (TC-DIST-04), reinstalación y actualización (TC-DIST-06) no se probaron. **Después:** la interfaz instalada se abrió con un usuario normal en Windows Sandbox (R-171) y el paquete completo (aplicación, visor y servidor del mapa) en este equipo (R-172); siguen pendientes el simulador, el cierre forzado y la actualización.
+- **Uso real del paquete instalado:** el autodiagnóstico no abre ventanas; abrir la interfaz instalada y adquirir con el simulador (TC-DIST-03), cierre forzado (TC-DIST-04), reinstalación y actualización (TC-DIST-06) no se probaron. **Después:** la interfaz instalada se abrió con un usuario normal en Windows Sandbox (R-171) y el paquete completo (aplicación, visor y servidor del mapa) en este equipo (R-172); cierre forzado (R-177) y actualización desde 0.6.0 y reinstalación (R-176) hechos después; sigue pendiente adquirir con el simulador.
 - **Docker:** `docker compose up` con las imágenes fijadas por digest (TC-DIST-09); el *healthcheck* de TileServer-GL supone `wget` y `/health` en la imagen. Los servicios sim, bridge, tiles-job y builder del Documento 14 quedan sin crear. **Después:** arrancado con las imágenes fijadas y el *healthcheck* corregido (R-164); siguen sin crear sim, bridge, tiles-job y builder.
 - **Auditoría de dependencias (TC-DIST-10):** `pip-audit` y `trivy` no se ejecutaron (requieren descargas no autorizadas). **Hecho después** (pip-audit R-161, trivy R-165).
 - **Licencia (ADR-0010):** bloquea publicar. El workflow `release-windows` sube los paquetes como artefactos y no crea un release; no se ha ejecutado (la rama no se ha publicado). **Hecho después**: licencia decidida (R-162); lo que falta está en §12.
@@ -410,7 +410,7 @@ Decisiones del equipo del 2026-12-03: licencia GPL-3.0-or-later con titular «Se
 - En un equipo limpio con un usuario normal: abrir la interfaz instalada y comprobar los accesos directos del menú Inicio (R-167 corre como SYSTEM, sin sesión ni pantalla). **Hecho después** (R-171).
 - **Smart App Control** (R-171): sin firma, el instalador no se puede instalar en equipos que lo tengan activado. Falta comprobar con el paquete firmado (R-166) que lo deja pasar: `sandbox_verify.ps1 -Ui` lo dice en `out/sandbox/sac.txt`.
 - La vista 3D de actitud del visor (pyqtgraph) queda en negro con OpenGL por software: `GLError 1282` en `glClearColor` (R-171). Con GPU no se revisó en esta tanda.
-- La ventana 2D clásica no cabe en una pantalla de 1214×651 a 125 % (su mínimo es 1058×664 lógicos, UI-08); en la ventana única sí cabe.
+- La ventana 2D clásica no cabe en una pantalla de 1214×651 a 125 % (su mínimo es 1058×664 lógicos, UI-08); en la ventana única sí cabe. **Hecho después** (R-179).
 - Una imagen de TileServer-GL sin las vulnerabilidades de R-165, cuando MapTiler la publique.
 - `release-windows.yml` en GitHub (solo se lanza a mano o con una etiqueta `v*`).
 
@@ -433,4 +433,23 @@ fusionar. Equipo: Windows 11, Intel Iris Xe (OpenGL 4.6), pantalla 1920×1080 al
 - El ángulo de ataque sin GPU (máquinas virtuales, escritorio remoto, Windows Sandbox): con OpenGL por software Qt y PyOpenGL usan bibliotecas distintas.
 - El paquete instalado no trae el servidor del mapa (Python con Flask, TileServer-GL, `.mbtiles`): en un equipo de campo hay que instalarlo o indicar `map.url`.
 - Probar el visor con el computador de vuelo: la convención de ángulos (COD-02) y el ritmo real de la telemetría.
+
+## 14. Actualización, cierre forzado, idioma, pantallas pequeñas y Linux (2026-12-06)
+
+Rama `feature/modernizacion`, sin fusionar. Pruebas en Windows Sandbox (Windows 11 limpio), en este equipo y en la CI
+de GitHub.
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-176 | Actualizar de 0.6.0 a 2.0.0, reinstalar y desinstalar con un usuario normal en Windows Sandbox (TC-DIST-06) | **Fallo encontrado y corregido**: la actualización dejaba `GUI_FRECCIA.exe` (0.6.0) y su acceso «BUHO_CURRU» en el menú Inicio, que seguía abriendo la 0.6.0 junto al nuevo «BUHO_CURRU XAE». `packaging/windows/upgrade.iss` (`[InstallDelete]`, por `CPACK_INNOSETUP_EXTRA_SCRIPTS`) los borra y reinstala el visor entero. Después: un solo acceso, los mismos 1999 archivos que una instalación limpia, configuración y sesiones conservadas, una sola entrada de desinstalación; reinstalar y desinstalar, correctos | ✅ TC-DIST-06 |
+| R-177 | Cierre forzado de la aplicación con el visor y el servidor del mapa en marcha (TC-DIST-04), en este equipo con el Python de Microsoft Store | **Fallo encontrado y corregido**: el visor y el servidor morían con la aplicación, pero `node.exe` de TileServer-GL quedaba vivo indefinidamente (los hijos del Python de Store salen del Job Object de la aplicación). El servidor del mapa lanza ahora TileServer-GL suspendido, lo mete en un Job Object propio con `KILL_ON_JOB_CLOSE` y lo reanuda. Después: nada vivo a los 2 s. Prueba con procesos reales y una de control que reproduce el fallo | ✅ TC-DIST-04 |
+| R-178 | Idioma (UI-11) | Los textos propios ya estaban en español; los de Qt no («Yes», «No», «Cancel»). `UiLanguage` carga `qtbase_es.qm`, que el paquete instala en `translations\`; el autodiagnóstico lo informa («Traducción de Qt: español (&Sí)» en Windows Sandbox). Filtros del diálogo STL del visor en español | ✅ |
+| R-179 | Ventana 2D clásica en una pantalla pequeña (UI-08) | Mínimo 906×598 lógicos, más que una pantalla 1366×768 al 125 % (unos 1093×545 útiles). Alto mínimo de cada gráfica de 150 a 120: ahora 906×538 (la ventana principal, 1058×604). Maximizada a 1920×1080, **idéntica píxel a píxel** a la de antes (0 de 216 960 muestras); a 1366 de ancho se ve entera. Se probó y descartó un área con desplazamiento, que hacía las gráficas más altas que la ventana | ✅ |
+| R-180 | CI en Linux (TC-REG-02): `.github/workflows/ci-linux.yml`, Ubuntu 24.04, Qt 6.7.3 gcc_64 ([ejecución](https://github.com/XavierianAerospace/BUHO_CURRU/actions/runs/47610928285)) | Compila sin cambios en el código. Destapó un fallo real (`VideoManager` buscaba `ffmpeg.exe` junto a la aplicación también en Linux) y tres supuestos de Windows en las pruebas (nombre y permisos de ffmpeg; SIGTERM, que en Linux sí termina un proceso; puerto serie por defecto en la referencia del panel), y en la CI que PyQt6 cargaba el Qt 6.7.3 de la aplicación por `LD_LIBRARY_PATH`. Pruebas C++: 31/31 entradas. Python: en verde (las que dependen de Windows, como las de Job Objects, se omiten allí). Las pruebas que fallan se publican como anotaciones, visibles sin iniciar sesión | ✅ |
+| R-181 | Totales | C++: 375 casos, 31/31 entradas de `ctest` en Windows y en Linux. Python: 160 en Windows. `check_docs.py`: 0 discrepancias | ✅ |
+
+**Pendiente de validación:**
+
+- Adquirir con el simulador en el paquete instalado (TC-DIST-03): en Windows Sandbox no hay puerto serie.
+- Los avisos como errores en Linux (la CI de Linux compila sin `-Werror` todavía).
 

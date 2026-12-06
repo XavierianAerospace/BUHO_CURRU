@@ -30,6 +30,12 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
 - Corregido: el ángulo de ataque del visor congelado no dibujaba ni con GPU; el visor se reabría solo al cerrarlo.
 - El servidor del mapa usa waitress (SEG-10). Modelo de amenazas, matriz de permisos y política de versiones.
 
+### Actualización, cierre forzado, idioma y Linux (2026-12-06)
+- Corregido: actualizar desde 0.6.0 dejaba el ejecutable antiguo y un acceso que lo abría.
+- Corregido: TileServer-GL quedaba vivo tras un cierre forzado de la aplicación.
+- Botones y diálogos de Qt en español; la ventana 2D clásica cabe en una pantalla de portátil.
+- CI en Linux (Ubuntu); corregida la búsqueda de ffmpeg junto a la aplicación fuera de Windows.
+
 ### Etapa 7 — Documentación (2026-12-02)
 - SAD, SDD (con inventario de clases generado), manual de usuario, manual de instalación, guía de desarrollo,
   solución de problemas, referencia de configuración y sistema de diseño generados desde el código, deuda técnica
