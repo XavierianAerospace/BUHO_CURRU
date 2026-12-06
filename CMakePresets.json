@@ -75,6 +75,17 @@
         "BUHO_QT_DIR": "$penv{BUHO_CI_QT_DIR}",
         "BUHO_QT_TOOLS": "$penv{BUHO_CI_QT_TOOLS}"
       }
+    },
+    {
+      "name": "ci-linux",
+      "displayName": "CI · Linux · Release",
+      "description": "Usado por .github/workflows/ci-linux.yml (TC-REG-02): Qt 6.7.3 gcc_64 con GCC y Ninja del sistema. La ruta de Qt la exporta el workflow.",
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "$penv{BUHO_CI_QT_DIR}"
+      }
     }
   ],
   "buildPresets": [
@@ -90,7 +101,8 @@
       "name": "ci-package",
       "configurePreset": "ci-package",
       "environment": { "QT_RCC_SOURCE_DATE_OVERRIDE": "$penv{SOURCE_DATE_EPOCH}" }
-    }
+    },
+    { "name": "ci-linux", "configurePreset": "ci-linux" }
   ],
   "testPresets": [
     {
@@ -101,7 +113,8 @@
     },
     { "name": "win-debug", "inherits": "test-base", "configurePreset": "win-debug" },
     { "name": "win-release", "inherits": "test-base", "configurePreset": "win-release" },
-    { "name": "ci-windows", "inherits": "test-base", "configurePreset": "ci-windows" }
+    { "name": "ci-windows", "inherits": "test-base", "configurePreset": "ci-windows" },
+    { "name": "ci-linux", "inherits": "test-base", "configurePreset": "ci-linux" }
   ],
   "packagePresets": [
     { "name": "win-package", "configurePreset": "win-package", "generators": ["INNOSETUP", "ZIP"] },

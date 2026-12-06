@@ -1,0 +1,76 @@
+# CI en Linux (TC-REG-02): compila la aplicación con el mismo Qt 6.7.3 que en
+# Windows (gcc_64) y ejecuta las pruebas C++ y Python sin pantalla. La entrega
+# sigue siendo Windows; esto comprueba que el código y las pruebas no dependen de él.
+name: ci-linux
+
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Paquetes del sistema (compilador, Ninja, OpenGL y fuentes)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++ \
+            libgl1-mesa-dev libegl1 libxkbcommon0 libfontconfig1 fonts-dejavu-core \
+            libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
+
+      - name: Instalar Qt 6.7.3 (gcc_64)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.7.3"
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtcharts qtdatavis3d qtserialport
+          cache: true
+
+      - name: Exportar la ruta de Qt para el preset ci-linux
+        run: echo "BUHO_CI_QT_DIR=$QT_ROOT_DIR" >> "$GITHUB_ENV"
+
+      - name: Configurar
+        run: cmake --preset ci-linux
+
+      - name: Compilar
+        run: cmake --build --preset ci-linux
+
+      - name: Pruebas C++ (Qt Test + CTest)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --preset ci-linux
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Pruebas Python (pytest)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m pip install --disable-pip-version-check -r tests/python/requirements.txt
+          python -m pytest tests/python --junitxml=out/build/ci-linux/test-results/pytest.xml
+
+      - name: Publicar resultados de pruebas
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-results-linux
+          path: out/build/ci-linux/test-results/
+          if-no-files-found: warn
