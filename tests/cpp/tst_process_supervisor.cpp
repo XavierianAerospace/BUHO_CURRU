@@ -185,8 +185,11 @@ private slots:
     {
         ProcessSupervisor sup;
         QSignalSpy finished(&sup, &ProcessSupervisor::finished);
-        sup.start(probe("p", {"--stubborn", "60000"}));   // no atiende terminate(): hay que matarlo
+        QTemporaryDir tmp;
+        const QString ready = tmp.filePath("listo");
+        sup.start(probe("p", {"--stubborn", ready}));   // no atiende terminate(): hay que matarlo
         QTRY_COMPARE(int(sup.state("p")), int(ProcessSupervisor::Running));
+        QTRY_VERIFY(QFile::exists(ready));   // ya ignora la petición de cierre
         const qint64 pid = sup.processId("p");
         QElapsedTimer t;
         t.start();

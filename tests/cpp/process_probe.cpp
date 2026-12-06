@@ -55,11 +55,14 @@ int main(int argc, char** argv)
     }
     // Como --sleep, pero sin atender la petición de cierre: en Windows un proceso
     // de consola ya no la atiende; en Linux, terminate() es SIGTERM y lo terminaría.
+    // <archivo>: se escribe cuando ya ignora la petición, para que la prueba no la
+    // envíe antes (en Linux, un SIGTERM temprano lo terminaría igual).
     if (mode == "--stubborn") {
 #ifndef Q_OS_WIN
         std::signal(SIGTERM, SIG_IGN);
 #endif
-        QThread::msleep(value.toULong());
+        writePid(value, QCoreApplication::applicationPid());
+        QThread::msleep(60000);
         return 0;
     }
     if (mode == "--exit")
