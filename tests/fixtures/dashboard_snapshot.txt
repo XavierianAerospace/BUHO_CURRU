@@ -1,5 +1,5 @@
 == inicial
-titulo "FRECCIA_XAE - Gráficas 2D"
+titulo "XAE_003_Telemetry - Gráficas 2D"
 grafica AltDiff: nombre="AltDiff: — m" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: —" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: — °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
@@ -26,7 +26,7 @@ etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == diez muestras
-titulo "FRECCIA_XAE - Gráficas 2D"
+titulo "XAE_003_Telemetry - Gráficas 2D"
 grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
@@ -53,7 +53,7 @@ etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == ventana 5 s
-titulo "FRECCIA_XAE - Gráficas 2D"
+titulo "XAE_003_Telemetry - Gráficas 2D"
 grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
@@ -80,7 +80,7 @@ etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: 5 s"
 
 == ventana max
-titulo "FRECCIA_XAE - Gráficas 2D"
+titulo "XAE_003_Telemetry - Gráficas 2D"
 grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
@@ -107,7 +107,7 @@ etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == hover Roll t=1
-titulo "FRECCIA_XAE - Gráficas 2D"
+titulo "XAE_003_Telemetry - Gráficas 2D"
 grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
@@ -135,7 +135,7 @@ etiqueta "Ventana: Máx"
 overlay Roll "t: 1.00 s | v: 6.00 °"
 
 == hover AltDiff t=1.2
-titulo "FRECCIA_XAE - Gráficas 2D"
+titulo "XAE_003_Telemetry - Gráficas 2D"
 grafica AltDiff: nombre="AltDiff: 120.00 m" color=#009e73 puntos=(0,123.4499969)(0.2,123.4499969)(0.4,123.4499969)(0.6,123.4499969)(0.8,100)(1,110)(1.2,120)(1.4,130)(1.6,140)(1.8,123.4499969) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,140] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762)(0.2,0.8999999762)(0.4,0.8999999762)(0.6,0.8999999762)(0.8,0.8999999762)(1,0.8999999762)(1.2,0.8999999762)(1.4,0.8999999762)(1.6,0.8999999762)(1.8,0.8999999762) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567)(0.4,4.62834567)(0.6,4.62834567)(0.8,4.62834567)(1,4.62834567)(1.2,4.62834567)(1.4,4.62834567)(1.6,4.62834567)(1.8,4.62834567) ejeX=[0,1.8] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si
@@ -164,7 +164,7 @@ overlay AltDiff "t: 1.20 s | v: 120.00 m"
 overlay Roll "t: 1.00 s | v: 6.00 °"
 
 == modo archivo
-titulo "FRECCIA_XAE - Gráficas 2D (CSV: sesion.csv)"
+titulo "XAE_003_Telemetry - Gráficas 2D (CSV: sesion.csv)"
 grafica AltDiff: nombre="AltDiff: 120.00 m" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
@@ -191,7 +191,7 @@ etiqueta "Paquete: ..."
 etiqueta "Ventana: Máx"
 
 == fin modo archivo
-titulo "FRECCIA_XAE - Gráficas 2D"
+titulo "XAE_003_Telemetry - Gráficas 2D"
 grafica AltDiff: nombre="AltDiff: 120.00 m" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
@@ -218,7 +218,7 @@ etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == reiniciar
-titulo "FRECCIA_XAE - Gráficas 2D"
+titulo "XAE_003_Telemetry - Gráficas 2D"
 grafica AltDiff: nombre="AltDiff: 120.00 m" color=#009e73 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos= ejeX=[0,1] "Tiempo (s)" ejeY=[0,1] "Grados (°)" alerta=0 insignia="" sigue=si
@@ -245,7 +245,7 @@ etiqueta "Tiempo: 00:00:00"
 etiqueta "Ventana: Máx"
 
 == muestra tras reiniciar
-titulo "FRECCIA_XAE - Gráficas 2D"
+titulo "XAE_003_Telemetry - Gráficas 2D"
 grafica AltDiff: nombre="AltDiff: 123.45 m" color=#009e73 puntos=(0,123.4499969) ejeX=[0,0] "Tiempo (s)" ejeY=[0,123.4499969] "Metros (m)" alerta=0 insignia="" sigue=si
 grafica HDOP: nombre="HDOP: 0.90" color=#e69f00 puntos=(0,0.8999999762) ejeX=[0,0] "Tiempo (s)" ejeY=[0,1] "Dilución" alerta=0 insignia="" sigue=si
 grafica Latitud: nombre="Latitud: 4.628346 °" color=#e69f00 puntos=(0,4.62834567) ejeX=[0,0] "Tiempo (s)" ejeY=[0,4.62834567] "Grados (°)" alerta=0 insignia="" sigue=si

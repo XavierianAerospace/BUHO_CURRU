@@ -8,12 +8,12 @@
 
 | Archivo | Uso |
 |---|---|
-| `BUHO_CURRU_XAE_003-2.0.0-win64.exe` | Instalador (Inno Setup). Instala para el usuario actual, sin administrador, en `%LOCALAPPDATA%\Programs\BUHO_CURRU` |
-| `BUHO_CURRU_XAE_003-2.0.0-win64.zip` | La misma aplicación sin instalar: se descomprime y se ejecuta `BUHO_CURRU_XAE_003.exe` |
+| `XAE_003_Telemetry-2.0.0-win64.exe` | Instalador (Inno Setup). Instala para el usuario actual, sin administrador, en `%LOCALAPPDATA%\Programs\XAE_003_Telemetry` (una instalación anterior se actualiza en su carpeta, `BUHO_CURRU`) |
+| `XAE_003_Telemetry-2.0.0-win64.zip` | La misma aplicación sin instalar: se descomprime y se ejecuta `XAE_003_Telemetry.exe` |
 | `SHA256SUMS.txt` | SHA-256 de los dos; compruébelo con `Get-FileHash <archivo> -Algorithm SHA256` |
 
-Contenido: `BUHO_CURRU_XAE_003.exe` con las bibliotecas de Qt y del compilador, `buho_data.exe` (herramienta de datos),
-`viewers\FRECCIA_XAE\` (visor del mapa 3D y el ángulo de ataque, con su propio Python) y `licenses\` (avisos de terceros y el
+Contenido: `XAE_003_Telemetry.exe` con las bibliotecas de Qt y del compilador, `buho_data.exe` (herramienta de datos),
+`viewers\XAE_003_Telemetry_Visor\` (visor del mapa 3D y el ángulo de ataque, con su propio Python) y `licenses\` (avisos de terceros y el
 SBOM con el SHA-256 de cada archivo).
 
 **No incluye** ffmpeg (necesario para el video) ni el servidor del mapa 3D (Python con Flask, TileServer-GL y el
@@ -33,7 +33,7 @@ archivo `.mbtiles`). Sin él, el visor se abre con el ángulo de ataque y explic
 Con la interfaz: doble clic en el instalador y siga los pasos. En silencio (por ejemplo, para varios equipos):
 
 ```powershell
-.\BUHO_CURRU_XAE_003-2.0.0-win64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
+.\XAE_003_Telemetry-2.0.0-win64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
 ```
 
 Se crea un acceso en el menú Inicio (carpeta BUHO_CURRU) y una entrada en «Aplicaciones instaladas». Windows
@@ -51,7 +51,7 @@ solución para el proyecto es distribuir el instalador firmado (pendiente de cer
 ## 4. Comprobar la instalación
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\BUHO_CURRU\BUHO_CURRU_XAE_003.exe" --self-test=$env:TEMP\buho-self-test.txt
+& "$env:LOCALAPPDATA\Programs\XAE_003_Telemetry\XAE_003_Telemetry.exe" --self-test=$env:TEMP\buho-self-test.txt
 Get-Content $env:TEMP\buho-self-test.txt
 ```
 

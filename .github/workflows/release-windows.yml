@@ -72,7 +72,7 @@ jobs:
       - name: Subir paquetes
         uses: actions/upload-artifact@v6
         with:
-          name: BUHO_CURRU_XAE_003-windows
+          name: XAE_003_Telemetry-windows
           path: |
             out/package/*.exe
             out/package/*.zip

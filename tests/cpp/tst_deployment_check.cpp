@@ -1,5 +1,5 @@
 // Autodiagnóstico de la instalación (Etapa 6; Documento 13 §7): lo que
-// comprueba `BUHO_CURRU_XAE_003 --self-test` en el equipo donde se instala.
+// comprueba `XAE_003_Telemetry --self-test` en el equipo donde se instala.
 #include "BuhoTestSupport.h"
 #include "DeploymentCheck.h"
 #include "core/config/AppConfig.h"
@@ -36,7 +36,7 @@ private slots:
         QVERIFY2(DeploymentCheck::passed(items), qPrintable(text));
         for (const char* name : {"Versión", "Bibliotecas de Qt", "Plugin de plataforma", "Lector GIF", "Lector PNG",
                                  "Recursos compilados", "Carpeta de datos", "OpenGL", "Puertos serie", "ffmpeg",
-                                 "Visor FRECCIA_XAE"})
+                                 "Visor (mapa 3D y ángulo de ataque)"})
             QVERIFY2(find(items, QString::fromUtf8(name)), name);
         QCOMPARE(find(items, "Recursos compilados")->status, DeploymentCheck::Status::Ok);
         QCOMPARE(find(items, "Lector GIF")->status, DeploymentCheck::Status::Ok);

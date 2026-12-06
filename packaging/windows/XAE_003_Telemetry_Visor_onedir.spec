@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Visor FRECCIA_XAE para el paquete de Windows (Etapa 6; Documento 13 §2).
+# Visor XAE_003_Telemetry_Visor para el paquete de Windows (Etapa 6; Documento 13 §2).
 #
 # Modo onedir: un ejecutable con sus bibliotecas en una carpeta. El modo
 # --onefile de Source_Py/FRECCIA_XAE.spec se descartó para el paquete porque
@@ -7,10 +7,10 @@
 # origen de DAT-12). Los .spec de Source_Py no se tocan.
 #
 #   python -m pip install --require-hashes -r Source_Py/requirements.lock.txt
-#   python -m PyInstaller packaging/windows/FRECCIA_XAE_onedir.spec --distpath <dist> --workpath <work>
+#   python -m PyInstaller packaging/windows/XAE_003_Telemetry_Visor_onedir.spec --distpath <dist> --workpath <work>
 #
-# Resultado: <dist>/FRECCIA_XAE/FRECCIA_XAE.exe; el paquete lo instala en
-# viewers/FRECCIA_XAE (BUHO_VIEWER_DIST_DIR), donde la aplicación lo busca.
+# Resultado: <dist>/XAE_003_Telemetry_Visor/XAE_003_Telemetry_Visor.exe; el paquete lo instala en
+# viewers/XAE_003_Telemetry_Visor (BUHO_VIEWER_DIST_DIR), donde la aplicación lo busca.
 # Sin UPX (falsos positivos) ni icono (el .png exigiría Pillow para convertirlo).
 import os
 
@@ -44,7 +44,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='FRECCIA_XAE',
+    name='XAE_003_Telemetry_Visor',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -63,5 +63,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name='FRECCIA_XAE',
+    name='XAE_003_Telemetry_Visor',
 )

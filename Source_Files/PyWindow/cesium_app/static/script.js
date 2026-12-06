@@ -78,7 +78,7 @@ function formatFixed(value, digits) {
 
 function buildLabel(payload) {
     return [
-        "FRECCIA",
+        "XAE_003",
         `Lat ${formatFixed(payload.latitude, 5)}`,
         `Lon ${formatFixed(payload.longitude, 5)}`,
         `Alt ${formatFixed(payload.altitude, 1)} m`
@@ -106,7 +106,7 @@ function ensureRocketEntity() {
     flightPath = new Cesium.SampledPositionProperty();
 
     rocketEntity = viewer.entities.add({
-        name: "FRECCIA",
+        name: "XAE_003",
         position: flightPath,
         point: {
             pixelSize: 14,

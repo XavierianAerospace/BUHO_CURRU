@@ -102,8 +102,8 @@ QVector<Item> run(const AppConfig& config)
     items << (ffmpeg.isEmpty() ? warn("ffmpeg", "no encontrado: sin video (video.ffmpegPath o FRECCIA_FFMPEG_PATH)")
                                : ok("ffmpeg", QDir::toNativeSeparators(ffmpeg)));
     const QString viewer = ExternalViewers::findLegacyViewer(config);
-    items << (viewer.isEmpty() ? warn("Visor FRECCIA_XAE", "no encontrado (viewer.path o BUHO_VIEWER_PATH)")
-                               : ok("Visor FRECCIA_XAE", QDir::toNativeSeparators(viewer)));
+    items << (viewer.isEmpty() ? warn("Visor (mapa 3D y ángulo de ataque)", "no encontrado (viewer.path o BUHO_VIEWER_PATH)")
+                               : ok("Visor (mapa 3D y ángulo de ataque)", QDir::toNativeSeparators(viewer)));
     return items;
 }
 

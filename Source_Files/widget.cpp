@@ -51,7 +51,7 @@ Widget::Widget(WindowManager* windows, QWidget* parent)
     checker.setPressureLimits(aviso.first, aviso.second, critica.first, critica.second);
     m_model.setRangeChecker(checker);
 
-    setWindowTitle("FRECCIA_XAE - Gráficas 2D");
+    setWindowTitle("XAE_003_Telemetry - Gráficas 2D");
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
     auto* grid = new QGridLayout();
     grid->setSpacing(4);
@@ -294,13 +294,13 @@ void Widget::onFileMode(bool enabled, const QString& fileName)
         labelCom->setProperty("fileMode", true);
         labelBaud->setText(" No aplica");
         labelBaud->setProperty("fileMode", true);
-        setWindowTitle(QString("FRECCIA_XAE - Gráficas 2D (CSV: %1)").arg(fileName));
+        setWindowTitle(QString("XAE_003_Telemetry - Gráficas 2D (CSV: %1)").arg(fileName));
     } else {
         labelCom->setProperty("fileMode", false);
         labelCom->setText("...");
         labelBaud->setProperty("fileMode", false);
         labelBaud->setText("...");
-        setWindowTitle("FRECCIA_XAE - Gráficas 2D");
+        setWindowTitle("XAE_003_Telemetry - Gráficas 2D");
     }
 }
 

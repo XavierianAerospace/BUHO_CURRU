@@ -62,14 +62,14 @@ def test_lock_rejects_two_versions_and_unknown_files(tmp_path):
 def staged(tmp_path):
     root = tmp_path / "stage"
     (root / "platforms").mkdir(parents=True)
-    (root / "BUHO_CURRU_XAE_003.exe").write_bytes(b"exe")
+    (root / "XAE_003_Telemetry.exe").write_bytes(b"exe")
     (root / "Qt6Core.dll").write_bytes(b"core")
     (root / "Qt6Charts.dll").write_bytes(b"charts")
     (root / "libwinpthread-1.dll").write_bytes(b"wp")
     (root / "platforms" / "qwindows.dll").write_bytes(b"qw")
-    viewer = root / "viewers" / "FRECCIA_XAE"
+    viewer = root / "viewers" / "XAE_003_Telemetry_Visor"
     viewer.mkdir(parents=True)
-    (viewer / "FRECCIA_XAE.exe").write_bytes(b"v")
+    (viewer / "XAE_003_Telemetry_Visor.exe").write_bytes(b"v")
     lockfile = tmp_path / "lock.txt"
     lockfile.write_text("# c\nnumpy==2.4.6 --hash=sha256:" + "a" * 64 + "\n", encoding="utf-8")
     return root, lockfile
@@ -102,7 +102,7 @@ def test_sbom_inventories_components_licenses_and_files(staged, tmp_path, monkey
     assert comps["qt6-charts"]["licenses"][0]["expression"].startswith("GPL-3.0-only")   # no LGPL
     assert comps["winpthreads:libwinpthread-1.dll"]["licenses"][0]["license"]["id"] == "MIT"
     assert comps["numpy"]["purl"] == "pkg:pypi/numpy@2.4.6"
-    assert comps["BUHO_CURRU_XAE_003.exe"]["hashes"][0]["content"] == sha(b"exe")
+    assert comps["XAE_003_Telemetry.exe"]["hashes"][0]["content"] == sha(b"exe")
     assert comps["platforms/qwindows.dll"]["hashes"][0]["content"] == sha(b"qw")
     assert "licenses/sbom.cdx.json" not in comps   # no se incluye a sí mismo
 
@@ -160,8 +160,8 @@ def test_ui_check_presses_the_real_controls():
     inicio = (ROOT / "Source_Files" / "InicioWindow.cpp").read_text(encoding="utf-8")
     for name in ("Gráficas principales 2D (Operación)", "Iniciar adquisición"):
         assert f'"{name}"' in ui and f'"{name}"' in inicio, name
-    assert '"FRECCIA_XAE - Gráficas 2D"' in (ROOT / "Source_Files" / "widget.cpp").read_text(encoding="utf-8")
-    assert "BUHO_CURRU · %1" in (ROOT / "Source_Files" / "MainShell.cpp").read_text(encoding="utf-8")
+    assert '"XAE_003_Telemetry - Gráficas 2D"' in (ROOT / "Source_Files" / "widget.cpp").read_text(encoding="utf-8")
+    assert "XAE_003_Telemetry · %1" in (ROOT / "Source_Files" / "MainShell.cpp").read_text(encoding="utf-8")
     assert '-match "Gráficas 2D"' in ui and '-match "Operación"' in ui
     assert "RESULTADO: correcto" in ui and "exit $(if ($ok)" in ui
     assert "Failed to load opengl32sw" in ui            # el visor en blanco cuenta como fallo

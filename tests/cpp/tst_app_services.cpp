@@ -602,7 +602,7 @@ private slots:
         // ángulo de ataque. El mapa 2D y el mapa suelto ya no son opciones.
         QCOMPARE(inicio.findChildren<QCheckBox*>().size(), 3);
         QVERIFY(hasCheckBoxNamed(inicio, "Trayectoria 3D y cámaras"));
-        QVERIFY(hasCheckBoxNamed(inicio, "Mapa 3D y ángulo de ataque (FRECCIA_XAE)"));
+        QVERIFY(hasCheckBoxNamed(inicio, "Mapa 3D y ángulo de ataque"));
         QPushButton* start = nullptr;
         for (QPushButton* b : inicio.findChildren<QPushButton*>())
             if (b->text().startsWith("Iniciar")) start = b;

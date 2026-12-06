@@ -7,7 +7,7 @@
 > paquete; el inventario exacto de cada paquete generado, con versiones y
 > SHA-256, está en `licenses/sbom.cdx.json` (CycloneDX).
 
-## 1. Aplicación (`BUHO_CURRU_XAE_003.exe`, `buho_data.exe`)
+## 1. Aplicación (`XAE_003_Telemetry.exe`, `buho_data.exe`)
 
 | Componente | Versión | Licencia | Origen del dato | Texto en el paquete |
 |---|---|---|---|---|
@@ -25,7 +25,7 @@ licencia comercial de Qt, o bien sustituir esos módulos (DEP-03 propone Qt
 Graphs). ADR-0010 eligió la primera: el proyecto es GPL-3.0-or-later, compatible
 con la GPL-3.0 de esos módulos.
 
-## 2. Visor FRECCIA_XAE congelado (`viewers/FRECCIA_XAE`, opcional)
+## 2. Visor XAE_003_Telemetry_Visor congelado (`viewers/XAE_003_Telemetry_Visor`, opcional)
 
 Solo si el paquete se generó con el visor (`BUHO_VIEWER_DIST_DIR`). Versiones
 fijadas en `Source_Py/requirements.lock.txt`; licencias leídas de los metadatos
@@ -49,7 +49,7 @@ clasificadores).
 | colorama | 0.4.6 | BSD |
 
 Los archivos de licencia que traen los paquetes Python se copian en
-`viewers/FRECCIA_XAE/licenses/` al generar el visor
+`viewers/XAE_003_Telemetry_Visor/licenses/` al generar el visor
 (`tools/package_windows.ps1`).
 
 ## 3. Lo que el paquete NO incluye

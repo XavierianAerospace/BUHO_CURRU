@@ -18,9 +18,9 @@ struct ViewerInfo {
 };
 
 const ViewerInfo kViewers[] = {
-    {"visor", "Mapa 3D y ángulo de ataque (FRECCIA_XAE)",
+    {"visor", "Mapa 3D y ángulo de ataque",
      "Mapa 3D Cesium (2/3 de la ventana) y modelo 3D de actitud (1/3; carga de .stl). Arranca también el "
-     "servidor del mapa. Ejecutable FRECCIA_XAE (clave viewer.path)."},
+     "servidor del mapa. Ejecutable XAE_003_Telemetry_Visor (clave viewer.path)."},
     {"mapa", "Servidor del mapa 3D (Cesium, sin ventana)",
      "Sirve la página del mapa que muestra el visor y se detiene con él. Necesita Python con Flask, "
      "TileServer-GL y un .mbtiles (claves map.*). Con map.url se usa ese servidor y no hace falta este."},

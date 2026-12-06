@@ -82,7 +82,7 @@ class SensorClientWindow(QWidget):
     def __init__(self, host: str = "127.0.0.1", port: int = 5000,
                  stl_fixed_path: str = None):
         super().__init__()
-        self.setWindowTitle("FRECCIA_XAE — MAPA 3D CESIUM | Attitude Viewer")
+        self.setWindowTitle("XAE_003_Telemetry — MAPA 3D CESIUM | Attitude Viewer")
         self.resize(1280, 760)
         self._apply_window_icon()
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)

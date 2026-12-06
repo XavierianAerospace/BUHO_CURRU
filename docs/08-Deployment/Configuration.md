@@ -53,7 +53,7 @@ Versión del formato. Un archivo con otra versión se ignora entero.
 
 | Clave | Tipo | Por defecto | Límites | Variable | Descripción |
 |---|---|---|---|---|---|
-| `viewer.path` | string | `""` (vacío) | — | `BUHO_VIEWER_PATH` | Ruta del visor FRECCIA_XAE.exe. Vacío: junto al ejecutable, en viewers/FRECCIA_XAE (paquete de la Etapa 6) y en Source_Py/dist. Variable: BUHO_VIEWER_PATH. |
+| `viewer.path` | string | `""` (vacío) | — | `BUHO_VIEWER_PATH` | Ruta del visor XAE_003_Telemetry_Visor.exe. Vacío: junto al ejecutable, en viewers/XAE_003_Telemetry_Visor (paquete) y en Source_Py/dist; también con su nombre anterior, FRECCIA_XAE. Variable: BUHO_VIEWER_PATH. |
 
 ## `map`
 

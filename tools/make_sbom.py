@@ -64,7 +64,7 @@ def components(root: Path, args):
     if (root / "opengl32sw.dll").exists():
         out.append({"type": "library", "name": "opengl32sw (Mesa llvmpipe de Qt)", "version": args.qt_version,
                     "hashes": [{"alg": "SHA-256", "content": sha256(root / "opengl32sw.dll")}]})
-    viewer = root / "viewers" / "FRECCIA_XAE"
+    viewer = root / "viewers" / "XAE_003_Telemetry_Visor"
     if viewer.exists() and args.python_lock:
         for line in Path(args.python_lock).read_text(encoding="utf-8").splitlines():
             m = LOCK_LINE.match(line.strip())
@@ -74,7 +74,7 @@ def components(root: Path, args):
             out.append({"type": "library", "name": m.group("name"), "version": m.group("version"),
                         "purl": f"pkg:pypi/{m.group('name')}@{m.group('version')}",
                         "hashes": [{"alg": "SHA-256", "content": h} for h in hashes],
-                        "properties": [{"name": "buho:location", "value": "viewers/FRECCIA_XAE"}]})
+                        "properties": [{"name": "buho:location", "value": "viewers/XAE_003_Telemetry_Visor"}]})
     return out
 
 

@@ -1,4 +1,4 @@
-# Hook de arranque de PyInstaller para el visor congelado FRECCIA_XAE.
+# Hook de arranque de PyInstaller para el visor congelado XAE_003_Telemetry_Visor.
 #
 # Sin GPU (máquinas virtuales, escritorio remoto, Windows Sandbox) Qt recurre a
 # OpenGL por software y carga opengl32sw.dll por nombre con LoadLibrary, que solo

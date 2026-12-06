@@ -2,7 +2,7 @@
 
 Comprueba que el texto de la licencia está en la raíz, que el paquete lo instala
 y lo muestra en el instalador, y que la versión y el nombre del ejecutable son
-los decididos (2.0.0, BUHO_CURRU_XAE_003). No sustituye la validación jurídica.
+los decididos (2.0.0, XAE_003_Telemetry). No sustituye la validación jurídica.
 """
 import re
 from pathlib import Path
@@ -27,7 +27,7 @@ def test_package_installs_and_shows_the_license():
 def test_version_and_executable_name():
     cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
     assert re.search(r"^project\(BUHO_CURRU VERSION 2\.0\.0 ", cmake, re.M)
-    assert "qt_add_executable(BUHO_CURRU_XAE_003 " in cmake
+    assert "qt_add_executable(XAE_003_Telemetry " in cmake
 
 
 def test_readme_states_the_license():

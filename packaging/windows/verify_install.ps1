@@ -1,12 +1,12 @@
 ﻿<#
 .SYNOPSIS
-  Verificación de instalación limpia del paquete de BUHO_CURRU (Etapa 6;
+  Verificación de instalación limpia del paquete de XAE_003_Telemetry (Etapa 6;
   Documento 13 §7; Test_Strategy §8).
 
 .DESCRIPTION
   1. Instala el instalador Inno Setup en silencio, por usuario, en una carpeta de prueba.
   2. Comprueba que cada archivo instalado coincide con su SHA-256 del SBOM.
-  3. Ejecuta BUHO_CURRU_XAE_003 --self-test con un PATH mínimo (System32), con su
+  3. Ejecuta XAE_003_Telemetry --self-test con un PATH mínimo (System32), con su
      propia carpeta de datos y sin el archivo de configuración del usuario. No
      abre ventanas.
   4. Si está el visor, lo arranca sin pantalla (offscreen) 10 s.
@@ -17,7 +17,7 @@
   sigue instalado; solo se aísla el PATH.
 
 .PARAMETER Installer
-  Ruta del BUHO_CURRU_XAE_003-<versión>-win64.exe.
+  Ruta del XAE_003_Telemetry-<versión>-win64.exe.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Installer,
@@ -42,7 +42,7 @@ $t = Get-Date
 $p = Start-Process -FilePath $Installer -Wait -PassThru -ArgumentList @(
     "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"",
     "/LOG=`"$(Join-Path $WorkDir 'install.log')`"")
-Check "Instalación" ($p.ExitCode -eq 0 -and (Test-Path "$dir\BUHO_CURRU_XAE_003.exe")) ("código {0}, {1:N0} s" -f $p.ExitCode, ((Get-Date) - $t).TotalSeconds)
+Check "Instalación" ($p.ExitCode -eq 0 -and (Test-Path "$dir\XAE_003_Telemetry.exe")) ("código {0}, {1:N0} s" -f $p.ExitCode, ((Get-Date) - $t).TotalSeconds)
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($appId)_is1"
 Check "Entrada de desinstalación (por usuario)" (Test-Path $key) $key
 $files = @(Get-ChildItem $dir -Recurse -File)
@@ -72,7 +72,7 @@ if (Test-Path $sbomPath) {
 # 3. Autodiagnóstico con PATH mínimo
 $report = Join-Path $WorkDir "self-test.txt"
 $psi = New-Object System.Diagnostics.ProcessStartInfo
-$psi.FileName = "$dir\BUHO_CURRU_XAE_003.exe"
+$psi.FileName = "$dir\XAE_003_Telemetry.exe"
 $psi.Arguments = "--self-test=`"$report`""
 $psi.UseShellExecute = $false
 $psi.EnvironmentVariables["PATH"] = "$env:SystemRoot\System32;$env:SystemRoot"
@@ -88,7 +88,7 @@ Check "Autodiagnóstico (PATH mínimo)" ($finished -and $proc.ExitCode -eq 0 -an
 if (Test-Path $report) { Get-Content $report -Encoding UTF8 | ForEach-Object { $results.Add("    $_") } }
 
 # 4. Visor congelado, sin pantalla
-$viewer = "$dir\viewers\FRECCIA_XAE\FRECCIA_XAE.exe"
+$viewer = "$dir\viewers\XAE_003_Telemetry_Visor\XAE_003_Telemetry_Visor.exe"
 if (Test-Path $viewer) {
     $vsi = New-Object System.Diagnostics.ProcessStartInfo
     $vsi.FileName = $viewer
@@ -103,7 +103,7 @@ if (Test-Path $viewer) {
     Start-Sleep -Seconds 10
     $alive = -not $vp.HasExited
     if ($alive) { $vp.Kill(); $vp.WaitForExit(5000) | Out-Null }
-    Check "Visor FRECCIA_XAE (offscreen, 10 s)" $alive $(if ($alive) { "en marcha" } else { "terminó con código $($vp.ExitCode)" })
+    Check "Visor XAE_003_Telemetry_Visor (offscreen, 10 s)" $alive $(if ($alive) { "en marcha" } else { "terminó con código $($vp.ExitCode)" })
 } else {
     $results.Add("[INFO] Paquete sin visor")
 }
@@ -112,7 +112,7 @@ if (Test-Path $viewer) {
 $unins = Join-Path $dir "unins000.exe"
 $p = Start-Process -FilePath $unins -Wait -PassThru -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
 # El desinstalador de Inno Setup se copia a %TEMP% y termina después: se espera a la carpeta.
-for ($i = 0; $i -lt 60 -and (Test-Path "$dir\BUHO_CURRU_XAE_003.exe"); $i++) { Start-Sleep -Seconds 1 }
+for ($i = 0; $i -lt 60 -and (Test-Path "$dir\XAE_003_Telemetry.exe"); $i++) { Start-Sleep -Seconds 1 }
 Start-Sleep -Seconds 2
 $left = @(if (Test-Path $dir) { Get-ChildItem $dir -Recurse -Force })
 Check "Desinstalación: carpeta" ($left.Count -eq 0) $(if ($left.Count) { "quedan $($left.Count) elementos" } else { "sin restos" })
@@ -121,12 +121,12 @@ Check "Desinstalación: entrada del registro" (-not (Test-Path $key)) $key
 # menú Inicio: se anota en lugar de abortar y perder los demás resultados.
 $programs = [Environment]::GetFolderPath("Programs")
 if ($programs) {
-    $menu = Join-Path $programs "BUHO_CURRU"
+    $menu = Join-Path $programs "XAE_003_Telemetry"
     Check "Desinstalación: menú Inicio" (-not (Test-Path $menu)) $menu
 } else {
     $results.Add("[INFO] Sin carpeta de menú Inicio para esta cuenta; no se comprueban los accesos directos")
 }
-$procs = @(Get-Process -Name BUHO_CURRU_XAE_003, FRECCIA_XAE -ErrorAction SilentlyContinue)
+$procs = @(Get-Process -Name XAE_003_Telemetry, XAE_003_Telemetry_Visor -ErrorAction SilentlyContinue)
 Check "Procesos residuales" ($procs.Count -eq 0) ("{0}" -f $procs.Count)
 Check "Datos del usuario conservados" (Test-Path $data) "la carpeta de datos no se borra al desinstalar (Documento 13 §4)"
 

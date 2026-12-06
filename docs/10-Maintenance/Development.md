@@ -48,7 +48,7 @@ la salida de texto puede no llegar a la consola: use `-o archivo.txt,txt` o `-o 
 | `src/infrastructure` | Almacenamiento, puerto serie, publicación TCP y procesos externos |
 | `src/tools` | `buho_data` (línea de órdenes) |
 | `Source_Files`, `Header_Files` | Aplicación (`buho_app`): ventanas, módulos, coordinación, video |
-| `Source_Py`, `Source_Files/PyWindow` | Visor FRECCIA_XAE y mapa offline (Python) |
+| `Source_Py`, `Source_Files/PyWindow` | Visor XAE_003_Telemetry_Visor (antes FRECCIA_XAE) y mapa offline (Python) |
 | `config` | `defaults.json` (compilado en la aplicación) y su esquema |
 | `tests` | `cpp` (Qt Test), `python` (pytest), `fixtures` (sesiones de referencia) |
 | `tools` | Herramientas de datos, de prueba, de empaquetado y de documentación |
@@ -72,7 +72,7 @@ la salida de texto puede no llegar a la consola: use `-o archivo.txt,txt` o `-o 
 
 ```powershell
 powershell -File tools/package_windows.ps1 -WithViewer
-powershell -File packaging/windows/verify_install.ps1 -Installer out/package/BUHO_CURRU_XAE_003-2.0.0-win64.exe
+powershell -File packaging/windows/verify_install.ps1 -Installer out/package/XAE_003_Telemetry-2.0.0-win64.exe
 ```
 
 El primero genera el instalador, el ZIP y `SHA256SUMS.txt` en `out/package/`; el segundo instala, comprueba
@@ -86,7 +86,7 @@ Sin firma la aplicación funciona igual, pero no se instala en todos los equipos
 el instalador y **Smart App Control lo bloquea** en los equipos que lo tienen activado ([Test_Results R-171](../09-Testing/Test_Results.md#12-licencia-versión-200-firma-docker-y-trivy-2026-12-03)).
 Con un certificado de
 firma de código (de una autoridad de certificación o de la institución; uno autofirmado no quita el aviso en otros
-equipos) y `signtool.exe` del Windows SDK, el script firma `BUHO_CURRU_XAE_003.exe`, `buho_data.exe` y el visor antes
+equipos) y `signtool.exe` del Windows SDK, el script firma `XAE_003_Telemetry.exe`, `buho_data.exe` y el visor antes
 de empaquetar, y después el instalador, con sello de tiempo, y comprueba cada firma:
 
 ```powershell
@@ -101,7 +101,7 @@ desinstalador que genera Inno Setup no se firma. **Sin probar con un certificado
 ### Equipo limpio (Windows Sandbox)
 
 ```powershell
-powershell -File tools/sandbox_verify.ps1 -Installer out/package/BUHO_CURRU_XAE_003-2.0.0-win64.exe
+powershell -File tools/sandbox_verify.ps1 -Installer out/package/XAE_003_Telemetry-2.0.0-win64.exe
 ```
 
 Ejecuta `verify_install.ps1` en un Windows desechable sin red, sin Qt, Python ni FFmpeg; el resultado queda en
@@ -112,7 +112,7 @@ Sandbox arranca sin ventana y la verificación corre como SYSTEM: no comprueba l
 abre la interfaz. Probado el 2026-12-03 ([Test_Results R-167](../09-Testing/Test_Results.md#12-licencia-versión-200-firma-docker-y-trivy-2026-12-03)).
 
 ```powershell
-powershell -File tools/sandbox_verify.ps1 -Installer out/package/BUHO_CURRU_XAE_003-2.0.0-win64.exe -Ui
+powershell -File tools/sandbox_verify.ps1 -Installer out/package/XAE_003_Telemetry-2.0.0-win64.exe -Ui
 ```
 
 Con `-Ui`, además, abre la ventana del Sandbox (sin vGPU, que impide iniciar sesión) y ejecuta

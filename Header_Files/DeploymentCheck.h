@@ -8,7 +8,7 @@ class AppConfig;
 
 // Autodiagnóstico de la instalación (Etapa 6; Documento 13 §7).
 //
-// `BUHO_CURRU_XAE_003 --self-test=<archivo>` comprueba, sin abrir ninguna ventana,
+// `XAE_003_Telemetry --self-test=<archivo>` comprueba, sin abrir ninguna ventana,
 // que el paquete está completo en el equipo donde se ejecuta: que las DLL de Qt
 // cargan (si no, el proceso ni arranca), el plugin de plataforma, el lector de
 // GIF, los recursos compilados, la carpeta de datos, OpenGL, la enumeración de

@@ -39,7 +39,7 @@
   lectura) y out/sandbox (escritura). Nada más del equipo.
 
 .PARAMETER Installer
-  Ruta del BUHO_CURRU_XAE_003-<versión>-win64.exe.
+  Ruta del XAE_003_Telemetry-<versión>-win64.exe.
 .PARAMETER Ui
   Añade la prueba de interfaz con un usuario normal (abre la ventana del Sandbox).
 .PARAMETER TimeoutMinutes

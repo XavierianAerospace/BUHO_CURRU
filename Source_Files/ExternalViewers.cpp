@@ -16,22 +16,28 @@ namespace ExternalViewers {
 
 QString findLegacyViewer(const AppConfig& config)
 {
+    // Desde el 2026-12-06 el visor se llama XAE_003_Telemetry_Visor; se sigue
+    // buscando con su nombre anterior, FRECCIA_XAE (instalaciones y
+    // compilaciones de Source_Py anteriores).
 #ifdef Q_OS_WIN
-    const QString nombre = QStringLiteral("FRECCIA_XAE.exe");
+    const QString ext = QStringLiteral(".exe");
 #else
-    const QString nombre = QStringLiteral("FRECCIA_XAE");
+    const QString ext;
 #endif
     const QDir appDir(QCoreApplication::applicationDirPath());
     QStringList candidatos;
     if (!config.viewerPath().isEmpty())
         candidatos << config.viewerPath();
-    candidatos << appDir.filePath(nombre)
-               << appDir.filePath("viewers/FRECCIA_XAE/" + nombre)   // paquete de la Etapa 6 (onedir)
-               << appDir.filePath("Source_Py/dist/" + nombre)
-               << QDir::current().filePath("Source_Py/dist/" + nombre);
+    for (const QString& base : {QStringLiteral("XAE_003_Telemetry_Visor"), QStringLiteral("FRECCIA_XAE")}) {
+        const QString nombre = base + ext;
+        candidatos << appDir.filePath(nombre)
+                   << appDir.filePath("viewers/" + base + "/" + nombre)   // paquete de la Etapa 6 (onedir)
+                   << appDir.filePath("Source_Py/dist/" + nombre)
+                   << QDir::current().filePath("Source_Py/dist/" + nombre);
 #ifdef BUHO_SOURCE_DIR
-    candidatos << QStringLiteral(BUHO_SOURCE_DIR "/Source_Py/dist/") + nombre;
+        candidatos << QStringLiteral(BUHO_SOURCE_DIR "/Source_Py/dist/") + nombre;
 #endif
+    }
     for (const QString& c : std::as_const(candidatos)) {
         if (QFileInfo(c).isFile())
             return QFileInfo(c).absoluteFilePath();

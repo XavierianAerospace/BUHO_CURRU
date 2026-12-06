@@ -100,7 +100,7 @@ void setLevel(QWidget* w, Theme::Level level)
 MainShell::MainShell(WindowManager* windows, ProcessSupervisor* processes, QWidget* parent)
     : QMainWindow(parent), m_wm(windows), m_processes(processes)
 {
-    setWindowTitle("FRECCIA_XAE - BUHO_CURRU");
+    setWindowTitle("XAE_003_Telemetry");
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
     setMinimumSize(960, 600);
     // Antes de crear las vistas: así no montan su barra superior propia.
@@ -312,7 +312,7 @@ void MainShell::showModule(Module module)
     m_stack->setCurrentWidget(page);
     if (QToolButton* b = navButton(module))
         b->setChecked(true);
-    setWindowTitle(QStringLiteral("FRECCIA_XAE - BUHO_CURRU · %1").arg(QString::fromUtf8(kModules[int(module)].title)));
+    setWindowTitle(QStringLiteral("XAE_003_Telemetry · %1").arg(QString::fromUtf8(kModules[int(module)].title)));
 }
 
 MainShell::Module MainShell::currentModule() const
@@ -405,8 +405,11 @@ void MainShell::buildMenus()
             "F5  recibir / no recibir datos\nEspacio (en una gráfica)  pausar / seguir\n"
             "F11  pantalla completa\nCtrl+Q  salir");
     });
-    addMenuAction(help, "Acerca de BUHO_CURRU", "", [this] {
-        QMessageBox::about(this, "BUHO_CURRU", "Estación de tierra de telemetría del proyecto FRECCIA.");
+    addMenuAction(help, "Acerca de XAE_003_Telemetry", "", [this] {
+        QMessageBox::about(this, "XAE_003_Telemetry",
+                           QString("XAE_003_Telemetry %1\n\nEstación de tierra de telemetría.\n"
+                                   "Aplicación 003 del Semillero XavierianAerospace (XAE).\n\n"
+                                   "Licencia GPL-3.0-or-later.").arg(QCoreApplication::applicationVersion()));
     });
 }
 

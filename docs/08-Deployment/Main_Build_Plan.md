@@ -6,7 +6,7 @@
 > # Paquetes (con el visor congelado; las dependencias se instalan desde su bloqueo con hashes)
 > powershell -File tools/package_windows.ps1 -WithViewer
 > # Verificación: instala por usuario, compara con el SBOM, autodiagnóstico con PATH mínimo, desinstala
-> powershell -File packaging/windows/verify_install.ps1 -Installer out/package/BUHO_CURRU_XAE_003-2.0.0-win64.exe
+> powershell -File packaging/windows/verify_install.ps1 -Installer out/package/XAE_003_Telemetry-2.0.0-win64.exe
 > ```
 >
 > Requisitos: Qt 6.7.3 MinGW en `C:\Qt` (o el preset `ci-package` con las rutas de la CI), Inno Setup 6, Python 3.13 y, con `-WithViewer`, acceso a PyPI o `-FindLinks` con las ruedas. **Límite:** la raíz del repositorio no puede pasar de unos 55 caracteres (Inno Setup y MAX_PATH; el script lo comprueba). La aplicación instalada se comprueba con `GUI_FRECCIA --self-test=<archivo>`.
@@ -100,8 +100,8 @@ Prerrequisitos verificados en la máquina auditada: Qt 6.7.3 (`mingw_64`), MinGW
 
 # 3) Desplegar (equivalente actual; en la Etapa 6 lo hará `cmake --install` + script de deploy de Qt)
 New-Item -ItemType Directory -Force out\stage | Out-Null
-Copy-Item out\build\win-release\BUHO_CURRU_XAE_003.exe out\stage\
-& "C:\Qt\6.7.3\mingw_64\bin\windeployqt.exe" --release --no-translations --compiler-runtime out\stage\BUHO_CURRU_XAE_003.exe
+Copy-Item out\build\win-release\XAE_003_Telemetry.exe out\stage\
+& "C:\Qt\6.7.3\mingw_64\bin\windeployqt.exe" --release --no-translations --compiler-runtime out\stage\XAE_003_Telemetry.exe
 
 # 4) (Etapa 6) Empaquetar
 # & "C:\Qt\Tools\CMake_64\bin\cpack.exe" --config out\build\win-release\CPackConfig.cmake -G "INNOSETUP;ZIP"

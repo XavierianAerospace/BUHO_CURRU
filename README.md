@@ -1,11 +1,11 @@
-# BUHO_CURRU
+# XAE_003_Telemetry (BUHO_CURRU)
 
-Estación de tierra de telemetría de XavierianAerospace (antes *Atenea_UI*). Aplicación de escritorio Qt 6 / C++17 (`BUHO_CURRU_XAE_003.exe`, versión 2.0.0) que:
+**XAE_003_Telemetry** es la aplicación 003 del Semillero XavierianAerospace (XAE): la estación de tierra de telemetría (repositorio BUHO_CURRU, antes *Atenea_UI*). Aplicación de escritorio Qt 6 / C++17 (`XAE_003_Telemetry.exe`, versión 2.0.0; hasta el 2026-12-06, `BUHO_CURRU_XAE_003.exe`) que:
 
 - lee tramas CSV por puerto serie (115200 8N1),
 - las valida y marca los valores dudosos sin corregirlos, guarda cada sesión completa (bitácora cruda y muestras) y las grafica en 2D y 3D,
 - recibe 4 cámaras H.264 por UDP (puertos 5600–5603) mediante FFmpeg,
-- y re-publica la telemetría por TCP en el puerto 5000 para los visores Python (`FRECCIA_XAE`, mapa offline Cesium).
+- y re-publica la telemetría por TCP en el puerto 5000 para los visores Python (`XAE_003_Telemetry_Visor`, mapa offline Cesium).
 
 > **Estado:** auditoría integral terminada y modernización (Etapas 0–7) hecha en la rama `feature/modernizacion`, sin fusionar. Empiece por el [informe ejecutivo](docs/00-Overview/Executive_Summary.md) o, según lo que necesite: [manual de usuario](docs/12-User/User_Manual.md), [instalación](docs/08-Deployment/Main_Executable.md), [arquitectura](docs/02-Architecture/SAD.md), [guía de desarrollo](docs/10-Maintenance/Development.md) y [lo que falta](docs/11-Roadmap/Technical_Debt.md). Índice completo en [`docs/`](docs/README.md).
 
@@ -32,7 +32,7 @@ cmake --preset win-release
 cmake --build --preset win-release
 ```
 
-El ejecutable queda en `out\build\win-release\BUHO_CURRU_XAE_003.exe`. Para depuración use `win-debug`. Los presets fijan el compilador MinGW 11.2 de Qt, así que otro `g++` en el `PATH` no interfiere.
+El ejecutable queda en `out\build\win-release\XAE_003_Telemetry.exe`. Para depuración use `win-debug`. Los presets fijan el compilador MinGW 11.2 de Qt, así que otro `g++` en el `PATH` no interfiere.
 
 **Qt instalado en otra ruta:** cree un `CMakeUserPresets.json` en la raíz (Git lo ignora):
 
@@ -56,13 +56,13 @@ El ejecutable queda en `out\build\win-release\BUHO_CURRU_XAE_003.exe`. Para depu
 - **Datos:** cada sesión se guarda en `%LOCALAPPDATA%\BUHO_CURRU\sessions\<inicio UTC>\`, con `manifest.json` (identificador, origen, reglas de calidad aplicadas, recuento), `raw.log` (todo lo recibido, byte a byte), `samples.csv` (muestras con precisión completa, marcas de calidad y su motivo) y `events.jsonl` (conexión, recepción, grabación, reproducción, cierre). Las grabaciones del botón Grabar van a `recordings\`. Formatos y esquemas en [Data_Dictionary §3.2](docs/04-Data/Data_Dictionary.md#32-sesión-v1-desde-la-etapa-3-dat-14-dat-15-dat-18).
 - **Ver antiguos:** reproduce una sesión o grabación (y los CSV anteriores) sin congelar la ventana. La barra superior muestra la velocidad («Máx», el archivo entero enseguida; o 0,5× a 10× con su reloj), la pausa y el progreso. Las gráficas usan el tiempo real en segundos y empiezan vacías con cada archivo.
 - **Reglas de calidad:** marcan, nunca corrigen: fuera de rango (no se grafica), tasa excesiva, pico (Hampel) y posición sin fix (se grafican marcadas). Están en la sección `quality` de la configuración y se pueden cambiar por perfil (`--profile <nombre>` lee `config/profiles/<nombre>.json` junto al ejecutable) o en el archivo del usuario. Los valores por defecto están pendientes de validar con datos reales ([Data_Dictionary §1.2](docs/04-Data/Data_Dictionary.md#12-reglas-de-calidad-desde-la-etapa-3-qualityrules-datacleaner)).
-- **Ventanas:** la de inicio ofrece una opción por ventana: **gráficas 2D**; **trayectoria 3D y cámaras**; y **mapa 3D y ángulo de ataque**, el visor `FRECCIA_XAE.exe` (se busca en `viewer.path`/`BUHO_VIEWER_PATH`, junto al ejecutable, en `Source_Py/dist` y en el árbol de fuentes), con el mapa 3D Cesium sin conexión en 2/3 de la ventana y el modelo 3D de actitud en el tercio restante. No hay mapa 2D. Al abrir el visor, la aplicación arranca sin ventana el servidor del mapa (`Source_Files/PyWindow/main.py --headless`: Flask y TileServer-GL con un `.mbtiles`, claves `map.*`) y le pasa su dirección; con `map.url` usa un servidor ya en marcha (p. ej. `deployment/docker`). Los lanza sin bloquearse, los reinicia si fallan, guarda su salida en `<datos>\logs\` y los detiene al salir: en Windows mueren con ella aunque se cierre de forma anómala.
+- **Ventanas:** la de inicio ofrece una opción por ventana: **gráficas 2D**; **trayectoria 3D y cámaras**; y **mapa 3D y ángulo de ataque**, el visor `XAE_003_Telemetry_Visor.exe` (antes `FRECCIA_XAE.exe`; se busca en `viewer.path`/`BUHO_VIEWER_PATH`, junto al ejecutable, en `Source_Py/dist` y en el árbol de fuentes), con el mapa 3D Cesium sin conexión en 2/3 de la ventana y el modelo 3D de actitud en el tercio restante. No hay mapa 2D. Al abrir el visor, la aplicación arranca sin ventana el servidor del mapa (`Source_Files/PyWindow/main.py --headless`: Flask y TileServer-GL con un `.mbtiles`, claves `map.*`) y le pasa su dirección; con `map.url` usa un servidor ya en marcha (p. ej. `deployment/docker`). Los lanza sin bloquearse, los reinicia si fallan, guarda su salida en `<datos>\logs\` y los detiene al salir: en Windows mueren con ella aunque se cierre de forma anómala.
 - **Contrato de telemetría v1:** además del texto del puerto 5000, la aplicación publica cada muestra en JSON por línea en el puerto 5010 (`topic.v1Port`), con versión, secuencia, tiempos y calidad por campo ([ICD §5](docs/05-Communication/ICD.md#5-contrato-v1)). Para verlo: `python tools/telemetry_subscriber.py --v1`.
-- **Ventana principal (en prueba):** con `--set ui.shell=true` todo va en una sola ventana con navegación por módulos: Operación (gráficas 2D), Trayectoria (3D y cámaras), Actitud (horizonte artificial), Visores (inicia y detiene FRECCIA_XAE y el servidor del mapa 3D), Sesiones (lista, reproduce y exporta), Configuración y Diagnóstico. La cabecera muestra la grabación, los avisos sin reconocer y el tema; la barra de estado, el enlace serie, la recepción, la grabación, los visores y los clientes TCP. Atajos: `Ctrl+1…7` módulos, `Ctrl+R` grabar, `Ctrl+O` reproducir, `F5` recepción, `F11` pantalla completa, `Ctrl+Q` salir, `F1` lista de atajos y `Espacio` en una gráfica para pausarla. Sigue siendo opcional hasta probarla con los operadores.
+- **Ventana principal (en prueba):** con `--set ui.shell=true` todo va en una sola ventana con navegación por módulos: Operación (gráficas 2D), Trayectoria (3D y cámaras), Actitud (horizonte artificial), Visores (inicia y detiene el visor y el servidor del mapa 3D), Sesiones (lista, reproduce y exporta), Configuración y Diagnóstico. La cabecera muestra la grabación, los avisos sin reconocer y el tema; la barra de estado, el enlace serie, la recepción, la grabación, los visores y los clientes TCP. Atajos: `Ctrl+1…7` módulos, `Ctrl+R` grabar, `Ctrl+O` reproducir, `F5` recepción, `F11` pantalla completa, `Ctrl+Q` salir, `F1` lista de atajos y `Espacio` en una gráfica para pausarla. Sigue siendo opcional hasta probarla con los operadores.
 - **Tema y avisos:** tema oscuro (por defecto) o claro (`ui.theme`, o el botón de la cabecera, que lo guarda). Los fallos (puerto serie, escritura, reproducción, configuración, procesos) aparecen en una franja de avisos con su acción sugerida y se reconocen allí o en Diagnóstico. Las calibraciones, que aún no hacen nada, solo se muestran con `ui.showCalibration`.
 - **Video:** hace falta `ffmpeg.exe`. Se busca en la variable `FRECCIA_FFMPEG_PATH`, en el `PATH`, junto al ejecutable y en `C:/ffmpeg/bin`.
 - **Puerto serie:** al pulsar «Iniciar» se intenta abrir el puerto configurado (`serial.port`; por defecto `COM3`). Si no abre, o si el dispositivo se desconecta, se reintenta solo cada 1, 2, 4 y luego 8 s; el indicador COM de la ventana de gráficas muestra «abriendo», «reconectando» o el puerto abierto. El puerto se cambia con la acción de configuración COM de la barra superior, desde cualquier ventana, y la elección se guarda para el próximo arranque. La lectura corre en un hilo propio: la interfaz no la frena.
-- **Configuración:** valores por defecto en [`config/defaults.json`](config/defaults.json), descritos en el esquema [`config/config.schema.json`](config/config.schema.json). Cada usuario puede cambiar cualquier clave en `%APPDATA%\BUHO_CURRU\config.json` (solo las que cambian), y la app y los visores Python leen ese mismo archivo. Por orden de prioridad, encima del archivo se aplican las variables de entorno de la tabla y los argumentos `--set clave=valor` (p. ej. `BUHO_CURRU_XAE_003.exe --set serial.port=COM5`); `--config <ruta>` usa otro archivo. Una clave desconocida, de otro tipo o fuera de rango se ignora con un aviso en el registro.
+- **Configuración:** valores por defecto en [`config/defaults.json`](config/defaults.json), descritos en el esquema [`config/config.schema.json`](config/config.schema.json). Cada usuario puede cambiar cualquier clave en `%APPDATA%\BUHO_CURRU\config.json` (solo las que cambian), y la app y los visores Python leen ese mismo archivo. Por orden de prioridad, encima del archivo se aplican las variables de entorno de la tabla y los argumentos `--set clave=valor` (p. ej. `XAE_003_Telemetry.exe --set serial.port=COM5`); `--config <ruta>` usa otro archivo. Una clave desconocida, de otro tipo o fuera de rango se ignora con un aviso en el registro.
 
 Variables de entorno opcionales:
 
@@ -73,7 +73,7 @@ Variables de entorno opcionales:
 | `BUHO_DATA_DIR` | Carpeta raíz de los datos (`data.dir`) | `%LOCALAPPDATA%\BUHO_CURRU` |
 | `BUHO_TOPIC_BIND` | Dirección de escucha de la telemetría TCP (`topic.bind`). Otra que no sea 127.0.0.1 la expone en la red **sin autenticación** | `127.0.0.1` |
 | `BUHO_TOPIC_PORT` | Puerto de la telemetría TCP (`topic.port`); también lo usan los visores | `5000` |
-| `BUHO_VIEWER_PATH` | Ruta de `FRECCIA_XAE.exe` (`viewer.path`) | — |
+| `BUHO_VIEWER_PATH` | Ruta de `XAE_003_Telemetry_Visor.exe` (`viewer.path`) | — |
 | `FRECCIA_FFMPEG_PATH` | Ruta de `ffmpeg.exe` (`video.ffmpegPath`) | — |
 | `BUHO_PRESSURE_WARN`, `BUHO_PRESSURE_CRIT` | Umbrales de presión `mín,máx` en hPa (`alerts.pressure.warn`/`crit`). Ejemplo para Bogotá, a validar con el equipo: `700,800` y `650,850` | `800,1200` y `700,1300` |
 
@@ -105,7 +105,7 @@ La CI de GitHub ([`.github/workflows/ci-windows.yml`](.github/workflows/ci-windo
 powershell -File tools/package_windows.ps1 -WithViewer
 ```
 
-Genera en `out/package/` el instalador (Inno Setup, por usuario, sin administrador) y el ZIP portable, con `SHA256SUMS.txt`; cada paquete lleva `licenses/` con los avisos de terceros y el SBOM. Necesita Inno Setup 6 y Python 3.13 (para el visor y el SBOM). `packaging/windows/verify_install.ps1 -Installer <exe>` instala, comprueba y desinstala. `BUHO_CURRU_XAE_003 --self-test=<archivo>` comprueba una instalación sin abrir ventanas. ffmpeg y el mapa offline no van en el paquete. El instalador muestra la licencia del proyecto antes de instalar. No está firmado: Windows SmartScreen puede avisar la primera vez y, en un Windows 11 con Smart App Control activado, Windows lo bloquea sin opción de continuar ([manual de instalación](docs/08-Deployment/Main_Executable.md)). Los servicios del mapa en contenedores (solo desarrollo) están en `deployment/docker/`.
+Genera en `out/package/` el instalador (Inno Setup, por usuario, sin administrador) y el ZIP portable, con `SHA256SUMS.txt`; cada paquete lleva `licenses/` con los avisos de terceros y el SBOM. Necesita Inno Setup 6 y Python 3.13 (para el visor y el SBOM). `packaging/windows/verify_install.ps1 -Installer <exe>` instala, comprueba y desinstala. `XAE_003_Telemetry --self-test=<archivo>` comprueba una instalación sin abrir ventanas. ffmpeg y el mapa offline no van en el paquete. El instalador muestra la licencia del proyecto antes de instalar. No está firmado: Windows SmartScreen puede avisar la primera vez y, en un Windows 11 con Smart App Control activado, Windows lo bloquea sin opción de continuar ([manual de instalación](docs/08-Deployment/Main_Executable.md)). Los servicios del mapa en contenedores (solo desarrollo) están en `deployment/docker/`.
 
 ## Herramientas de datos
 
@@ -136,7 +136,7 @@ python tools/validate_session.py "$env:LOCALAPPDATA\BUHO_CURRU\sessions\2026-11-
 | `src/tools/` | `buho_data` (reproceso, conversión y exportación de sesiones) |
 | `Source_Files/`, `Header_Files/` | Aplicación Qt Widgets (`buho_app`): ventanas, adquisición en su hilo (`AcquisitionWorker` y la fachada `SensorManager`), video. `main.cpp` es la raíz de composición |
 | `Source_Files/PyWindow/` | Mapa 3D offline (Flask + CesiumJS + TileServer-GL); con `--headless` sirve la página que muestra el visor |
-| `Source_Py/` | Visor heredado `FRECCIA_XAE` (PyQt6) |
+| `Source_Py/` | Visor (PyQt6): `XAE_003_Telemetry_Visor` en el paquete; `FRECCIA_XAE` si se compila con `Source_Py/FRECCIA_XAE.spec` |
 | `assets/` | Recursos gráficos y modelo STL |
 | `tests/` | Pruebas C++ y Python, *fixtures* |
 | `tools/` | Herramientas de prueba |

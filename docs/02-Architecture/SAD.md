@@ -62,12 +62,12 @@ enlace de radio y el control del vuelo (no hay comandos hacia el cohete).
 ```mermaid
 flowchart LR
     COH["Cohete<br/>(computador de vuelo)"] -->|radio, trama de 17 campos| RAD["Radio USB-serie"]
-    RAD -->|COMx, 115200 8N1| APP["BUHO_CURRU<br/>(BUHO_CURRU_XAE_003.exe)"]
+    RAD -->|COMx, 115200 8N1| APP["XAE_003_Telemetry<br/>(XAE_003_Telemetry.exe)"]
     CAM["4 cámaras"] -->|UDP 5600–5603<br/>MPEG-TS| APP
     OP["Operador"] <--> APP
     APP -->|sesiones y grabaciones| FS[("Disco<br/>%LOCALAPPDATA%\BUHO_CURRU")]
     AN["Analista"] -->|buho_data, Python| FS
-    APP -->|TCP 127.0.0.1| VIS["Visores externos<br/>(FRECCIA_XAE, mapa offline)"]
+    APP -->|TCP 127.0.0.1| VIS["Visores externos<br/>(XAE_003_Telemetry_Visor, mapa offline)"]
 ```
 
 ### 5.2 Contenedores (procesos)
@@ -75,9 +75,9 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph PC["Equipo de operación (Windows)"]
-        APP["BUHO_CURRU_XAE_003.exe (Qt 6.7.3)<br/>adquisición · sesión · interfaz · video"]
+        APP["XAE_003_Telemetry.exe (Qt 6.7.3)<br/>adquisición · sesión · interfaz · video"]
         FF["ffmpeg.exe ×4<br/>(uno por cámara)"]
-        VIS["FRECCIA_XAE.exe<br/>(Python congelado)"]
+        VIS["XAE_003_Telemetry_Visor.exe<br/>(Python congelado)"]
         MAP["Mapa offline<br/>python main.py + TileServer-GL (Node)"]
         DATA[("sessions · recordings · logs")]
     end
@@ -108,7 +108,7 @@ flowchart BT
     APPL["buho_app<br/>(Widgets, Charts, DataVis, OpenGL)"] --> STO
     APPL --> PROC
     APPL --> CORE
-    EXE["BUHO_CURRU_XAE_003"] --> APPL
+    EXE["XAE_003_Telemetry"] --> APPL
     EXE --> SER
     EXE --> PUB
     EXE --> LOG

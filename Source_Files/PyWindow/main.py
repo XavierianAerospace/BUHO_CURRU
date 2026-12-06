@@ -71,7 +71,7 @@ def run_flask(app):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Freccia offline Cesium map viewer")
+    parser = argparse.ArgumentParser(description="XAE_003_Telemetry offline Cesium map viewer")
     parser.add_argument(
         "--headless",
         action="store_true",
@@ -530,7 +530,7 @@ def main():
     tileserver_process = None
 
     print("\n" + "=" * 60)
-    print("FRECCIA XAE - MAPA 3D CESIUM + OPENFREEMAP")
+    print("XAE_003_Telemetry - MAPA 3D CESIUM + OPENFREEMAP")
     print("=" * 60)
 
     try:
@@ -573,7 +573,7 @@ def main():
 
         print("Abriendo ventana PyWindow...\n")
         window = webview.create_window(
-            "FRECCIA_XAE - MAPA 3D CESIUM",
+            "XAE_003_Telemetry - MAPA 3D CESIUM",
             f"http://{TILESERVER_HOST}:{FLASK_PORT}",
             width=1400,
             height=900,

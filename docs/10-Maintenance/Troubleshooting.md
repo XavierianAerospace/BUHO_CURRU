@@ -15,7 +15,7 @@
 | Registro de los visores externos | `%LOCALAPPDATA%\BUHO_CURRU\logs\visor.log` y `mapa.log` |
 | Rotación de los registros | Al superar 10 MB, cada uno pasa a `.1` y se guardan 5 (`.1` a `.5`) |
 | Configuración del usuario | `%APPDATA%\BUHO_CURRU\config.json` ([referencia](../08-Deployment/Configuration.md)) |
-| Estado de la instalación | `BUHO_CURRU_XAE_003.exe --self-test=informe.txt` (no abre ventanas; código 0 si no falta nada imprescindible) |
+| Estado de la instalación | `XAE_003_Telemetry.exe --self-test=informe.txt` (no abre ventanas; código 0 si no falta nada imprescindible) |
 
 ## 2. Avisos de la aplicación
 
@@ -38,7 +38,7 @@
 
 | Síntoma | Causa probable | Qué hacer |
 |---|---|---|
-| Visores: «No se encontró FRECCIA_XAE (clave viewer.path o variable BUHO_VIEWER_PATH)» | El visor no está junto al ejecutable, en `viewers\FRECCIA_XAE` ni en `Source_Py\dist` | Indique la ruta con `viewer.path` o genere el paquete con el visor (`tools/package_windows.ps1 -WithViewer`) |
+| Visores: «No se encontró el visor XAE_003_Telemetry_Visor (clave viewer.path o variable BUHO_VIEWER_PATH)» | El visor no está junto al ejecutable, en `viewers\XAE_003_Telemetry_Visor` (o `viewers\FRECCIA_XAE`) ni en `Source_Py\dist` | Indique la ruta con `viewer.path` o genere el paquete con el visor (`tools/package_windows.ps1 -WithViewer`) |
 | Visor, en el lugar del mapa: «Mapa 3D no disponible. No se encontró Python…» o «…el mapa offline…» | El servidor del mapa 3D necesita Python con Flask, `PyWindow/main.py`, TileServer-GL y un `.mbtiles` | Ver [README_MAPA](../../Source_Files/PyWindow/README_MAPA.md) y las claves `map.*` |
 | Mapa offline: «✖ Sin teselas del mapa: no responde …» sobre el globo | TileServer-GL no está en marcha o no encuentra el `.mbtiles` (antes el globo quedaba azul sin explicación, COM-11) | Revise `logs\mapa.log`, que TileServer-GL esté instalado y la clave `map.mbtiles` |
 | Cámaras con «✖ SIN VIDEO» | No llegan frames: ffmpeg no está (el paquete no lo incluye) o no hay flujo en el puerto UDP | `--self-test` dice si encuentra ffmpeg; indique `video.ffmpegPath` o `FRECCIA_FFMPEG_PATH`. Puertos: `video.ports` (5600–5603). Si las cámaras emiten desde otro equipo, `video.bind` con la IP de la interfaz que las recibe (por defecto solo se acepta video de este equipo) |

@@ -8,8 +8,8 @@
 #
 # La instalación ("staging") deja en la raíz el ejecutable, buho_data, las DLL
 # de Qt y del runtime de MinGW (windeployqt), los plugins que la aplicación
-# usa, los avisos de terceros y el SBOM. Opcionalmente, el visor FRECCIA_XAE
-# congelado (PyInstaller onedir) en viewers/FRECCIA_XAE.
+# usa, los avisos de terceros y el SBOM. Opcionalmente, el visor XAE_003_Telemetry_Visor
+# congelado (PyInstaller onedir) en viewers/XAE_003_Telemetry_Visor.
 #
 # No se incluyen: ffmpeg (cada build tiene su licencia; la aplicación lo busca
 # en video.ffmpegPath, FRECCIA_FFMPEG_PATH o el PATH), el mapa offline (necesita
@@ -22,10 +22,10 @@ option(BUHO_DEPLOY_OPENGL_SW
     "Incluir opengl32sw.dll (OpenGL por software, unos 20 MB) para equipos sin controlador OpenGL 2.1"
     ON)
 set(BUHO_VIEWER_DIST_DIR "" CACHE PATH
-    "Carpeta onedir de PyInstaller del visor FRECCIA_XAE (con FRECCIA_XAE.exe); vacía = no se incluye")
+    "Carpeta onedir de PyInstaller del visor XAE_003_Telemetry_Visor (con XAE_003_Telemetry_Visor.exe); vacía = no se incluye")
 
 # --- Ejecutables -------------------------------------------------------------
-install(TARGETS BUHO_CURRU_XAE_003 buho_data
+install(TARGETS XAE_003_Telemetry buho_data
     RUNTIME DESTINATION .
     BUNDLE DESTINATION .)
 
@@ -50,7 +50,7 @@ string(REPLACE ";" " " BUHO_DEPLOY_OPTIONS_TEXT "${BUHO_DEPLOY_OPTIONS}")
 install(CODE "
     set(prefix \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
     if(EXISTS \"${BUHO_WINDEPLOYQT}\")
-        foreach(exe BUHO_CURRU_XAE_003.exe buho_data.exe)
+        foreach(exe XAE_003_Telemetry.exe buho_data.exe)
             execute_process(
                 COMMAND \"${BUHO_WINDEPLOYQT}\" ${BUHO_DEPLOY_OPTIONS_TEXT} --dir \"\${prefix}\" \"\${prefix}/\${exe}\"
                 RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
@@ -61,12 +61,12 @@ install(CODE "
     endif()
 ")
 
-# --- Visor FRECCIA_XAE congelado (opcional) ------------------------------------
+# --- Visor XAE_003_Telemetry_Visor congelado (opcional) ------------------------------------
 if(BUHO_VIEWER_DIST_DIR)
-    if(NOT EXISTS "${BUHO_VIEWER_DIST_DIR}/FRECCIA_XAE.exe")
-        message(FATAL_ERROR "BUHO_VIEWER_DIST_DIR no contiene FRECCIA_XAE.exe: ${BUHO_VIEWER_DIST_DIR}")
+    if(NOT EXISTS "${BUHO_VIEWER_DIST_DIR}/XAE_003_Telemetry_Visor.exe")
+        message(FATAL_ERROR "BUHO_VIEWER_DIST_DIR no contiene XAE_003_Telemetry_Visor.exe: ${BUHO_VIEWER_DIST_DIR}")
     endif()
-    install(DIRECTORY "${BUHO_VIEWER_DIST_DIR}/" DESTINATION viewers/FRECCIA_XAE)
+    install(DIRECTORY "${BUHO_VIEWER_DIST_DIR}/" DESTINATION viewers/XAE_003_Telemetry_Visor)
 endif()
 
 # --- Avisos de terceros y SBOM -----------------------------------------------------
@@ -124,13 +124,14 @@ else()
 endif()
 
 # --- CPack: Inno Setup (por usuario, sin administrador) y ZIP --------------------
-set(CPACK_PACKAGE_NAME "BUHO_CURRU_XAE_003")
-set(CPACK_PACKAGE_VENDOR "Semillero XavierianAerospace")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Estación de tierra de telemetría BUHO_CURRU con el decodificador y visor XAE")
+set(CPACK_PACKAGE_NAME "XAE_003_Telemetry")
+set(CPACK_PACKAGE_VENDOR "Semillero XavierianAerospace (XAE)")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "XAE_003_Telemetry: estación de tierra de telemetría, aplicación 003 de XAE")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
-set(CPACK_PACKAGE_INSTALL_DIRECTORY "BUHO_CURRU")
-set(CPACK_PACKAGE_FILE_NAME "BUHO_CURRU_XAE_003-${PROJECT_VERSION}-win64")
-set(CPACK_PACKAGE_EXECUTABLES "BUHO_CURRU_XAE_003" "BUHO_CURRU XAE")
+# Las instalaciones anteriores (carpeta BUHO_CURRU) se actualizan en su sitio (mismo AppId).
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "XAE_003_Telemetry")
+set(CPACK_PACKAGE_FILE_NAME "XAE_003_Telemetry-${PROJECT_VERSION}-win64")
+set(CPACK_PACKAGE_EXECUTABLES "XAE_003_Telemetry" "XAE_003_Telemetry")
 set(CPACK_GENERATOR "INNOSETUP;ZIP")
 set(CPACK_VERBATIM_VARIABLES ON)
 set(CPACK_STRIP_FILES OFF)
@@ -146,9 +147,9 @@ set(CPACK_INNOSETUP_INSTALL_ROOT "{autopf}")
 set(CPACK_INNOSETUP_SETUP_PrivilegesRequired "lowest")
 set(CPACK_INNOSETUP_SETUP_AppId "{{9B1F2C64-6E1B-4B57-9B47-3D5E0C3F7A21}")
 set(CPACK_INNOSETUP_SETUP_CloseApplications "yes")
-set(CPACK_INNOSETUP_SETUP_UninstallDisplayIcon "{app}\\BUHO_CURRU_XAE_003.exe")
-set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER "BUHO_CURRU")
+set(CPACK_INNOSETUP_SETUP_UninstallDisplayIcon "{app}\\XAE_003_Telemetry.exe")
+set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER "XAE_003_Telemetry")
 # Al actualizar, borra lo que dejó una versión anterior (GUI_FRECCIA.exe de la 0.6.0,
-# su acceso y el visor anterior): Test_Results R-176.
+# BUHO_CURRU_XAE_003.exe, sus accesos y los visores anteriores): Test_Results R-176.
 set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${CMAKE_SOURCE_DIR}/packaging/windows/upgrade.iss")
 include(CPack)

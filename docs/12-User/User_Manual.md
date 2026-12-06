@@ -1,4 +1,4 @@
-# Manual de usuario — Estación de tierra BUHO_CURRU
+# Manual de usuario — XAE_003_Telemetry
 
 > Versión 2.0.0 (rama `feature/modernizacion`, 2026-12-03). Describe lo que la aplicación hace hoy.
 > **Pendiente de validación con los operadores** (Documento 16): ninguna persona del equipo ha seguido todavía
@@ -6,7 +6,8 @@
 
 ## 1. Qué es
 
-BUHO_CURRU recibe la telemetría del cohete por el puerto serie (radio USB), la muestra en gráficas, guarda
+XAE_003_Telemetry, la aplicación 003 del Semillero XavierianAerospace (XAE), es la estación de tierra
+de telemetría (repositorio BUHO_CURRU). Recibe la telemetría del cohete por el puerto serie (radio USB), la muestra en gráficas, guarda
 **todo** lo recibido y permite volver a reproducir cualquier sesión. También muestra las cuatro cámaras de video
 y la trayectoria en 3D, y puede abrir los visores externos (actitud con el modelo 3D y mapa offline).
 
@@ -20,7 +21,7 @@ Lo que conviene saber desde el principio:
 
 ## 2. Instalar y abrir
 
-1. Ejecute `BUHO_CURRU_XAE_003-2.0.0-win64.exe`. Se instala para su usuario, sin pedir permisos de administrador.
+1. Ejecute `XAE_003_Telemetry-2.0.0-win64.exe`. Se instala para su usuario, sin pedir permisos de administrador.
 2. Ábrala desde el menú Inicio (carpeta BUHO_CURRU).
 3. Para el video hace falta `ffmpeg.exe` (no viene en el instalador): pídalo al responsable técnico.
 
@@ -32,7 +33,7 @@ Más detalle (desinstalar, comprobar la instalación) en el [manual de instalaci
 |---|---|
 | Gráficas principales 2D (Operación) | Las 10 gráficas, los servos y los indicadores |
 | Trayectoria 3D y cámaras | La trayectoria en 3D y las 4 cámaras |
-| Mapa 3D y ángulo de ataque (FRECCIA_XAE) | Una ventana con el mapa 3D sin conexión en 2/3 y el ángulo de ataque (modelo 3D del cohete con su actitud) en el tercio restante |
+| Mapa 3D y ángulo de ataque | Una ventana con el mapa 3D sin conexión en 2/3 y el ángulo de ataque (modelo 3D del cohete con su actitud) en el tercio restante |
 
 Marque lo que necesite y pulse **Iniciar adquisición**. La aplicación empieza a escuchar el puerto serie
 configurado (por defecto COM3). **Salir** cierra sin adquirir.
@@ -111,12 +112,12 @@ Las 4 cámaras a la izquierda y la trayectoria en 3D a la derecha.
 ### Actitud
 
 Horizonte artificial con roll y pitch, y los valores de roll, pitch y yaw («—» sin dato). La convención de ejes
-está **por confirmar con el equipo de aviónica**. El modelo 3D del cohete está en el visor FRECCIA_XAE (módulo
+está **por confirmar con el equipo de aviónica**. El modelo 3D del cohete está en el visor de mapa 3D y ángulo de ataque (módulo
 Visores).
 
 ### Visores
 
-Inicia y detiene el visor FRECCIA_XAE (mapa 3D y ángulo de ataque), que se abre en su propia ventana, y el
+Inicia y detiene el visor XAE_003_Telemetry_Visor (mapa 3D y ángulo de ataque), que se abre en su propia ventana, y el
 servidor del mapa 3D, que no tiene ventana y arranca y se detiene con el visor. Muestra su estado (en marcha,
 reiniciando, detenido, falló) y, si no se pueden abrir, el motivo.
 
@@ -164,7 +165,7 @@ lo quita. La lista completa está en Diagnóstico. Qué significa cada aviso y q
 ## 9. Lo que todavía no hace
 
 - Calibrar el acelerómetro o el giroscopio (las opciones existen pero no hacen nada; están ocultas).
-- Mostrar el mapa o el modelo 3D dentro de la propia aplicación: van en la ventana del visor FRECCIA_XAE.
+- Mostrar el mapa o el modelo 3D dentro de la propia aplicación: van en la ventana del visor de mapa 3D y ángulo de ataque.
 - El mapa 3D necesita Python con Flask, el servidor de teselas (TileServer-GL) y el archivo del mapa, que no
   vienen en el instalador. Sin ellos el visor se abre igual: el ángulo de ataque funciona y en el lugar del mapa
   explica qué falta. Si el mapa ya está en marcha en otro sitio (por ejemplo, en los contenedores de

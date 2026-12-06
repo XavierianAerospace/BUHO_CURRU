@@ -9,7 +9,7 @@ class AppConfig;
 
 // Visores externos que lanza la aplicación (Etapa 2, ADR-0005/0007; ARQ-03, COM-10).
 //
-//   - visor FRECCIA_XAE: mapa 3D Cesium (2/3 de la ventana) y ángulo de ataque /
+//   - visor XAE_003_Telemetry_Visor (antes FRECCIA_XAE): mapa 3D Cesium (2/3 de la ventana) y ángulo de ataque /
 //     actitud (1/3), como decidió el equipo el 2026-12-05. Sin mapa 2D ni cámaras
 //     (las cámaras están en «Trayectoria 3D y cámaras»);
 //   - servidor del mapa 3D (Source_Files/PyWindow/main.py --headless: Flask +
@@ -20,7 +20,7 @@ class AppConfig;
 // la configuración: se prueban sin lanzar nada.
 namespace ExternalViewers {
 
-// FRECCIA_XAE: viewer.path (o BUHO_VIEWER_PATH), junto al ejecutable,
+// XAE_003_Telemetry_Visor (o FRECCIA_XAE, su nombre anterior): viewer.path (o BUHO_VIEWER_PATH), junto al ejecutable,
 // Source_Py/dist (también relativo al directorio de trabajo) y el árbol de
 // fuentes. Vacío si no se encuentra.
 QString findLegacyViewer(const AppConfig& config);

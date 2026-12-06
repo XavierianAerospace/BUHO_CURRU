@@ -2,9 +2,10 @@ cmake_minimum_required(VERSION 3.16)
 # Versión: 2.0.0, la segunda versión de la aplicación (decisión del equipo,
 # 2026-12-03). Va en el ejecutable (QCoreApplication::applicationVersion,
 # --self-test), en sus metadatos y en el paquete.
-# Nombre (ARQ-10): BUHO_CURRU es la estación de tierra; XAE, el decodificador
-# y visor (FRECCIA_XAE); 003, la tercera aplicación del Semillero
-# XavierianAerospace. El ejecutable es BUHO_CURRU_XAE_003.exe.
+# Nombre (ARQ-10; equipo, 2026-12-06): XAE_003_Telemetry, la aplicación 003
+# del Semillero XavierianAerospace (XAE). El ejecutable es XAE_003_Telemetry.exe
+# y el visor, XAE_003_Telemetry_Visor. La carpeta de datos sigue siendo
+# BUHO_CURRU (%LOCALAPPDATA%\BUHO_CURRU) para no perder sesiones ni configuración.
 # Licencia: GPL-3.0-or-later (LICENSE; ADR-0010).
 project(BUHO_CURRU VERSION 2.0.0 LANGUAGES CXX)
 
@@ -136,12 +137,12 @@ target_compile_definitions(buho_app PUBLIC BUHO_VERSION="${PROJECT_VERSION}")
 buho_enable_warnings(buho_app)
 
 # Ejecutable: solo la raíz de composición y los recursos.
-qt_add_executable(BUHO_CURRU_XAE_003 Source_Files/main.cpp)
-buho_enable_warnings(BUHO_CURRU_XAE_003)
+qt_add_executable(XAE_003_Telemetry Source_Files/main.cpp)
+buho_enable_warnings(XAE_003_Telemetry)
 
 # Iconos y GIF compilados en el ejecutable (ARQ-08): ":/assets/...".
 qt_add_resources(BUHO_APP_RESOURCES resources.qrc)
-target_sources(BUHO_CURRU_XAE_003 PRIVATE ${BUHO_APP_RESOURCES})
+target_sources(XAE_003_Telemetry PRIVATE ${BUHO_APP_RESOURCES})
 
 configure_file(
     ${CMAKE_SOURCE_DIR}/assets/logo_xae.png
@@ -163,7 +164,13 @@ configure_file(
 
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/assets/model)
 
-set_target_properties(BUHO_CURRU_XAE_003 PROPERTIES
+# Propiedades del .exe en Windows: producto, empresa (XAE) y versión.
+if(WIN32)
+    configure_file(packaging/windows/app_version.rc.in ${CMAKE_BINARY_DIR}/app_version.rc @ONLY)
+    target_sources(XAE_003_Telemetry PRIVATE ${CMAKE_BINARY_DIR}/app_version.rc)
+endif()
+
+set_target_properties(XAE_003_Telemetry PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE   # BLD-04: sin MACOSX_BUNDLE_INFO_PLIST (apuntaba a un archivo que no existe)
 )
@@ -190,14 +197,14 @@ endif()
 
 # Orden de enlace: la app usa los adaptadores de serie y publicación, que no
 # declara como dependencia para que las pruebas puedan sustituirlos.
-target_link_libraries(BUHO_CURRU_XAE_003 PRIVATE buho_app buho_serial buho_publish buho_logging)
+target_link_libraries(XAE_003_Telemetry PRIVATE buho_app buho_serial buho_publish buho_logging)
 
 # Instalación y paquetes (Etapa 6, BLD-01). Antes, install() apuntaba a
 # examples/charts/GUI_FRECCIA (copiado de un ejemplo de Qt) y no copiaba
 # ninguna dependencia.
 if(WIN32)
     if(BUHO_REPRODUCIBLE AND NOT MSVC)
-        foreach(t BUHO_CURRU_XAE_003 buho_data)
+        foreach(t XAE_003_Telemetry buho_data)
             target_link_options(${t} PRIVATE -Wl,--no-insert-timestamp)
         endforeach()
     endif()

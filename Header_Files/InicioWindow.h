@@ -21,7 +21,7 @@ public:
     struct Seleccion {
         bool abrir2D = false;
         bool abrir3D = false;
-        QString visor;   // FRECCIA_XAE encontrado (vacío: no se abre); muestra el mapa 3D y la actitud
+        QString visor;   // visor encontrado (vacío: no se abre); muestra el mapa 3D y la actitud
     };
 
     explicit InicioWindow(WindowManager* windows, QWidget* parent = nullptr);

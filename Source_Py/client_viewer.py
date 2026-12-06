@@ -219,7 +219,7 @@ class DataSignals(QObject):
 class SensorClientWindow(QWidget):
     def __init__(self, host="127.0.0.1", port=5000, stl_fixed_path: str = None, map_url: str = None):
         super().__init__()
-        self.setWindowTitle("FRECCIA_XAE - Mapa 3D y ángulo de ataque")
+        self.setWindowTitle("XAE_003_Telemetry - Mapa 3D y ángulo de ataque")
         self.resize(1200, 720)
         self.map_url = map_url if map_url is not None else _map_url()
 

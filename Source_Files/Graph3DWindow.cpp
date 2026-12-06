@@ -216,7 +216,7 @@ constexpr double kRocketZSign = -1.0;
 Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
     : QWidget(parent), m_wm(windows), m_sensorManager(windows->sensorManager()) {
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
-    setWindowTitle("FRECCIA_XAE - Trayectoria 3D y cámaras");   // UI-05: no hay mapa OSM
+    setWindowTitle("XAE_003_Telemetry - Trayectoria 3D y cámaras");   // UI-05: no hay mapa OSM
     m_wm->registerGraph3D(this);
 
     QVBoxLayout* globalLayout = new QVBoxLayout(this);

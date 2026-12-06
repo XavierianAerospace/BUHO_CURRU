@@ -1,5 +1,6 @@
 #include "InicioWindow.h"
 #include "WindowManager.h"
+#include <QCoreApplication>
 #include <QMessageBox>
 #include <QMovie>
 #include <QDebug>
@@ -7,16 +8,22 @@
 #include <QHBoxLayout>
 
 InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(parent), m_wm(windows) {
-    setWindowTitle("FRECCIA_XAE - Inicio");
+    setWindowTitle("XAE_003_Telemetry - Inicio");
     // UI-08 (Etapa 4): sin tamaño fijo en píxeles; el mínimo sale del contenido.
     // Sin setMinimumSize: un mínimo explícito sustituye al del layout y dejaba
     // recortar las opciones y los botones (visto en Windows Sandbox a 125 %).
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
 
-    QLabel* titulo = new QLabel("Bienvenido a la estación de tierra del proyecto FRECCIA");
+    QLabel* titulo = new QLabel("XAE_003_Telemetry");
     titulo->setAlignment(Qt::AlignCenter);
     titulo->setProperty("role", "title");
     titulo->setWordWrap(true);
+    // La aplicación es de XAE y su identificador es 003 (equipo, 2026-12-06).
+    QLabel* subtitulo = new QLabel(QString("Estación de tierra de telemetría · Semillero XavierianAerospace (XAE) · "
+                                           "aplicación 003 · versión %1").arg(QCoreApplication::applicationVersion()));
+    subtitulo->setObjectName("inicioSubtitulo");
+    subtitulo->setAlignment(Qt::AlignCenter);
+    subtitulo->setWordWrap(true);
 
     QLabel* logo = new QLabel;
     QPixmap logoPixmap(":/assets/logo_xae.png");
@@ -32,7 +39,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
     check3D = new QCheckBox("Trayectoria 3D y cámaras");
     // Una opción por ventana (equipo, 2026-12-05): gráficas; trayectoria con las
     // cámaras; mapa 3D (2/3) con el ángulo de ataque (1/3). El mapa 2D no va.
-    checkPy = new QCheckBox("Mapa 3D y ángulo de ataque (FRECCIA_XAE)");
+    checkPy = new QCheckBox("Mapa 3D y ángulo de ataque");
     checkPy->setToolTip("Mapa 3D Cesium sin conexión y modelo 3D de actitud del cohete. El mapa necesita "
                         "Python, TileServer-GL y un archivo .mbtiles (claves map.*); sin ellos el visor "
                         "se abre igual y explica qué falta");
@@ -53,7 +60,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
         if (checkPy->isChecked()) {
             s.visor = ExternalViewers::findLegacyViewer(*m_wm->config());
             if (s.visor.isEmpty())
-                problemas << "No se encontró FRECCIA_XAE. Genere el ejecutable en Source_Py/dist "
+                problemas << "No se encontró el visor XAE_003_Telemetry_Visor. Genere el ejecutable en Source_Py/dist "
                              "o indique su ruta en la clave viewer.path de la configuración "
                              "(o con la variable BUHO_VIEWER_PATH).";
         }
@@ -106,6 +113,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
 
     QVBoxLayout* finalLayout = new QVBoxLayout;
     finalLayout->addWidget(titulo);
+    finalLayout->addWidget(subtitulo);
     finalLayout->addSpacing(30);
     finalLayout->addLayout(mainLayout);
     finalLayout->addSpacing(10);

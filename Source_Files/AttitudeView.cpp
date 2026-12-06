@@ -145,7 +145,7 @@ AttitudeView::AttitudeView(WindowManager* windows, QWidget* parent) : QWidget(pa
     value(1, "Pitch (cabeceo)", &m_pitch);
     value(2, "Yaw (rumbo)", &m_yaw);
     auto* note = new QLabel("Convención de ejes por confirmar con el equipo de aviónica [PENDIENTE]. "
-                            "El modelo 3D sigue en el visor FRECCIA_XAE (módulo Visores).", this);
+                            "El modelo 3D sigue en el visor de mapa 3D y ángulo de ataque (módulo Visores).", this);
     note->setWordWrap(true);
     note->setProperty("role", "muted");
     lay->addWidget(note, 3, 1, 1, 2);

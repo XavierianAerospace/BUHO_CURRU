@@ -9,13 +9,13 @@
   3. Abre la aplicación en modo clásico y con ui.shell=true; en cada uno, como un
      usuario (UI Automation), marca «Gráficas principales 2D (Operación)» y pulsa
      «Iniciar adquisición»; anota las ventanas visibles y captura la pantalla.
-  4. Abre el visor FRECCIA_XAE 40 s y guarda su salida de errores.
+  4. Abre el visor XAE_003_Telemetry_Visor 40 s y guarda su salida de errores.
   5. Desinstala y busca restos.
   Resultado en <Out>\ui.log («RESULTADO: correcto» o «RESULTADO: FALLO») y
   capturas .png. Smart App Control lo comprueba sandbox_verify.ps1 antes.
 
 .PARAMETER Installer
-  Ruta del BUHO_CURRU_XAE_003-<versión>-win64.exe.
+  Ruta del XAE_003_Telemetry-<versión>-win64.exe.
 .PARAMETER Out
   Carpeta de resultados.
 #>
@@ -116,11 +116,11 @@ try {
 } catch { L "ERROR al instalar: $_" }
 $key = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{9B1F2C64-6E1B-4B57-9B47-3D5E0C3F7A21}_is1" -ErrorAction SilentlyContinue
 $dir = if ($key) { $key.InstallLocation.TrimEnd('\') } else { "" }
-$installed = $p -and $p.ExitCode -eq 0 -and $dir -and (Test-Path "$dir\BUHO_CURRU_XAE_003.exe")
+$installed = $p -and $p.ExitCode -eq 0 -and $dir -and (Test-Path "$dir\XAE_003_Telemetry.exe")
 L "== instalación: código $(if ($p) { $p.ExitCode } else { '-' }); carpeta $dir"
 
 # 2. Menú Inicio
-$menu = Join-Path ([Environment]::GetFolderPath("Programs")) "BUHO_CURRU"
+$menu = Join-Path ([Environment]::GetFolderPath("Programs")) "XAE_003_Telemetry"
 $lnks = @(Get-ChildItem $menu -Filter *.lnk -Recurse -ErrorAction SilentlyContinue)
 $sh = New-Object -ComObject WScript.Shell
 $lnkOk = $lnks.Count -gt 0
@@ -133,13 +133,13 @@ foreach ($l in $lnks) {
 
 $a = $b = $v = @{ alive = $false; windows = 0; started = $false }
 if ($installed) {
-    $exe = "$dir\BUHO_CURRU_XAE_003.exe"
-    $names = "BUHO_CURRU_XAE_003", "FRECCIA_XAE"
+    $exe = "$dir\XAE_003_Telemetry.exe"
+    $names = "XAE_003_Telemetry", "XAE_003_Telemetry_Visor"
     # 3. Modo clásico (por defecto) y ventana única por módulos
     $a = Run "clasico" $exe @() 15 $names -Start
     $b = Run "shell" $exe @("--set", "ui.shell=true") 15 $names -Start
     # 4. Visor
-    $v = Run "visor" "$dir\viewers\FRECCIA_XAE\FRECCIA_XAE.exe" @("127.0.0.1", "59999") 40 $names -Redirect
+    $v = Run "visor" "$dir\viewers\XAE_003_Telemetry_Visor\XAE_003_Telemetry_Visor.exe" @("127.0.0.1", "59999") 40 $names -Redirect
     $err = Join-Path $Out "visor.err"
     $glFail = (Test-Path $err) -and (Select-String -Path $err -SimpleMatch "Failed to load opengl32sw" -Quiet)
     L "  OpenGL por software del visor: $(if ($glFail) { 'NO se cargó opengl32sw' } else { 'sin errores de carga' })"
