@@ -154,3 +154,25 @@ con trivy como contenedor ([Test_Results R-165](../09-Testing/Test_Results.md#12
   `release-windows.yml` genera los paquetes como artefactos; se lanza a mano o con una etiqueta `v*` y **aún no se ha
   ejecutado en GitHub**.
 - No se reescribe el historial (sin `rebase`, `reset` ni `push --force`).
+
+## 8. Versiones
+
+La aplicación sigue [versionado semántico](https://semver.org/lang/es/) `MAYOR.MENOR.PARCHE`, a partir de **2.0.0**
+(la segunda versión de la aplicación; la 0.6.0 fue preliminar, R-162):
+
+| Sube | Cuándo | Ejemplos |
+|---|---|---|
+| MAYOR | Cambia algo que obliga a otros a adaptarse: la trama serie o los contratos TCP (ICD), el formato de sesión, claves de configuración que se renombran o eliminan, o lo que el operador hace en pantalla de forma incompatible | Nueva trama del computador de vuelo; sesión v2 |
+| MENOR | Funcionalidad nueva compatible: una clave de configuración nueva con valor por defecto, una vista, un campo opcional en el contrato v1 | `map.url`; el visor con el mapa 3D |
+| PARCHE | Correcciones sin cambio de comportamiento esperado | Un recorte de la ventana de inicio; un fallo al cerrar el visor |
+
+- **Una sola fuente**: `project(BUHO_CURRU VERSION …)` en `CMakeLists.txt`. De ahí salen el ejecutable
+  (`--self-test` la muestra), el instalador, el ZIP y el SBOM.
+- **Formatos con su propia versión**, independiente de la de la aplicación: configuración (`"version": 1`), sesión
+  (`manifest.json`, v1) y contrato TCP v1. Solo se suben cuando su formato cambia de forma incompatible, y la
+  aplicación sigue leyendo la versión anterior mientras se pueda.
+- **Publicar** una versión: subir la versión en `CMakeLists.txt`, cerrar su sección en `CHANGELOG.md` (con fecha),
+  fusionar en `main` y crear la etiqueta `vMAYOR.MENOR.PARCHE` sobre ese commit; la etiqueta lanza
+  `release-windows.yml`. Mientras la rama no se fusione, la sección del CHANGELOG dice «sin publicar».
+- Las pruebas comprueban que la versión del paquete coincide con la de CMake (`tests/python/test_license.py`).
+

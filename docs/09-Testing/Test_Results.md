@@ -98,10 +98,10 @@ Rama `feature/modernizacion`, commit `3e4b93a`, mismo equipo y kit. Las pruebas 
 - **Interfaz real:**
   - UI-03 («solo mapa»), UI-01 (indicadores), UI-04 (botones de recepción tras «Ver antiguos») y UI-10 (confirmación de reinicio) están verificados leyendo el código y con las pruebas de `SensorManager`. Falta la sesión guiada de GUI con el equipo.
   - La conexión `WindowManager` ↔ `SensorManager` de la grabación REC no tiene prueba automatizada (`WindowManager` depende de las ventanas). Sí la tiene el escritor de grabaciones.
-- **SEG-01 con la aplicación completa** (`Get-NetTCPConnection` con la app en marcha): la clase real está probada. La app crea el servidor al abrir una ventana de gráficas.
-- **DAT-12 con el `.exe` de PyInstaller:** el código ya no usa `__file__`, pero falta compilar `FRECCIA_XAE.exe` y comprobarlo.
+- **SEG-01 con la aplicación completa** (`Get-NetTCPConnection` con la app en marcha): la clase real está probada. La app crea el servidor al abrir una ventana de gráficas. **Hecho después** (R-173): con la aplicación completa escucha solo en 127.0.0.1:5000 y :5010.
+- **DAT-12 con el `.exe` de PyInstaller:** el código ya no usa `__file__`, pero falta compilar `FRECCIA_XAE.exe` y comprobarlo. **Hecho después** (R-157, R-172).
 - **Rendimiento con clientes TCP reales y con hardware.**
-- **CI de GitHub:** sin publicar la rama.
+- **CI de GitHub:** sin publicar la rama. **Hecho después** (R-169).
 
 ## 5. Etapa 2 — reorganización arquitectónica (2026-11-22)
 
@@ -155,10 +155,10 @@ Rama `feature/modernizacion`, mismo equipo y kit. Commits `8cc66ae` (núcleo `bu
 
 - **Hardware real:** desconexión y reconexión física del USB (COM-05) y adquisición a 200 Hz con el computador de vuelo. Sin un par de puertos virtuales (com0com) tampoco se probó la lectura real de datos (`SerialReader::onReadyRead`).
 - **Interfaz:** el tiempo de cuadro en el equipo real (R-81 es offscreen) y la sesión guiada de GUI con el equipo, también con `ui.shell` y la vista 3D.
-- **Visores con ventana:** el mapa offline con su ventana pywebview y el visor heredado (WebEngine) tras los cambios de SEG-04 no se abrieron: no se abren ventanas en el equipo del usuario sin una sesión guiada. Están probados por código, con `--headless` el mapa y con pruebas de texto el visor.
+- **Visores con ventana:** el mapa offline con su ventana pywebview y el visor heredado (WebEngine) tras los cambios de SEG-04 no se abrieron: no se abren ventanas en el equipo del usuario sin una sesión guiada. Están probados por código, con `--headless` el mapa y con pruebas de texto el visor. **Después:** el visor con WebEngine y el mapa 3D se abrieron en este equipo y en Windows Sandbox (R-171, R-172); el mapa ya no usa pywebview cuando lo muestra el visor.
 - **Python de Microsoft Store:** sus hijos (TileServer-GL) salen del Job Object. Al detener el mapa se terminan (R-73), pero si la aplicación se cerrara de forma anómala podrían quedar vivos. Con un Python de python.org no pasa (`map.python`).
 - **Cola hacia la interfaz:** las muestras viajan al hilo de la interfaz por la cola de eventos de Qt, que no está acotada. Si la interfaz se bloquea mucho tiempo, esa cola crece (a 200 Hz, unas 12.000 muestras por minuto). La adquisición y el disco no se ven afectados. No se ha medido el consumo de memoria en ese caso.
-- **CI de GitHub:** sin publicar la rama.
+- **CI de GitHub:** sin publicar la rama. **Hecho después** (R-169).
 
 ## 6. Etapa 3 — modernización de datos (2026-11-22)
 
@@ -240,8 +240,8 @@ Commits `bb1a199` (sistema de diseño, avisos y centro de notificaciones) y `cb1
 - **Escalado real a 150 % y 200 %:** solo se ha medido el tamaño lógico offscreen (R-118). Falta verlo en pantallas reales con esos factores.
 - **Trayectoria ENU** (Documento 8 §5.3): no implementada; la vista 3D sigue con longitud, tiempo y latitud. Es la capa 3 que quedó de la Etapa 3.
 - **Cámaras como módulo propio:** siguen dentro de Trayectoria, con el modo foco y el PiP de antes.
-- **Modelo 3D de actitud dentro de la aplicación:** Qt Quick 3D no está instalado y su descarga necesita autorización. El modelo `.stl` sigue en el visor FRECCIA_XAE, que se inicia desde el módulo Visores.
-- **Mapa dentro de la aplicación:** sigue en su ventana (fase pendiente de ADR-0005); se inicia y se detiene desde el módulo Visores.
+- **Modelo 3D de actitud dentro de la aplicación:** Qt Quick 3D no está instalado y su descarga necesita autorización. El modelo `.stl` sigue en el visor FRECCIA_XAE, que se inicia desde el módulo Visores. **Hecho después**: el equipo decidió (2026-12-05) que el modelo 3D va en el visor, junto al mapa 3D (R-172); ya no hace falta Qt Quick 3D para esto.
+- **Mapa dentro de la aplicación:** sigue en su ventana (fase pendiente de ADR-0005); se inicia y se detiene desde el módulo Visores. **Hecho después**: decisión del equipo (2026-12-05), el mapa 3D va en la ventana del visor, en 2/3, con el ángulo de ataque (R-172).
 - **Docks y segundo monitor:** no implementados.
 - **i18n (UI-11):** los textos están en español, pero no pasan por `tr()` (1 llamada en `Source_Files`) ni hay archivos `.ts`.
 - **UI-02 completo:** el visor y el mapa Python no envían sus fallos al centro de notificaciones; solo se ve si su proceso cae.
@@ -328,7 +328,7 @@ Commits `0477e32` (paquetes, autodiagnóstico y Docker), `625d594` (longitud de 
 **Pendiente de validación:**
 
 - **Equipo limpio de verdad (TC-DIST-02):** Windows Sandbox necesita activarse con elevación y no se usó; la prueba aísla el PATH, pero Qt, Python y FFmpeg siguen instalados en el equipo. **Hecho después** (R-167): correcto en Windows Sandbox, sin Qt, Python ni FFmpeg.
-- **Uso real del paquete instalado:** el autodiagnóstico no abre ventanas; abrir la interfaz instalada y adquirir con el simulador (TC-DIST-03), cierre forzado (TC-DIST-04), reinstalación y actualización (TC-DIST-06) no se probaron.
+- **Uso real del paquete instalado:** el autodiagnóstico no abre ventanas; abrir la interfaz instalada y adquirir con el simulador (TC-DIST-03), cierre forzado (TC-DIST-04), reinstalación y actualización (TC-DIST-06) no se probaron. **Después:** la interfaz instalada se abrió con un usuario normal en Windows Sandbox (R-171) y el paquete completo (aplicación, visor y servidor del mapa) en este equipo (R-172); siguen pendientes el simulador, el cierre forzado y la actualización.
 - **Docker:** `docker compose up` con las imágenes fijadas por digest (TC-DIST-09); el *healthcheck* de TileServer-GL supone `wget` y `/health` en la imagen. Los servicios sim, bridge, tiles-job y builder del Documento 14 quedan sin crear. **Después:** arrancado con las imágenes fijadas y el *healthcheck* corregido (R-164); siguen sin crear sim, bridge, tiles-job y builder.
 - **Auditoría de dependencias (TC-DIST-10):** `pip-audit` y `trivy` no se ejecutaron (requieren descargas no autorizadas). **Hecho después** (pip-audit R-161, trivy R-165).
 - **Licencia (ADR-0010):** bloquea publicar. El workflow `release-windows` sube los paquetes como artefactos y no crea un release; no se ha ejecutado (la rama no se ha publicado). **Hecho después**: licencia decidida (R-162); lo que falta está en §12.
@@ -360,8 +360,8 @@ Rama `feature/modernizacion` sin fusionar. Criterio de la etapa: «revisión cru
 
 - **Manual de usuario con operadores:** nadie del equipo lo ha seguido con la aplicación instalada.
 - **Exactitud de la prosa:** la comprobación automática cubre referencias, no afirmaciones; el SAD, el SDD y los manuales se revisaron leyendo el código.
-- **Seguridad:** `Threat_Model` y `Permissions_Matrix` sin crear.
-- **Versionado:** la política depende de la decisión de numeración. **Después:** numeración decidida (2.0.0, R-162); falta escribir la política de versiones.
+- **Seguridad:** `Threat_Model` y `Permissions_Matrix` sin crear. **Hecho después**: [Threat_Model](../06-Security/Threat_Model.md) y [Permissions_Matrix](../06-Security/Permissions_Matrix.md) (R-174).
+- **Versionado:** la política depende de la decisión de numeración. **Hecho después**: numeración 2.0.0 (R-162) y política en [Development §8](../10-Maintenance/Development.md#8-versiones) (R-174).
 
 ## 11. Pendientes atacados tras la Etapa 7 (2026-12-03)
 
@@ -413,4 +413,24 @@ Decisiones del equipo del 2026-12-03: licencia GPL-3.0-or-later con titular «Se
 - La ventana 2D clásica no cabe en una pantalla de 1214×651 a 125 % (su mínimo es 1058×664 lógicos, UI-08); en la ventana única sí cabe.
 - Una imagen de TileServer-GL sin las vulnerabilidades de R-165, cuando MapTiler la publique.
 - `release-windows.yml` en GitHub (solo se lanza a mano o con una etiqueta `v*`).
+
+## 13. Visor: mapa 3D y ángulo de ataque (2026-12-05)
+
+Decisión del equipo (2026-12-05): **el mapa 2D no va en la aplicación**; las cámaras van en «Trayectoria 3D y cámaras»
+(sin cambios) y el visor FRECCIA_XAE muestra el **mapa 3D en 2/3** de su ventana y el **ángulo de ataque** (modelo 3D
+de actitud) en el tercio restante; la primera ventana, las gráficas, no cambia. Rama `feature/modernizacion`, sin
+fusionar. Equipo: Windows 11, Intel Iris Xe (OpenGL 4.6), pantalla 1920×1080 al 125 %.
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-172 | Visor rehecho (`69390b6`, `e191ca1`, `d91082b`) y su integración: el visor carga la página del servidor del mapa (`BUHO_MAP_URL`) y le envía la telemetría (≤ 10 Hz); la aplicación arranca el servidor sin ventana (`--headless`) en puertos libres o usa `map.url`; la ventana de inicio tiene una opción por ventana. Comprobado con capturas de pantalla, con el visor desde las fuentes y congelado, y con el paquete completo lanzado por la aplicación y manejado por UI Automation | **Funciona como se pidió**: mapa Cesium con las teselas del planeta y la posición de FRECCIA moviéndose sobre Bogotá; cohete girando con la telemetría; 0 errores GL. Por el camino aparecieron y se corrigieron: (1) **la vista de actitud del visor congelado no dibujaba ni con GPU**: el hook de R-171 ponía `QT_OPENGL_DLL`, que Qt toma como LA biblioteca OpenGL aunque haya GPU, y Qt dibujaba con `opengl32sw` mientras PyOpenGL llamaba al driver (`wglGetCurrentContext` 0 en el sistema y 2 en `opengl32sw`); ahora añade la carpeta al `PATH`; (2) con `QT_QUICK_BACKEND=software` WebEngine perdía WebGL («WebGL initialization failed») y sin él la vista 3D se quedaba sin contexto: Qt Quick en OpenGL (`QSG_RHI_BACKEND=opengl`) arregla las dos; (3) **el visor terminaba en `0xC0000409` al cerrarlo** con el mapa cargado (Chromium falla en `DLL_PROCESS_DETACH`, también con `os._exit`), así que la aplicación lo reabría y el servidor del mapa no se detenía: ahora sale con `TerminateProcess` (código 0) y, al cerrar el visor, servidor, TileServer-GL y aplicación terminan en 6 s sin restos. Pruebas nuevas: plan de lanzamiento, ventana de inicio, carga útil del mapa, salida del visor y hook | ✅; ⚠️ sin GPU (máquina virtual, Sandbox) el ángulo de ataque no dibuja: Qt usa `opengl32sw` y PyOpenGL el driver |
+| R-173 | SEG-01 con la aplicación completa (`Get-NetTCPConnection` durante R-172) | BUHO_CURRU escucha solo en `127.0.0.1:5000` y `127.0.0.1:5010`; el servidor del mapa y TileServer-GL, solo en 127.0.0.1 con puertos elegidos por el sistema | ✅ |
+| R-174 | SEG-10, seguridad y versiones | El servidor del mapa usa waitress (el de desarrollo de Flask solo si falta, con aviso; prueba con un waitress simulado); [Threat_Model](../06-Security/Threat_Model.md), [Permissions_Matrix](../06-Security/Permissions_Matrix.md) y la [política de versiones](../10-Maintenance/Development.md#8-versiones) escritos a partir del código | ✅ |
+| R-175 | Totales | C++: 373 casos (2 más: plan de lanzamiento del visor con y sin servidor del mapa), 31/31 entradas de `ctest`. Python: 156 (sin la prueba SRI de Leaflet; nuevas: carga útil del mapa, salida del visor, hook, waitress). `check_docs.py`: 0 discrepancias | ✅ |
+
+**Pendiente de validación:**
+
+- El ángulo de ataque sin GPU (máquinas virtuales, escritorio remoto, Windows Sandbox): con OpenGL por software Qt y PyOpenGL usan bibliotecas distintas.
+- El paquete instalado no trae el servidor del mapa (Python con Flask, TileServer-GL, `.mbtiles`): en un equipo de campo hay que instalarlo o indicar `map.url`.
+- Probar el visor con el computador de vuelo: la convención de ángulos (COD-02) y el ritmo real de la telemetría.
 

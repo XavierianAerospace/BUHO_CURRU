@@ -62,7 +62,7 @@
 | C4 | Dentro del SAD (§5.1–§5.3) | No se creó una carpeta aparte para no duplicar diagramas |
 | ICD | Vigente como [ICD](../05-Communication/ICD.md) con versiones 0.1–0.5 | El contrato v1 tiene pruebas de contrato en C++ y Python; la numeración «1.0» se fija con la primera versión publicada |
 | Datos | [Diccionario](../04-Data/Data_Dictionary.md) y esquemas | `Data_Architecture`, `Data_Validation` y `Data_Pipeline` no se crearon: su contenido está en el Diccionario §1.2 y §3 y en el SDD §3–§4 |
-| Seguridad | Vista de seguridad del SAD (§5.7) y [auditoría](../06-Security/Security_Audit.md) | ⏳ `Threat_Model` y `Permissions_Matrix` sin crear: requieren revisar el modo LAN y el video UDP (SEG-03), que no han cambiado |
+| Seguridad | Vista de seguridad del SAD (§5.7), [auditoría](../06-Security/Security_Audit.md), [modelo de amenazas](../06-Security/Threat_Model.md) y [matriz de permisos](../06-Security/Permissions_Matrix.md) | ✅ 2026-12-05 (R-174); revisar en cada versión |
 | Design System | ✅ [07-UX-UI/Design_System.md](../07-UX-UI/Design_System.md) | **Generado** desde `Theme.cpp` |
 | Manual A — Ejecutable | ✅ [08-Deployment/Main_Executable.md](../08-Deployment/Main_Executable.md) | Instalar, comprobar y desinstalar comprobados; actualizar sin probar |
 | Manual B — Docker | Estado y comandos en el [Documento 14](../08-Deployment/Develop_Docker_Plan.md) | Sin manual aparte: los servicios no se han arrancado |

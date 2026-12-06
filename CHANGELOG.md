@@ -22,6 +22,14 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
 - CI con las acciones de GitHub en Node.js 24.
 - Sin firmar, Smart App Control bloquea el instalador en los equipos que lo tienen activado (documentado).
 
+### Visor: mapa 3D y ángulo de ataque (2026-12-05)
+- El visor FRECCIA_XAE muestra el mapa 3D Cesium en 2/3 de su ventana y el ángulo de ataque (modelo 3D de actitud)
+  en el tercio restante. **Sin mapa 2D** (decisión del equipo) y sin cámaras, que siguen en «Trayectoria 3D y cámaras».
+- Al abrir el visor, la aplicación arranca el servidor del mapa sin ventana y lo detiene al cerrarlo; `map.url` usa
+  un servidor ya en marcha. La ventana de inicio tiene una opción por ventana.
+- Corregido: el ángulo de ataque del visor congelado no dibujaba ni con GPU; el visor se reabría solo al cerrarlo.
+- El servidor del mapa usa waitress (SEG-10). Modelo de amenazas, matriz de permisos y política de versiones.
+
 ### Etapa 7 — Documentación (2026-12-02)
 - SAD, SDD (con inventario de clases generado), manual de usuario, manual de instalación, guía de desarrollo,
   solución de problemas, referencia de configuración y sistema de diseño generados desde el código, deuda técnica

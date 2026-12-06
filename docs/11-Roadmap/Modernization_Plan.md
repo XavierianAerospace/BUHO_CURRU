@@ -265,7 +265,7 @@ Hallazgos de la etapa: BLD-01, BLD-04 y REN-09 resueltos en la rama; DEP-01, DEP
 | Revisión cruzada código↔documentos sin discrepancias | ✅ en lo comprobable de forma automática: `tools/check_docs.py` da 0 discrepancias en los documentos vigentes y `test_docs.py` lo ejecuta con cada `pytest`; la configuración, el sistema de diseño, el inventario de clases y la deuda técnica se generan desde el código. ⚠️ La exactitud de la prosa (manual de usuario, SAD) se revisó leyendo el código, no de forma automática |
 | Diagramas TO-BE pasan a AS-IS | ✅ las vistas del SAD son AS-IS de la rama; la propuesta (Documento 11) queda rotulada como tal y con un aviso que remite al SAD |
 
-Pendiente: validar el manual de usuario con operadores; `Threat_Model`, `Permissions_Matrix` y la política de versiones.
+Pendiente: validar el manual de usuario con operadores. `Threat_Model`, `Permissions_Matrix` y la política de versiones, escritos el 2026-12-05 (R-174).
 
 ## Matriz hallazgo → etapa
 
