@@ -63,16 +63,19 @@ jobs:
           python3 - <<'EOF'
           import re
           from pathlib import Path
-          log = Path("out/build/ci-linux/Testing/Temporary/LastTest.log")
-          text = log.read_text(errors="replace") if log.exists() else ""
-          for block in re.split(r"\n-{20,}\n", text):
-              m = re.search(r'^\d+/\d+ Test: (\S+)', block, re.M)
-              if not m or "Test Passed" in block:
-                  continue
-              lines = [l.strip() for l in block.splitlines()
-                       if re.search(r"not ok|FAIL|Loc:|message:|wanted:|found:|actual|expected|Segmentation|Exception|error|QWARN", l)]
-              detail = " | ".join(lines[:12]).replace("%", "%25").replace("\n", " ")[:1500]
-              print(f"::error title=ctest {m.group(1)}::{detail or block[-800:]}")
+          tmp = Path("out/build/ci-linux/Testing/Temporary")
+          failed = []
+          if (tmp / "LastTestsFailed.log").exists():
+              failed = [l.split(":", 1)[1].strip() for l in (tmp / "LastTestsFailed.log").read_text().splitlines() if ":" in l]
+          text = (tmp / "LastTest.log").read_text(errors="replace") if (tmp / "LastTest.log").exists() else ""
+          print(f"::error title=ctest::fallan {len(failed)}: {', '.join(failed)}")
+          for name in failed[:9]:
+              m = re.search(rf"\d+/\d+ Test: {re.escape(name)}\n(.*?)(?=\n\d+/\d+ Testing: |\Z)", text, re.S)
+              section = m.group(1) if m else ""
+              lines = [l.strip() for l in section.splitlines()
+                       if re.search(r"not ok|FAIL|Loc:|message:|wanted:|found:|Actual|Expected|Segmentation|exception|rror|QWARN|Timeout", l)]
+              detail = " | ".join(lines[:14]) or section[-900:]
+              print(f"::error title=ctest {name}::" + detail.replace("%", "%25").replace("\r", "").replace("\n", " ")[:1800])
           EOF
 
       - uses: actions/setup-python@v6
