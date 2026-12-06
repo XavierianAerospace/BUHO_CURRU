@@ -38,7 +38,10 @@ ChartPanel::ChartPanel(const ChartSpec& spec, Theme::Mode mode, QWidget* parent)
     setAccessibleName(spec.name);
 
     setRenderHint(QPainter::Antialiasing, true);
-    setMinimumSize(150, 150);
+    // UI-08: 120 de alto para que la ventana 2D clásica quepa en 1366×768 al 125 %
+    // (antes 150: 906×598 de mínimo). Solo cuenta si la ventana es pequeña; con
+    // espacio, las gráficas se reparten igual que antes.
+    setMinimumSize(150, 120);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setChart(m_chart);
     // Después de setChart: el fondo se pinta en chart(), que antes era nulo, y la

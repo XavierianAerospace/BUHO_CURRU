@@ -502,6 +502,27 @@ private slots:
         qInfo("tamaño mínimo de la ventana principal: %dx%d", min.width(), min.height());
         QVERIFY2(min.width() <= 1280 && min.height() <= 720, qPrintable(QString("%1x%2").arg(min.width()).arg(min.height())));
     }
+
+    // UI-08 (Windows Sandbox, 2026-12-05): la ventana 2D clásica no cabía en una
+    // pantalla pequeña. 1366×768 al 125 % son 1093×614 lógicos; quitando la barra de
+    // tareas (38) y la de título (31) quedan unos 1093×545 para el contenido.
+    void classicDashboardFitsASmallLaptopScreen()
+    {
+        const QString fonts = qEnvironmentVariable("QT_QPA_FONTDIR");
+        if (fonts.isEmpty() || !QDir(fonts).exists())
+            QSKIP("Sin QT_QPA_FONTDIR con las fuentes del sistema: medida no representativa (pendiente de validación)");
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        WindowManager windows;
+        windows.setSensorManager(&manager);
+        Widget dashboard(&windows);   // sin ventana principal: con su barra superior
+        const QSize min = dashboard.minimumSizeHint().expandedTo(dashboard.minimumSize());
+        qInfo("tamaño mínimo de la ventana 2D clásica: %dx%d", min.width(), min.height());
+        QVERIFY2(min.width() <= 1093 && min.height() <= 545, qPrintable(QString("%1x%2").arg(min.width()).arg(min.height())));
+        manager.shutdown();
+    }
 };
 
 QTEST_MAIN(TestMainShell)
