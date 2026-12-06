@@ -144,3 +144,8 @@ De 105 hallazgos, 73 están resueltos en la rama con prueba o verificación; 32 
 - Con las cámaras del cohete: la cámara del computador prueba la recepción, los fps y la resolución, pero no el enlace real (bitrate, pérdidas, distancia).
 - La referencia de `AltDiff` (altura relativa a qué) sigue **[PENDIENTE]** con el equipo de aviónica (Data_Dictionary).
 - El cohete se orienta con las dos últimas posiciones, como se pidió, no con la actitud medida (roll, pitch, yaw).
+
+### 17. Nombre XAE_003_Telemetry e instalador limpio (2026-12-06)
+
+- Actualizar sobre una instalación 2.0.0 con el nombre anterior (`BUHO_CURRU_XAE_003`): las reglas de `upgrade.iss` están probadas en la actualización desde 0.6.0 (R-176), no con estos nombres.
+- La firma del instalador: sin certificado, Smart App Control lo bloquea en los equipos que lo tienen activado (en este equipo está apagado).

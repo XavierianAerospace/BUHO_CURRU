@@ -499,3 +499,18 @@ cámara integrada.
 - La referencia de `AltDiff` (altura relativa a qué) sigue **[PENDIENTE]** con el equipo de aviónica (Data_Dictionary).
 - El cohete se orienta con las dos últimas posiciones, como se pidió, no con la actitud medida (roll, pitch, yaw).
 
+## 17. Nombre XAE_003_Telemetry e instalador limpio (2026-12-06)
+
+Pedido del equipo: la aplicación es de XAE, con identificador 003; se quita FRECCIA del nombre y se llama
+XAE_003_Telemetry; un instalador limpio y una copia en el Escritorio.
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-192 | Cambio de nombre | Ejecutable `XAE_003_Telemetry.exe` (antes `BUHO_CURRU_XAE_003.exe`), instalador `XAE_003_Telemetry-2.0.0-win64.exe`, carpeta y acceso del menú Inicio `XAE_003_Telemetry`, títulos «XAE_003_Telemetry - …» y visor `XAE_003_Visor` (antes `FRECCIA_XAE`; la aplicación sigue encontrando uno con ese nombre). Un primer nombre del visor, `XAE_003_Telemetry_Visor`, dejaba una ruta de 265 caracteres en el paquete (Inno Setup admite 259) y se acortó. La ventana de inicio, «Acerca de» y las propiedades del `.exe` (recurso de versión, comprobado con `VersionInfo`: empresa «Semillero XavierianAerospace (XAE)», «Aplicación 003») dicen que es de XAE con identificador 003. Sin cambios: la carpeta de datos `BUHO_CURRU` y las variables `FRECCIA_*`; al actualizar se borran el ejecutable, el acceso y el visor con los nombres anteriores (`upgrade.iss`). C++: 32/32; Python: 163; `check_docs.py`: 0 discrepancias | ✅ |
+| R-193 | Instalador limpio (sin la carpeta de compilación anterior) desde `b78f361`, en Windows Sandbox con `tools/sandbox_verify.ps1 -Ui` | Instalación y desinstalación correctas; autodiagnóstico correcto (visor encontrado en `viewers\XAE_003_Visor`; ffmpeg no está en el Sandbox, aviso esperado); interfaz con un usuario normal: acceso «XAE_003_Telemetry» en el menú Inicio, ventanas «XAE_003_Telemetry - Inicio», «XAE_003_Telemetry - Gráficas 2D», «XAE_003_Telemetry · Operación» y el visor «XAE_003_Telemetry - Mapa 3D y ángulo de ataque»; sin restos al desinstalar. SHA-256 del instalador `52e4b988…d019`; copia idéntica en el Escritorio del equipo de desarrollo | ✅ |
+
+**Pendiente de validación:**
+
+- Actualizar sobre una instalación 2.0.0 con el nombre anterior (`BUHO_CURRU_XAE_003`): las reglas de `upgrade.iss` están probadas en la actualización desde 0.6.0 (R-176), no con estos nombres.
+- La firma del instalador: sin certificado, Smart App Control lo bloquea en los equipos que lo tienen activado (en este equipo está apagado).
+
