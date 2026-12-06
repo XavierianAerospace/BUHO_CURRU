@@ -131,6 +131,7 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 | `ParseResult` | — | [TelemetryParser.h](../../src/core/telemetry/TelemetryParser.h) | Resultado de interpretar una línea: estado y, si falló, el primer campo ilegible. |
 | `LocalTangentPlane` | — | [LocalTangentPlane.h](../../src/core/view/LocalTangentPlane.h) | Coordenadas locales Este-Norte-Arriba (ENU) en metros para la vista de trayectoria (Documento 8 §5.3). |
 | `HorizontalRanges` | — | [LocalTangentPlane.h](../../src/core/view/LocalTangentPlane.h) | Rangos de los ejes horizontales con la MISMA escala en Este y Norte, para que un metro hacia el este mida en pantalla lo mismo que uno hacia el norte (antes cada eje se ajustaba por separado y deformaba el recorrido). |
+| `RocketMesh` | — | [RocketMesh.h](../../src/core/view/RocketMesh.h) | Modelo CAD del cohete (assets/model/CoheteGUI.STL, el mismo del visor de ángulo de ataque) preparado para dibujarlo en la trayectoria 3D: con la PUNTA en el origen y el cuerpo hacia +Y hasta la COLA en y = 1 (longitud 1), para colocarlo con la punta en la últi… |
 | `SeriesBuffer` | — | [SeriesBuffer.h](../../src/core/view/SeriesBuffer.h) | Historial de una gráfica con memoria acotada y reducción para dibujar (Etapa 5, REN-02; capa 3 «vista» de ADR-0004). |
 | `TrajectoryBuffer` | — | [TrajectoryBuffer.h](../../src/core/view/TrajectoryBuffer.h) | Trayectoria de la vista 3D con memoria y coste acotados (Etapa 5, REN-03). Antes, con cada muestra se reconstruía la serie 3D entera: O(n) por muestra y O(n²) en la sesión. |
 
@@ -167,8 +168,9 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 | `OfflineMap` | — | [ExternalViewers.h](../../Header_Files/ExternalViewers.h) | Cómo lanzar el mapa offline (o por qué no se puede). |
 | `ViewerLaunch` | — | [ExternalViewers.h](../../Header_Files/ExternalViewers.h) | Cómo abrir el visor con su mapa 3D: con map.url, ese servidor; si no, el servidor del mapa sin ventana en puertos libres; si tampoco se puede, el visor se abre igual y explica por qué no hay mapa. |
 | `FrameMailbox` | — | [FrameMailbox.h](../../Header_Files/FrameMailbox.h) | Buzón de video «el último frame gana» (Etapa 5, REN-05; ADR-0011). Antes cada frame (640×360 RGB, unos 691 KB) viajaba en su propia señal encolada hacia la interfaz: si la interfaz se retrasaba, la cola crecía sin límite. |
+| `GeoAxisFormatter` | QValue3DAxisFormatter | [GeoAxisFormatter.h](../../Header_Files/GeoAxisFormatter.h) | Rótulos en grados de longitud o de latitud para un eje de la trayectoria 3D que, por dentro, está en metros desde el origen (así Este y Norte tienen la misma escala y el recorrido no se deforma). |
 | `PiPContainer` | QFrame | [Graph3DWindow.h](../../Header_Files/Graph3DWindow.h) | Contenedor flotante de las miniaturas de cámara (imagen en imagen): se arrastra con el ratón, también desde una miniatura (un clic sin arrastrar sigue cambiando de cámara), no sale del área de la ventana y el clic derecho ofrece posiciones rápidas. |
-| `Graph3DWindow` | QWidget | [Graph3DWindow.h](../../Header_Files/Graph3DWindow.h) | Módulo Trayectoria («Pantalla 3D»): las cuatro cámaras (rejilla 2×2, modo foco e imagen en imagen) a la izquierda y la trayectoria 3D a la derecha (Q3DScatter): Este y Norte en metros desde la primera posición válida de la sesión, con la misma escala, y el tie… |
+| `Graph3DWindow` | QWidget | [Graph3DWindow.h](../../Header_Files/Graph3DWindow.h) | Módulo Trayectoria («Pantalla 3D»): las cuatro cámaras (rejilla 2×2, modo foco e imagen en imagen) a la izquierda y la trayectoria 3D a la derecha (Q3DScatter): longitud, latitud y altura (AltDiff). |
 | `HoverChartView` | QChartView | [HoverChartView.h](../../Header_Files/HoverChartView.h) | Vista de gráfica con seguimiento automático, arrastre, aviso por color y señal de hover. Etapa 2 (COD-01): sale de widget.h sin cambios para que la use ChartPanel. |
 | `InicioWindow` | QWidget | [InicioWindow.h](../../Header_Files/InicioWindow.h) | Ventana de inicio: qué abrir. Desde la Etapa 2 no lanza procesos: comprueba que los visores elegidos existen y entrega la selección a la raíz de composición, que los arranca supervisados (ADR-0007) cuando ya escucha la telemetría. |
 | `MainShell` | QMainWindow | [MainShell.h](../../Header_Files/MainShell.h) | Ventana principal (Etapa 2: «shell» con las vistas en pestañas; Etapa 4: navegación por módulos, Documento 8 §4). Opcional con ui.shell (por defecto no) hasta la prueba con operadores. |
@@ -188,6 +190,6 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 | `WindowManager` | QObject | [WindowManager.h](../../Header_Files/WindowManager.h) | Coordinación de la aplicación: estado de sesión (grabación, cronómetro, modo archivo, recepción) y registro de ventanas. Etapa 2 (ARQ-02, ARQ-07): ya no es un singleton. |
 | `Widget` | QWidget | [widget.h](../../Header_Files/widget.h) | Ventana de gráficas 2D («Operación»): 10 gráficas, servos, indicadores y paquete recibido. Etapa 2 (COD-01): la lógica de presentación está en DashboardViewModel (probada sin interfaz) y cada gráfica es un ChartPanel. |
 
-60 clases y estructuras de primer nivel; 0 sin comentario.
+62 clases y estructuras de primer nivel; 0 sin comentario.
 
 <!-- clases:fin -->

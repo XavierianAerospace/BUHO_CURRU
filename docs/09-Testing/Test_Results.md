@@ -471,8 +471,31 @@ principal (`ui.shell`), y con `tst_trajectory_window`.
 
 **Pendiente de validación:**
 
-- Con las 4 cámaras reales: los fps y la resolución se han probado con frames sintéticos, no con ffmpeg y video de las cámaras.
+- Con las 4 cámaras reales: los fps y la resolución se han probado con frames sintéticos, no con ffmpeg y video de las cámaras. **Hecho después** en parte: con la cámara del computador por ffmpeg y UDP (R-187); falta con las del cohete.
 - El origen es la primera posición válida de la sesión, no un punto de lanzamiento confirmado: si esa primera posición es errónea, todo el recorrido se desplaza.
-- La vertical sigue siendo el tiempo, como estaba; usar la altura (la «U» de ENU) cambiaría lo que muestra la vista y queda a decisión del equipo.
+- La vertical sigue siendo el tiempo, como estaba; usar la altura (la «U» de ENU) cambiaría lo que muestra la vista y queda a decisión del equipo. **Hecho después**: el equipo pidió la altura (R-188).
 - Al cambiar el tamaño de la vista 3D se recalcula el zoom y se pierde el de la rueda del ratón.
+
+## 16. Trayectoria en longitud, latitud y altura, el cohete y la cámara del computador (2026-12-06)
+
+Pedidos del equipo tras la §15: la vertical de la trayectoria es la altura; los ejes son longitud, latitud y
+altura; las dos esferas rojas de la estela pasan a ser el modelo CAD del cohete (el del visor de ángulo de ataque),
+con la punta en la última posición y la cola en la penúltima; con una cámara ampliada, la trayectoria aparece en
+miniatura como las cámaras; y probar los fps con la cámara del computador, dejándolo configurado. Probado en este
+equipo con el simulador (con `--radius 0.005 --climb 40`, un ascenso de 40 m/s en un círculo de unos 550 m) y la
+cámara integrada.
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-187 | Cámara del computador en las 4 tarjetas: `tools/webcam_cameras.py` (nuevo) abre la cámara una vez con ffmpeg, la codifica una vez en H.264 y la envía en MPEG-TS por UDP a los puertos de `video.ports` (5600–5603), el formato con el que se probó la recepción (R-130) | Con la «Integrated Camera» de este equipo: las 4 tarjetas «✔ CONECTADO», **30–31 fps** e imagen en vivo, también en miniatura. La resolución mostrada era siempre 640×360 (el receptor escala y rellena todo a ese tamaño): ahora el receptor la lee del informe de ffmpeg y la tarjeta muestra la de la cámara, **1280×720**; al registro siguen yendo solo los avisos y errores de ffmpeg | ✅ |
+| R-188 | Ejes longitud, latitud y altura | La vertical es la altura (`AltDiff`, la única de la trama; sin altura válida no se dibuja el punto) y el tiempo pasa a la etiqueta del punto elegido («Lon … · Lat … · Altura … m · … s»). Longitud y latitud se rotulan en grados con los decimales que pide el ancho del eje; por dentro siguen en metros desde la primera posición, con la misma escala en los dos ejes, para no deformar el recorrido. Vista oblicua más baja, para ver la subida | ✅ |
+| R-189 | El cohete en lugar de las esferas rojas | El STL del visor (`assets/model/CoheteGUI.STL`, 8060 triángulos, compilado en el ejecutable) se convierte al cargar en un modelo con la punta en el origen; la punta se detecta como el extremo estrecho (13,6 mm de radio frente a 70 mm). Va con la punta en la última posición y orientado hacia la penúltima. Fallos encontrados por el camino y corregidos: el cohete quedaba oculto dentro de las esferas de la trayectoria (ahora más finas, 0,07 en vez de 0,2); Qt no lo dibujaba porque su ajuste automático de la altura no cuenta la serie oculta de la estela y la punta quedaba fuera del eje (la altura se ajusta ahora con todos los puntos); y apuntaba al revés porque Qt invierte el eje Z dentro de la vista. Comprobado en pantalla: punta en la última posición y aletas hacia atrás, a lo largo del recorrido. Entre dos muestras seguidas hay pocos metros: si la penúltima queda más cerca que el largo mínimo visible (1,4 unidades de la vista), el cohete conserva la dirección pero es más largo que esa distancia. Si el modelo no se puede cargar, quedan las esferas | ✅ |
+| R-190 | Trayectoria en miniatura con una cámara ampliada | Va en el recuadro con las otras 3 cámaras (se ve sobre la cámara porque la vista 3D es una ventana nativa); arrastrarla mueve el recuadro y un clic la pone a pantalla completa, como las miniaturas de cámara | ✅ |
+| R-191 | Pruebas | `tst_trajectory_window`: 12 casos (5 nuevos o cambiados; offscreen se omiten los 7 que necesitan OpenGL; en este equipo, 12/12). `tst_view_buffers`: ida y vuelta metros ↔ grados y el modelo del cohete. `tst_video_mailbox`: resolución de origen en líneas reales de ffmpeg 8.1.1. Python: el simulador (`--radius`, `--climb`, sin cambios por defecto) y `webcam_cameras.py`. C++: 32/32 entradas de `ctest`; Python: 163 | ✅ |
+
+**Pendiente de validación:**
+
+- Con las cámaras del cohete: la cámara del computador prueba la recepción, los fps y la resolución, pero no el enlace real (bitrate, pérdidas, distancia).
+- La referencia de `AltDiff` (altura relativa a qué) sigue **[PENDIENTE]** con el equipo de aviónica (Data_Dictionary).
+- El cohete se orienta con las dos últimas posiciones, como se pidió, no con la actitud medida (roll, pitch, yaw).
 

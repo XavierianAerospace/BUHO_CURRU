@@ -157,7 +157,7 @@ Las gráficas actuales tienen **una serie por gráfica**: el color debe codifica
 
 - **Cámaras**: rejilla 2×2 / 1+3 / pantalla completa (se conserva el modo foco y PiP actual), con fps, bitrate y edad del último frame **medidos**.
 - **Trayectoria**: coordenadas locales **ENU en metros** (Este, Norte, Arriba) relativas al punto de lanzamiento, con eje temporal coloreado; sustituye al scatter (lon, índice de muestra, lat) que no tiene significado físico.
-- **Estado (2026-12-06, Test_Results §15):** por decisión del equipo, la ventana conserva su división y sus herramientas (las cámaras siguen dentro de Trayectoria). Implementado: Este y Norte en metros con la misma escala, la vertical en segundos (no la altura) y fps y resolución medidos en las cámaras. Sin hacer: el bitrate y la edad del último frame, y el color por tiempo.
+- **Estado (2026-12-06, Test_Results §15 y §16):** por decisión del equipo, la ventana conserva su división y sus herramientas (las cámaras siguen dentro de Trayectoria). Implementado: longitud, latitud y altura (por dentro, Este y Norte en metros con la misma escala), el cohete en la última posición, la trayectoria en miniatura con una cámara ampliada y fps y resolución medidos en las cámaras. Sin hacer: el bitrate y la edad del último frame, y el color por tiempo.
 
 ### 5.4 Visor Python → Módulos "Actitud" y "Mapa"
 

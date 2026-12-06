@@ -96,14 +96,17 @@ Atajos: `Ctrl+R` grabar, `Ctrl+O` reproducir, `F5` recepción, `Ctrl+Q` salir.
 
 Las 4 cámaras a la izquierda y la trayectoria en 3D a la derecha.
 
-- **Trayectoria**: Este y Norte en metros desde la primera posición válida de la sesión (con la misma escala en
-  los dos ejes) y el tiempo en segundos en vertical. Arrastrar con el botón derecho la gira; la rueda acerca y
-  aleja; un clic en un punto muestra su posición y su tiempo. **Doble clic**: la trayectoria ocupa toda el área,
-  con las 4 cámaras en miniatura encima; otro doble clic vuelve a la vista normal.
+- **Trayectoria**: longitud, latitud y altura (m). Las dos últimas posiciones se ven como el cohete (el modelo del
+  visor), con la punta en la última. Arrastrar con el botón derecho la gira; la rueda acerca y aleja; un clic en
+  un punto muestra su longitud, latitud, altura y tiempo. **Doble clic**: la trayectoria ocupa toda el área, con
+  las 4 cámaras en miniatura encima; otro doble clic vuelve a la vista normal.
 - **Cámaras**: clic en una cámara para ampliarla; las demás quedan en miniatura en un recuadro que se arrastra
   (también desde una miniatura) y cuyo clic derecho ofrece posiciones rápidas; un clic en una miniatura cambia de
-  cámara y un clic en la ampliada vuelve a la vista normal. Cada tarjeta muestra el estado, los fps y la
-  resolución del video recibido; sin imagen durante 3 s muestra «✖ SIN VIDEO».
+  cámara y un clic en la ampliada vuelve a la vista normal. Con una cámara ampliada, la trayectoria también va en
+  miniatura: un clic la pone a pantalla completa. Cada tarjeta muestra el estado, los fps y la resolución de la
+  cámara; sin imagen durante 3 s muestra «✖ SIN VIDEO».
+- **Probar sin las cámaras del cohete**: `python tools/webcam_cameras.py` envía la cámara del computador a las 4
+  tarjetas (necesita ffmpeg; `--list` muestra las cámaras y `--device` elige una).
 
 ### Actitud
 

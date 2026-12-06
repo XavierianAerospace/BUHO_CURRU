@@ -9,7 +9,7 @@
 | **Contrato v1** | Formato de mensaje versionado propuesto para clientes externos (ICD §5). |
 | **CWD** | Directorio de trabajo del proceso. Las rutas actuales dependen de él (ARQ-04). |
 | **DataTopic** | *Singleton* C++ que reenvía cada muestra limpia a las vistas (señal) y a clientes TCP (puerto 5000). |
-| **ENU** | Sistema local Este-Norte-Arriba en metros respecto a un origen. La vista de trayectoria usa Este y Norte respecto a la primera posición válida de la sesión (`LocalTangentPlane`); la vertical es el tiempo. |
+| **ENU** | Sistema local Este-Norte-Arriba en metros respecto a un origen. La vista de trayectoria usa Este y Norte respecto a la primera posición válida de la sesión (`LocalTangentPlane`), rotulados en grados de longitud y latitud; la vertical es la altura. |
 | **Euler ZYX** | Convención aeroespacial yaw→pitch→roll (R = Rz·Ry·Rx). El visor Python aplica la inversa (COD-02). |
 | **FRECCIA_XAE** | Nombre del visor Python empaquetado y prefijo de títulos de ventana. |
 | **BUHO_CURRU_XAE_003** | Nombre del ejecutable C++ (target de CMake) desde la versión 2.0.0: BUHO_CURRU (la estación de tierra), XAE (el decodificador y visor) y 003 (tercera aplicación del Semillero XavierianAerospace). |

@@ -36,6 +36,10 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
 - Corregido: el doble clic en la trayectoria no hacía nada; arrastrar una miniatura cambiaba de cámara; el
   recuadro de miniaturas tapaba los botones de la barra; tras «Reiniciar» la trayectoria cambiaba de color.
 - Las tarjetas de cámara muestran fps y resolución medidos (antes, «Calidad: --%» fijo).
+- Después, a pedido del equipo: ejes longitud, latitud y altura; el cohete (modelo CAD) en lugar de las esferas
+  rojas, con la punta en la última posición; la trayectoria en miniatura con una cámara ampliada; la resolución
+  real de cada cámara; `tools/webcam_cameras.py` para probar con la cámara del computador; `--radius` y `--climb`
+  en el simulador.
 
 ### Actualización, cierre forzado, idioma y Linux (2026-12-06)
 - Corregido: actualizar desde 0.6.0 dejaba el ejecutable antiguo y un acceso que lo abría.

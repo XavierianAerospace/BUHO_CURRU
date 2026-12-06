@@ -136,7 +136,11 @@ De 105 hallazgos, 73 están resueltos en la rama con prueba o verificación; 32 
 
 ### 15. Ventana «Trayectoria 3D y cámaras» (2026-12-06)
 
-- Con las 4 cámaras reales: los fps y la resolución se han probado con frames sintéticos, no con ffmpeg y video de las cámaras.
 - El origen es la primera posición válida de la sesión, no un punto de lanzamiento confirmado: si esa primera posición es errónea, todo el recorrido se desplaza.
-- La vertical sigue siendo el tiempo, como estaba; usar la altura (la «U» de ENU) cambiaría lo que muestra la vista y queda a decisión del equipo.
 - Al cambiar el tamaño de la vista 3D se recalcula el zoom y se pierde el de la rueda del ratón.
+
+### 16. Trayectoria en longitud, latitud y altura, el cohete y la cámara del computador (2026-12-06)
+
+- Con las cámaras del cohete: la cámara del computador prueba la recepción, los fps y la resolución, pero no el enlace real (bitrate, pérdidas, distancia).
+- La referencia de `AltDiff` (altura relativa a qué) sigue **[PENDIENTE]** con el equipo de aviónica (Data_Dictionary).
+- El cohete se orienta con las dos últimas posiciones, como se pidió, no con la actitud medida (roll, pitch, yaw).
