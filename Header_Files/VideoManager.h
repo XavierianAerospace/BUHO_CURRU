@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QThread>
 #include <QImage>
+#include <QSize>
 #include <atomic>
 
 // Forward declarations for FFmpeg to avoid header dependency in H files
@@ -33,6 +34,15 @@ public:
     // Get-NetUDPEndpoint: 127.0.0.1 → solo este equipo; 0.0.0.0 → todas).
     static QString cliInputUrl(const QString& bind, quint16 port);
 
+    // Resolución de origen en una línea del informe de ffmpeg («Stream #0:0…
+    // Video: h264 …, 1280x720, …»); inválida si la línea no es de video. La
+    // imagen que llega a la interfaz siempre es 640×360 (se escala y se rellena),
+    // así que la de la cámara solo se conoce por aquí.
+    static QSize parseSourceSize(const QString& ffmpegLine);
+    // true si la línea (con el nivel delante, «[warning] …») es un aviso o un
+    // error de ffmpeg, lo único que va al registro.
+    static bool isProblemLine(const QString& ffmpegLine);
+
 public slots:
     void start();
     void stop();
@@ -42,6 +52,7 @@ signals:
     void codecParametersDetected(AVCodecParameters* params);
     void frameReceived(const QImage& frame);
     void connectionStatusChanged(bool connected);
+    void sourceSizeDetected(const QSize& size);
 
 private:
     void runReceptionLoop();

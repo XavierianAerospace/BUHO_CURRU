@@ -7,6 +7,7 @@
 // la interfaz bloqueada 5 s (criterio de REN-05).
 #include "FrameMailbox.h"
 #include "VideoSubsystem.h"
+#include "VideoManager.h"
 
 #include <QElapsedTimer>
 #include <QProcess>
@@ -78,6 +79,25 @@ class TestVideoMailbox : public QObject
     Q_OBJECT
 
 private slots:
+    // La imagen mostrada es siempre 640×360; la resolución de la cámara se lee
+    // del informe de ffmpeg (líneas reales de ffmpeg 8.1.1 con -loglevel level+info).
+    void sourceSizeComesFromTheFfmpegReport()
+    {
+        QCOMPARE(VideoManager::parseSourceSize(
+                     "[in#0/mpegts @ 000001] [info]   Stream #0:0[0x100]: Video: h264 (High) ([27][0][0][0] / 0x001B), "
+                     "yuv420p(progressive), 1280x720 [SAR 1:1 DAR 16:9], 30 fps, 30 tbr, 90k tbn"),
+                 QSize(1280, 720));
+        QCOMPARE(VideoManager::parseSourceSize(
+                     "[info]   Stream #0:0[0x100]: Video: h264 (Constrained Baseline) ([27][0][0][0] / 0x001B), yuv420p, 640x480, 30 tbr"),
+                 QSize(640, 480));
+        QVERIFY(!VideoManager::parseSourceSize("[info]   Stream #0:1[0x101]: Audio: aac, 48000 Hz, stereo").isValid());
+        QVERIFY(!VideoManager::parseSourceSize("[info] Input #0, mpegts, from 'udp://127.0.0.1:0':").isValid());
+
+        QVERIFY(VideoManager::isProblemLine("[udp @ 0000] [warning] Circular buffer overrun."));
+        QVERIFY(VideoManager::isProblemLine("[in#0 @ 0000] [error] Error opening input"));
+        QVERIFY(!VideoManager::isProblemLine("[info]   Stream #0:0: Video: h264, 1280x720"));
+    }
+
     // SEG-03: ffmpeg abre el socket en la dirección de video.bind (localaddr).
     // Comprobado con Get-NetUDPEndpoint: 127.0.0.1 -> 127.0.0.1; 0.0.0.0 -> 0.0.0.0.
     void receiverListensOnTheConfiguredAddress()

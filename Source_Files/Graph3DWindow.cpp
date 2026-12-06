@@ -3,14 +3,20 @@
 #include "core/bus/TelemetryBus.h"
 #include "WindowManager.h"
 #include "VideoSubsystem.h"
+#include "GeoAxisFormatter.h"
+#include "core/view/RocketMesh.h"
 
 #include <QApplication>
+#include <QFile>
+#include <QQuaternion>
+#include <QTemporaryDir>
 #include <QMouseEvent>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
 #include <QGridLayout>
 #include <QtDataVisualization/Q3DCamera>
+#include <QtDataVisualization/QCustom3DItem>
 #include <QtDataVisualization/Q3DScene>
 #include <QtDataVisualization/Q3DTheme>
 #include <QtDataVisualization/Q3DScatter>
@@ -100,9 +106,16 @@ bool PiPContainer::eventFilter(QObject* watched, QEvent* event)
             move(clamped(pos()));
         return QFrame::eventFilter(watched, event);
     }
-    // Eventos de una miniatura: un arrastre mueve el recuadro y no cuenta como
-    // clic (antes, arrastrar desde una miniatura cambiaba de cámara y el
-    // recuadro solo se podía mover desde su borde de 2 px).
+    if (thumbnailMouse(event))
+        return true;
+    return QFrame::eventFilter(watched, event);
+}
+
+// Eventos de una miniatura: un arrastre mueve el recuadro y no cuenta como
+// clic (antes, arrastrar desde una miniatura cambiaba de cámara y el recuadro
+// solo se podía mover desde su borde de 2 px). true: el evento se consume.
+bool PiPContainer::thumbnailMouse(QEvent* event)
+{
     auto* me = static_cast<QMouseEvent*>(event);
     switch (event->type()) {
     case QEvent::MouseButtonPress:
@@ -128,7 +141,7 @@ bool PiPContainer::eventFilter(QObject* watched, QEvent* event)
     default:
         break;
     }
-    return QFrame::eventFilter(watched, event);
+    return false;
 }
 
 void PiPContainer::mousePressEvent(QMouseEvent* event)
@@ -190,6 +203,14 @@ namespace {
 // nada: las dos columnas se reparten el ancho por igual.
 const QSize kMinTrajectory(300, 240);
 const QSize kThumbnail(150, 110);
+// Cohete: tamaño en coordenadas de la vista (el suelo mide 2·aspectRatio = 4 de
+// lado y la altura 2; medido en pantalla).
+// Con 1,4 de largo el cuerpo (1/6 del largo) es más ancho que las esferas de la
+// trayectoria, sobre las que va: más corto quedaba oculto dentro de ellas.
+constexpr float kRocketMinLength = 1.4f;
+constexpr float kRocketMaxLength = 2.4f;
+// Signo del eje Z de los datos en las coordenadas de la vista (comprobado en pantalla).
+constexpr double kRocketZSign = -1.0;
 }
 
 Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
@@ -253,6 +274,10 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
         if (camId == 3 && m_camera3) m_camera3->setFrame(frame);
         if (camId == 4 && m_camera4) m_camera4->setFrame(frame);
     });
+    if (video) connect(video, &VideoSubsystem::sourceSizeChanged, this, [this](int camId, const QSize& size) {
+        if (camId >= 1 && camId <= m_cameras.size())
+            m_cameras.at(camId - 1)->setSourceSize(size);
+    });
 
     // Iniciar canales independientes. Puertos de la configuración (COM-06):
     // por defecto 5600–5603.
@@ -267,17 +292,25 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
     auto theme = scatterGraph->activeTheme();
     theme->setType(Q3DTheme::ThemeRetro);
     theme->setColorStyle(Q3DTheme::ColorStyleUniform);
-    // Vista en perspectiva desde arriba (antes, de frente y casi a ras: los
-    // rótulos de Este y Norte se veían de canto y no se podían leer).
-    scatterGraph->scene()->activeCamera()->setCameraPreset(Q3DCamera::CameraPresetIsometricRightHigh);
+    // Vista en perspectiva oblicua (antes, de frente y casi a ras: los rótulos
+    // de longitud y latitud se veían de canto y no se podían leer).
+    scatterGraph->scene()->activeCamera()->setCameraPreset(Q3DCamera::CameraPresetIsometricRight);
+    // Longitud y latitud con el mismo tamaño en pantalla (la escala ya es la misma).
+    scatterGraph->setHorizontalAspectRatio(1.0);
     scatterGraph->setShadowQuality(QAbstract3DGraph::ShadowQualityNone);
 
-    scatterGraph->axisX()->setTitle("Este (m)");
-    scatterGraph->axisY()->setTitle("Tiempo (s)");
-    scatterGraph->axisZ()->setTitle("Norte (m)");
-    scatterGraph->axisX()->setLabelFormat("%.0f");
+    // Longitud, latitud y altura. Por dentro, Este y Norte en metros desde el
+    // origen (misma escala, sin deformar el recorrido); los rótulos, en grados.
+    scatterGraph->axisX()->setTitle("Longitud (°)");
+    // Vertical: la altura (AltDiff, la única de la trama; antes, el tiempo).
+    // Escala propia: la subida suele ser mucho mayor que el desplazamiento horizontal.
+    scatterGraph->axisY()->setTitle("Altura (m)");
+    scatterGraph->axisZ()->setTitle("Latitud (°)");
+    m_lonFormatter = new GeoAxisFormatter(GeoAxisFormatter::Kind::Longitude);
+    m_latFormatter = new GeoAxisFormatter(GeoAxisFormatter::Kind::Latitude);
+    scatterGraph->axisX()->setFormatter(m_lonFormatter);   // el eje se queda con él
+    scatterGraph->axisZ()->setFormatter(m_latFormatter);
     scatterGraph->axisY()->setLabelFormat("%.1f");
-    scatterGraph->axisZ()->setLabelFormat("%.0f");
     for (QValue3DAxis* axis : {scatterGraph->axisX(), scatterGraph->axisY(), scatterGraph->axisZ()}) {
         axis->setTitleVisible(true);
         axis->setTitleFixed(false);        // títulos y rótulos de cara a la cámara al girar
@@ -285,13 +318,16 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
     }
     // Sin invertir ningún eje: Este a la derecha y Norte hacia el fondo, como
     // en un mapa (invertir el Norte daba una imagen en espejo).
-    // Este y Norte con la misma escala (se fijan en refreshTrajectory); el tiempo, automático.
+    // Este y Norte con la misma escala (se fijan en refreshTrajectory); la altura, con su escala.
     scatterGraph->axisX()->setAutoAdjustRange(false);
     scatterGraph->axisZ()->setAutoAdjustRange(false);
     scatterGraph->axisX()->setRange(-5.0f, 5.0f);
     scatterGraph->axisZ()->setRange(-5.0f, 5.0f);
+    scatterGraph->axisY()->setAutoAdjustRange(false);
+    scatterGraph->axisY()->setRange(0.0f, 10.0f);
 
     createSeries();
+    createRocket();
     applyTheme(m_wm->themeMode());
     connect(m_wm, &WindowManager::themeChanged, this, &Graph3DWindow::applyTheme);
 
@@ -322,27 +358,34 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
         // rand(), incluso sin video. Las tarjetas de cámara muestran ahora los
         // fps y la resolución medidos de los frames recibidos.
 
-        // Sin posición válida (dato ausente o fuera de rango) no se dibuja ningún
-        // punto: antes se dibujaba en (0, 0).
+        // Sin posición o altura válidas (dato ausente o fuera de rango) no se
+        // dibuja ningún punto: antes se dibujaba en (0, 0).
         const double lat = d.numeric(SensorField::Latitude);
         const double lon = d.numeric(SensorField::Longitude);
+        const double alt = d.numeric(SensorField::AltDiff);
         const double t = m_timeline.secondsFor(d);
-        if (!std::isfinite(lat) || !std::isfinite(lon))
+        if (!std::isfinite(lat) || !std::isfinite(lon) || !std::isfinite(alt))
             return;
         // Metros desde la primera posición válida de la sesión (antes, grados).
-        if (!m_origin)
+        if (!m_origin) {
             m_origin.emplace(lat, lon);
+            m_lonFormatter->setOrigin(m_origin);
+            m_latFormatter->setOrigin(m_origin);
+        }
         const LocalTangentPlane::Enu p = m_origin->toEnu(lat, lon);
         if (m_trajectory.received() == 0) {
             m_eastMin = m_eastMax = p.east;
             m_northMin = m_northMax = p.north;
+            m_altMin = m_altMax = alt;
         } else {
             m_eastMin = std::min(m_eastMin, p.east);
             m_eastMax = std::max(m_eastMax, p.east);
             m_northMin = std::min(m_northMin, p.north);
             m_northMax = std::max(m_northMax, p.north);
+            m_altMin = std::min(m_altMin, alt);
+            m_altMax = std::max(m_altMax, alt);
         }
-        if (m_trajectory.push({float(p.east), float(t), float(p.north)}) == TrajectoryBuffer::Change::Compacted)
+        if (m_trajectory.push({float(p.east), float(alt), float(p.north), float(t)}) == TrajectoryBuffer::Change::Compacted)
             m_reloadAll = true;
         if (!m_refreshTimer->isActive())
             m_refreshTimer->start();   // como mucho 10 veces por segundo
@@ -358,15 +401,99 @@ void Graph3DWindow::createSeries()
 {
     mainSeries = new QScatter3DSeries();
     trailSeries = new QScatter3DSeries();
-    mainSeries->setItemSize(0.2f);
+    mainSeries->setItemSize(0.07f);   // más fina que el cohete, que va encima (antes 0.2)
     trailSeries->setItemSize(0.5f);
     mainSeries->setBaseColor(Theme::familyColor(m_wm->themeMode(), Theme::Family::Gnss));
     trailSeries->setBaseColor(Qt::red);
-    // Al pulsar un punto se ve su posición y su tiempo.
-    mainSeries->setItemLabelFormat("Este @xLabel m · Norte @zLabel m · @yLabel s");
-    trailSeries->setItemLabelFormat("Este @xLabel m · Norte @zLabel m · @yLabel s");
+    // Al pulsar un punto se ven su longitud, su latitud, su altura y su tiempo
+    // (el tiempo ya no es un eje: va en la etiqueta del punto elegido).
+    const auto showTime = [this](QScatter3DSeries* series, const QVector<TrajectoryBuffer::Point>& pts, int index) {
+        if (index < 0 || index >= pts.size() || !m_origin) {
+            series->setItemLabelFormat("Altura @yLabel m");
+            return;
+        }
+        const TrajectoryBuffer::Point& p = pts[index];
+        const LocalTangentPlane::Geodetic g = m_origin->toGeodetic(p.x, p.z);
+        series->setItemLabelFormat(QString("Lon %1° · Lat %2° · Altura %3 m · %4 s")
+                                       .arg(g.longitude, 0, 'f', 6)
+                                       .arg(g.latitude, 0, 'f', 6)
+                                       .arg(double(p.y), 0, 'f', 1)
+                                       .arg(double(p.t), 0, 'f', 1));
+    };
+    showTime(mainSeries, {}, -1);
+    showTime(trailSeries, {}, -1);
+    connect(mainSeries, &QScatter3DSeries::selectedItemChanged, this, [this, showTime](int index) {
+        showTime(mainSeries, m_trajectory.points(), index);
+    });
+    connect(trailSeries, &QScatter3DSeries::selectedItemChanged, this, [this, showTime](int index) {
+        showTime(trailSeries, m_trajectory.trail(), index);
+    });
     scatterGraph->addSeries(mainSeries);
     scatterGraph->addSeries(trailSeries);
+    // Las dos últimas posiciones se ven como el cohete (createRocket), no como esferas.
+    trailSeries->setVisible(!m_rocket);
+}
+
+// El modelo CAD del cohete (el del visor de ángulo de ataque) en lugar de las
+// dos esferas rojas de la estela: punta en la última posición, cola hacia la
+// penúltima. Si el modelo no se puede cargar, quedan las esferas.
+void Graph3DWindow::createRocket()
+{
+    QFile stl(QStringLiteral(":/assets/model/CoheteGUI.STL"));
+    if (!stl.open(QIODevice::ReadOnly))
+        return;
+    const std::optional<RocketMesh> mesh = RocketMesh::fromStl(stl.readAll());
+    m_meshDir = std::make_unique<QTemporaryDir>();
+    if (!mesh || !m_meshDir->isValid())
+        return;
+    const QString obj = m_meshDir->filePath(QStringLiteral("cohete.obj"));
+    QFile out(obj);
+    if (!out.open(QIODevice::WriteOnly) || out.write(mesh->toObj()) < 0)
+        return;
+    out.close();
+    QImage texture(2, 2, QImage::Format_RGB32);
+    texture.fill(QColor(220, 40, 40));
+    m_rocket = new QCustom3DItem(obj, QVector3D(), QVector3D(1, 1, 1), QQuaternion(), texture);
+    m_rocket->setShadowCasting(false);
+    m_rocket->setVisible(false);   // hasta la primera posición
+    scatterGraph->addCustomItem(m_rocket);
+    if (trailSeries)
+        trailSeries->setVisible(false);
+}
+
+// Coloca el cohete: punta en la última posición y cola en la penúltima. Las
+// direcciones se pasan a coordenadas de la vista (cada eje tiene su escala).
+// Si las dos posiciones están tan cerca que el cohete no se vería, se dibuja
+// con un tamaño mínimo y la misma orientación.
+void Graph3DWindow::updateRocket()
+{
+    if (!m_rocket)
+        return;
+    const QVector<TrajectoryBuffer::Point>& trail = m_trajectory.trail();
+    if (trail.isEmpty()) {
+        m_rocket->setVisible(false);
+        return;
+    }
+    const TrajectoryBuffer::Point& tip = trail.constLast();
+    const TrajectoryBuffer::Point* tail = trail.size() >= 2 ? &trail[trail.size() - 2]
+                                          : (m_trajectory.points().isEmpty() ? nullptr : &m_trajectory.points().constLast());
+    const auto span = [](QValue3DAxis* a) { return std::max(double(a->max() - a->min()), 1e-6); };
+    const double ratio = scatterGraph->aspectRatio();   // horizontal / vertical
+    QVector3D toTail(0.0f, -1.0f, 0.0f);   // sin penúltima: vertical, punta arriba
+    if (tail) {
+        // La vista mide 2·ratio en horizontal (longitud y latitud, mismo tamaño)
+        // y 2 en vertical.
+        const QVector3D d(float(2.0 * ratio * (tail->x - tip.x) / span(scatterGraph->axisX())),
+                          float(2.0 * (tail->y - tip.y) / span(scatterGraph->axisY())),
+                          float(kRocketZSign * 2.0 * ratio * (tail->z - tip.z) / span(scatterGraph->axisZ())));
+        if (d.length() > 1e-6f)
+            toTail = d;
+    }
+    const float length = std::clamp(toTail.length(), kRocketMinLength, kRocketMaxLength);
+    m_rocket->setPosition(QVector3D(tip.x, tip.y, tip.z));
+    m_rocket->setRotation(QQuaternion::rotationTo(QVector3D(0.0f, 1.0f, 0.0f), toTail.normalized()));
+    m_rocket->setScaling(QVector3D(length, length, length));
+    m_rocket->setVisible(true);
 }
 
 void Graph3DWindow::applyTheme(Theme::Mode mode)
@@ -423,7 +550,14 @@ void Graph3DWindow::refreshTrajectory()
         const HorizontalRanges r = equalScaleRanges(m_eastMin, m_eastMax, m_northMin, m_northMax);
         scatterGraph->axisX()->setRange(r.eastMin, r.eastMax);
         scatterGraph->axisZ()->setRange(r.northMin, r.northMax);
+        // La altura, con todos los puntos: el ajuste automático de Qt no cuenta
+        // la serie de la estela (oculta bajo el cohete) y la punta quedaba
+        // fuera del eje, con lo que Qt no dibujaba el cohete.
+        const double span = std::max(m_altMax - m_altMin, 10.0);
+        const double mid = (m_altMax + m_altMin) / 2.0;
+        scatterGraph->axisY()->setRange(float(mid - span / 2.0), float(mid + span / 2.0));
     }
+    updateRocket();
 }
 
 void Graph3DWindow::resetData()
@@ -435,7 +569,11 @@ void Graph3DWindow::resetData()
         m_refreshTimer->stop();
     m_timeline.reset();
     m_origin.reset();
-    m_eastMin = m_eastMax = m_northMin = m_northMax = 0.0;
+    m_lonFormatter->setOrigin(std::nullopt);
+    m_latFormatter->setOrigin(std::nullopt);
+    if (m_rocket)
+        m_rocket->setVisible(false);
+    m_eastMin = m_eastMax = m_northMin = m_northMax = m_altMin = m_altMax = 0.0;
 
     if (mainSeries) { scatterGraph->removeSeries(mainSeries); delete mainSeries; mainSeries = nullptr; }
     if (trailSeries){ scatterGraph->removeSeries(trailSeries); delete trailSeries; trailSeries = nullptr; }
@@ -443,7 +581,7 @@ void Graph3DWindow::resetData()
 
     scatterGraph->axisX()->setRange(-5.0f, 5.0f);
     scatterGraph->axisZ()->setRange(-5.0f, 5.0f);
-    scatterGraph->axisY()->setAutoAdjustRange(true);
+    scatterGraph->axisY()->setRange(0.0f, 10.0f);
 }
 
 // La vista 3D escala con el ancho: en una ventana más ancha que alta (la
@@ -460,6 +598,37 @@ void Graph3DWindow::fitCamera()
 bool Graph3DWindow::eventFilter(QObject* watched, QEvent* event) {
     if (watched == scatterGraph && event->type() == QEvent::Resize)
         fitCamera();
+    // Trayectoria en miniatura (con una cámara ampliada): se comporta como las
+    // miniaturas de cámara. Arrastrarla mueve el recuadro; un clic la pone a
+    // pantalla completa. No gira ni selecciona puntos mientras es miniatura.
+    if (watched == scatterGraph && m_pipContainer && m_pipContainer->isAncestorOf(container3D)) {
+        switch (event->type()) {
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseMove:
+            m_pipContainer->thumbnailMouse(event);
+            return true;
+        case QEvent::MouseButtonRelease: {
+            const bool click = !m_pipContainer->isDragging()
+                               && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton;
+            m_pipContainer->thumbnailMouse(event);
+            if (click) {
+                m_maximizeMode = Graph3D;
+                m_thumbnailClick.start();
+                QMetaObject::invokeMethod(this, &Graph3DWindow::applyLayout, Qt::QueuedConnection);
+            }
+            return true;
+        }
+        case QEvent::MouseButtonDblClick:
+        case QEvent::Wheel:
+            return true;
+        default:
+            break;
+        }
+    }
+    // El segundo clic de un doble clic sobre la miniatura no debe devolverla a la rejilla.
+    if (watched == scatterGraph && event->type() == QEvent::MouseButtonDblClick && m_thumbnailClick.isValid()
+        && m_thumbnailClick.elapsed() < QApplication::doubleClickInterval())
+        return true;
     if (watched == scatterGraph && event->type() == QEvent::MouseButtonDblClick) {
         m_maximizeMode = m_maximizeMode == Graph3D ? Grid : Graph3D;
         // Después de este evento: cambiar la geometría de la ventana 3D mientras
@@ -548,9 +717,10 @@ void Graph3DWindow::applyLayout() {
             mainLayout->addWidget(mainCam, 0, 0, 1, 2);
             mainCam->show();
             containerGeneral2D->hide();
-            container3D->hide();
 
-            // Las demás, en miniatura
+            // Las demás y la trayectoria, en miniatura (como las cámaras cuando
+            // la trayectoria ocupa la ventana). La trayectoria, al ser una ventana
+            // nativa, sí se ve sobre la cámara ampliada.
             for (CameraWidget* cam : m_cameras) {
                 if (cam == mainCam) continue;
                 cam->setCompactMode(true);
@@ -558,6 +728,9 @@ void Graph3DWindow::applyLayout() {
                 m_pipContainer->addThumbnail(cam);
                 cam->show();
             }
+            container3D->setFixedSize(kThumbnail);
+            m_pipContainer->addThumbnail(container3D);
+            container3D->show();
             m_pipContainer->show();
             m_pipContainer->raise();
             m_pipContainer->place({20, 20});

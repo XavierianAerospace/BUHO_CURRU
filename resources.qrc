@@ -5,5 +5,7 @@
     <file>assets/logo_xae.png</file>
     <file>assets/Inicio.gif</file>
     <file>assets/Menu.png</file>
+    <!-- Modelo del cohete para la trayectoria 3D (el mismo del visor). -->
+    <file>assets/model/CoheteGUI.STL</file>
   </qresource>
 </RCC>

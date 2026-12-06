@@ -19,6 +19,7 @@ public:
         float x = 0.0f;
         float y = 0.0f;
         float z = 0.0f;
+        float t = 0.0f;   // segundos de la muestra (se muestra al seleccionar el punto)
     };
     enum class Change { None, Added, Compacted };
 

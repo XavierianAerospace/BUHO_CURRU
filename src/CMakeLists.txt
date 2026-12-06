@@ -38,6 +38,8 @@ add_library(buho_core STATIC
     core/view/TrajectoryBuffer.cpp
     core/view/LocalTangentPlane.h
     core/view/LocalTangentPlane.cpp
+    core/view/RocketMesh.h
+    core/view/RocketMesh.cpp
 )
 target_include_directories(buho_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 

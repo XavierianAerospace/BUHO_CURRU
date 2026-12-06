@@ -23,6 +23,8 @@ class CameraWidget : public QWidget {
 public:
     explicit CameraWidget(const QString& cameraName, QWidget* parent = nullptr);
     void setFrame(const QImage& frame);
+    // Resolución de la cámara (la del frame es la de la imagen mostrada, 640×360).
+    void setSourceSize(const QSize& size);
     void setConnectionStatus(bool connected);
     void setCompactMode(bool compact);
 
@@ -73,6 +75,7 @@ private:
     QElapsedTimer m_clock;
     QVector<qint64> m_frameTimes;   // instantes (ms) de los frames del último segundo
     QSize m_lastFrameSize;
+    QSize m_sourceSize;
     bool m_connectionLost;
     bool m_pressed = false;
 

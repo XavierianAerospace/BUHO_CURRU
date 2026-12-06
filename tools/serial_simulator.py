@@ -23,12 +23,18 @@ FECHA = "2025-06-24"
 HORA = "12:34:56"
 
 
-def generate_lines(seed=None, fields=17):
-    """Genera tramas indefinidamente con la misma lógica que el simulador original."""
+def generate_lines(seed=None, fields=17, radius=5.0, climb=0.0):
+    """Genera tramas indefinidamente con la misma lógica que el simulador original.
+
+    radius: radio de la trayectoria circular en grados (original: 5°, unos 555 km).
+    climb: metros que sube AltDiff en cada trama, sobre el ruido de ±5 m
+    (original: 0; con --climb en m/s, climb = m/s × intervalo).
+    """
     if fields not in (15, 17):
         raise ValueError("fields debe ser 15 o 17")
     rng = random.Random(seed)
-    lat_centro, lon_centro, radio, pasos = 4.65, -74.1, 5.0, 360
+    lat_centro, lon_centro, radio, pasos = 4.65, -74.1, radius, 360
+    trama = 0
     fase_roll = fase_pitch = fase_yaw = 0.0
     while True:
         for i in range(pasos):
@@ -52,7 +58,8 @@ def generate_lines(seed=None, fields=17):
             satelites = rng.randint(6, 12)
             hdop = round(rng.uniform(0.5, 2.0), 2)
             servos = [round(rng.uniform(0, 180), 2) for _ in range(4)]
-            alt_diff = round(rng.uniform(-5, 5), 2)
+            alt_diff = round(rng.uniform(-5, 5) + climb * trama, 2)
+            trama += 1
             pressure = round(rng.uniform(950, 1050), 2)
             temperature = round(rng.uniform(20, 35), 2)
 
@@ -74,6 +81,10 @@ def parse_args(argv=None):
     p.add_argument("--seed", type=int, default=None, help="semilla para resultados reproducibles")
     p.add_argument("--fields", type=int, choices=(15, 17), default=17)
     p.add_argument("--open-delay", type=float, default=2.0, help="espera tras abrir el puerto (original: 2 s)")
+    p.add_argument("--radius", type=float, default=5.0,
+                   help="radio de la trayectoria en grados (original: 5; 0.005 son unos 550 m)")
+    p.add_argument("--climb", type=float, default=0.0,
+                   help="subida de AltDiff en m/s, además del ruido de ±5 m (original: 0)")
     return p.parse_args(argv)
 
 
@@ -90,7 +101,7 @@ def main(argv=None):
         write = lambda line: ser.write(line.encode())  # noqa: E731
         close = ser.close
     try:
-        for n, line in enumerate(generate_lines(args.seed, args.fields), start=1):
+        for n, line in enumerate(generate_lines(args.seed, args.fields, args.radius, args.climb * args.interval), start=1):
             write(line)
             if args.count and n >= args.count:
                 break

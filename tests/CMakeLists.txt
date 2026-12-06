@@ -83,6 +83,7 @@ buho_add_qtest(tst_lineframer
 buho_add_qtest(tst_view_buffers
     SOURCES cpp/tst_view_buffers.cpp
     LIBS buho_core)
+target_compile_definitions(tst_view_buffers PRIVATE BUHO_SOURCE_ROOT="${BUHO_ROOT}")
 
 # Contrato de telemetría v1 (COM-03); referencia compartida con la prueba Python.
 buho_add_qtest(tst_telemetry_v1
@@ -267,9 +268,11 @@ endif()
 # Ventana «Trayectoria 3D y cámaras»: métricas medidas de las cámaras, imagen
 # en imagen, coordenadas en metros y trayectoria a pantalla completa. Lo que
 # necesita OpenGL (la vista 3D) se omite offscreen.
+qt_add_resources(BUHO_TRAJECTORY_RESOURCES ${BUHO_ROOT}/resources.qrc)   # el modelo del cohete
 buho_add_qtest(tst_trajectory_window
     SOURCES
         cpp/tst_trajectory_window.cpp
+        ${BUHO_TRAJECTORY_RESOURCES}
         cpp/fakes/FakeSerialReader.cpp
         cpp/fakes/FakeProbes.h
         ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h

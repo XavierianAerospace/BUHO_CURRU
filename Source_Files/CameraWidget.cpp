@@ -108,7 +108,7 @@ void CameraWidget::setFrame(const QImage& frame) {
     m_watchdogTimer->start();
 
     m_frameTimes.append(m_clock.elapsed());
-    if (frame.size() != m_lastFrameSize) {
+    if (frame.size() != m_lastFrameSize && !m_sourceSize.isValid()) {
         m_lastFrameSize = frame.size();
         m_labelResolution->setText(QString("Resolución: %1×%2").arg(frame.width()).arg(frame.height()));
     }
@@ -116,6 +116,12 @@ void CameraWidget::setFrame(const QImage& frame) {
         updateStats();
         m_statsTimer->start();
     }
+}
+
+void CameraWidget::setSourceSize(const QSize& size) {
+    m_sourceSize = size;
+    if (size.isValid())
+        m_labelResolution->setText(QString("Resolución: %1×%2").arg(size.width()).arg(size.height()));
 }
 
 // Frames recibidos en el último segundo.
@@ -163,6 +169,7 @@ void CameraWidget::handleTimeout() {
     m_statsTimer->stop();
     m_frameTimes.clear();
     m_lastFrameSize = QSize();
+    m_sourceSize = QSize();   // al volver el video, ffmpeg la informa de nuevo
     m_labelFps->setText("Video: -- fps");
     m_labelResolution->setText("Resolución: --");
     update();

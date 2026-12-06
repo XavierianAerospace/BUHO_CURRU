@@ -4,6 +4,7 @@
 #include "Theme.h"
 #include "core/view/TrajectoryBuffer.h"
 #include "core/view/LocalTangentPlane.h"
+#include "GeoAxisFormatter.h"
 #include <QTimer>
 #include "core/session/Timeline.h"
 #include "SensorManager.h"
@@ -23,8 +24,13 @@
 #include <QMenu>
 #include <QAction>
 #include <QFrame>
+#include <QElapsedTimer>
 
+#include <memory>
 #include <optional>
+
+#include <QTemporaryDir>
+class QCustom3DItem;
 
 // Qt Data Visualization
 #include <QtDataVisualization/Q3DScatter>
@@ -55,6 +61,10 @@ public:
     // En una franja del layout (trayectoria a pantalla completa): no se arrastra.
     void setDocked(bool docked);
     bool isDocked() const { return m_docked; }
+    // Ratón sobre una miniatura (también la trayectoria, que es otra ventana y
+    // reenvía sus eventos): true si se consume (arrastre).
+    bool thumbnailMouse(QEvent* event);
+    bool isDragging() const { return m_dragging; }
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -78,8 +88,11 @@ private:
 
 // Módulo Trayectoria («Pantalla 3D»): las cuatro cámaras (rejilla 2×2, modo
 // foco e imagen en imagen) a la izquierda y la trayectoria 3D a la derecha
-// (Q3DScatter): Este y Norte en metros desde la primera posición válida de la
-// sesión, con la misma escala, y el tiempo en vertical. Se carga por partes
+// (Q3DScatter): longitud, latitud y altura (AltDiff). Por dentro, Este y Norte
+// en metros desde la primera posición válida de la sesión, con la misma escala;
+// los ejes se rotulan en grados. El cohete (modelo CAD) va con la punta en la
+// última posición y la cola en la penúltima; el tiempo de cada punto se ve al
+// seleccionarlo. Se carga por partes
 // desde un TrajectoryBuffer. Doble clic en la trayectoria: a pantalla completa.
 class Graph3DWindow : public QWidget {
     Q_OBJECT
@@ -98,6 +111,7 @@ public:
     PiPContainer* pictureInPicture() const { return m_pipContainer; }
     const QList<CameraWidget*>& cameras() const { return m_cameras; }
     std::optional<LocalTangentPlane> origin() const { return m_origin; }
+    QCustom3DItem* rocket() const { return m_rocket; }
     // Lo nuevo de la trayectoria se carga como mucho 10 veces por segundo; las
     // pruebas lo fuerzan.
     void flushTrajectory() { refreshTrajectory(); }
@@ -137,6 +151,13 @@ private:
     QScatter3DSeries* mainSeries = nullptr;
     QScatter3DSeries* trailSeries = nullptr;
     void createSeries();
+    // El cohete (modelo CAD) en las dos últimas posiciones.
+    QCustom3DItem* m_rocket = nullptr;
+    std::unique_ptr<QTemporaryDir> m_meshDir;   // el .obj generado desde el STL
+    void createRocket();
+    void updateRocket();
+    GeoAxisFormatter* m_lonFormatter = nullptr;   // propiedad del eje
+    GeoAxisFormatter* m_latFormatter = nullptr;
     void fitCamera();
     // REN-03 (Etapa 5): trayectoria acotada que se añade por partes, en lugar
     // de reconstruir la serie entera con cada muestra.
@@ -148,7 +169,9 @@ private:
     Timeline m_timeline;   // eje vertical: segundos (DAT-13); antes, número de muestra
     // Origen de las coordenadas locales: la primera posición válida de la sesión.
     std::optional<LocalTangentPlane> m_origin;
+    QElapsedTimer m_thumbnailClick;   // último clic en la trayectoria en miniatura
     double m_eastMin = 0.0, m_eastMax = 0.0, m_northMin = 0.0, m_northMax = 0.0;
+    double m_altMin = 0.0, m_altMax = 0.0;   // altura (eje vertical, fijado a mano)
 
     // === Métodos ===
     void applyLayout();

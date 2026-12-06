@@ -44,6 +44,8 @@ void VideoSubsystem::start(int camId, quint16 port) {
     connect(vc->thread, &QThread::started, vc->manager, &VideoManager::start);
     connect(vc->manager, &VideoManager::packetReceived, vc->decoder, &VideoDecoder::decodePacket);
     connect(vc->manager, &VideoManager::codecParametersDetected, vc->decoder, &VideoDecoder::initDecoder);
+    connect(vc->manager, &VideoManager::sourceSizeDetected, this,
+            [this, camId](const QSize& size) { emit sourceSizeChanged(camId, size); });
     // REN-05: el frame se deja en el buzón desde el hilo de video y la interfaz
     // recibe un solo aviso por frame pendiente (antes, una señal encolada por
     // frame, sin límite si la interfaz se retrasaba).

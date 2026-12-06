@@ -47,6 +47,41 @@ def test_simulator_is_reproducible_with_seed(simulator):
     assert a == b
 
 
+def test_simulator_radius_and_climb(simulator):
+    """--radius y --climb (para ver un ascenso realista en la trayectoria 3D)."""
+    base = list(itertools.islice(simulator.generate_lines(seed=5), 4))
+    same = list(itertools.islice(simulator.generate_lines(seed=5, radius=5.0, climb=0.0), 4))
+    assert base == same   # sin opciones, lo de siempre
+    small = [l.split(",") for l in itertools.islice(simulator.generate_lines(seed=5, radius=0.005, climb=8.0), 4)]
+    assert float(small[0][1]) == pytest.approx(-74.095)   # 0,005° al este del centro
+    noise = [float(l.split(",")[14]) for l in base]
+    climb = [float(f[14]) for f in small]
+    assert [c - n for c, n in zip(climb, noise)] == pytest.approx([0.0, 8.0, 16.0, 24.0], abs=0.02)
+
+
+@pytest.fixture(scope="module")
+def webcam():
+    return import_from_path("buho_webcam_cameras", TOOLS / "webcam_cameras.py")
+
+
+def test_webcam_tool_sends_one_encode_to_every_camera_port(webcam):
+    assert webcam.default_ports() == [5600, 5601, 5602, 5603]
+    cmd = webcam.build_command("ffmpeg", "Integrated Camera", [5600, 5601])
+    assert cmd.count("-i") == 1 and cmd.count("libx264") == 1   # una captura y una codificación
+    assert cmd[cmd.index("-f", cmd.index("libx264")) + 1] == "tee"
+    assert cmd[-1] == "[f=mpegts]udp://127.0.0.1:5600?pkt_size=1316|[f=mpegts]udp://127.0.0.1:5601?pkt_size=1316"
+
+
+def test_webcam_tool_reads_the_camera_list(webcam):
+    # Salida real de ffmpeg 8.1.1 -list_devices true -f dshow (recortada).
+    out = "\n".join([
+        '[in#0 @ 0001] "Integrated Camera" (video)',
+        r'[in#0 @ 0001]   Alternative name "@device_pnp_\\?\usb#vid_04f2"',
+        '[in#0 @ 0001] "Varios micrófonos (Intel)" (audio)',
+    ])
+    assert webcam.parse_dshow_devices(out) == ["Integrated Camera"]
+
+
 def test_simulator_frames_are_accepted_by_map_parser(simulator, pywindow):
     for line in itertools.islice(simulator.generate_lines(seed=3, fields=15), 5):
         record = pywindow.parse_telemetry_line(line)

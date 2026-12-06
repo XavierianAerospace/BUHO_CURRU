@@ -37,6 +37,8 @@ public:
 
 signals:
     void frameReady(int camId, const QImage& frame);
+    // Resolución de origen de la cámara (la imagen entregada es siempre 640×360).
+    void sourceSizeChanged(int camId, const QSize& size);
 
 private:
 

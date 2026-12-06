@@ -6,6 +6,7 @@
 #include <QUdpSocket>
 #include <QNetworkDatagram>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 #ifdef HAS_FFMPEG
@@ -118,6 +119,19 @@ QString VideoManager::cliInputUrl(const QString& bind, quint16 port) {
         .arg(port);
 }
 
+QSize VideoManager::parseSourceSize(const QString& line) {
+    if (!line.contains(QStringLiteral("Stream #")) || !line.contains(QStringLiteral("Video:")))
+        return QSize();
+    static const QRegularExpression size(QStringLiteral("(?<![0-9A-Za-z])(\\d{2,5})x(\\d{2,5})(?![0-9A-Za-z])"));
+    const QRegularExpressionMatch m = size.match(line.mid(line.indexOf(QStringLiteral("Video:"))));
+    return m.hasMatch() ? QSize(m.captured(1).toInt(), m.captured(2).toInt()) : QSize();
+}
+
+bool VideoManager::isProblemLine(const QString& line) {
+    return line.contains(QStringLiteral("[warning]")) || line.contains(QStringLiteral("[error]"))
+           || line.contains(QStringLiteral("[fatal]")) || line.contains(QStringLiteral("[panic]"));
+}
+
 QString VideoManager::findFfmpegExecutable() const {
     // Etapa 2: la ruta llega de AppConfig, que ya incluye FRECCIA_FFMPEG_PATH.
     if (!m_ffmpegPath.isEmpty() && QFileInfo::exists(m_ffmpegPath)) {
@@ -186,7 +200,10 @@ void VideoManager::runFfmpegCliLoop() {
 
         const QStringList args = {
             "-hide_banner",
-            "-loglevel", "warning",
+            // Con el informe (info) para leer la resolución de origen; al
+            // registro solo van los avisos y errores, como antes con «warning».
+            "-loglevel", "level+info",
+            "-nostats",
             "-timeout", "3000000",
             "-i", inputUrl,
             "-an",
@@ -207,14 +224,26 @@ void VideoManager::runFfmpegCliLoop() {
         }
 
         QByteArray pendingFrameBytes;
+        QByteArray pendingLog;
         bool connected = false;
+        bool sizeKnown = false;
 
         while (m_running.load() && process.state() != QProcess::NotRunning) {
             process.waitForReadyRead(100);
 
-            const QByteArray stderrBytes = process.readAllStandardError();
-            if (!stderrBytes.isEmpty()) {
-                qWarning().noquote() << QString::fromLocal8Bit(stderrBytes).trimmed();
+            pendingLog.append(process.readAllStandardError());
+            for (qsizetype nl = pendingLog.indexOf('\n'); nl >= 0; nl = pendingLog.indexOf('\n')) {
+                const QString line = QString::fromLocal8Bit(pendingLog.left(nl)).trimmed();
+                pendingLog.remove(0, nl + 1);
+                if (!sizeKnown) {
+                    const QSize source = parseSourceSize(line);
+                    if (source.isValid()) {
+                        sizeKnown = true;
+                        emit sourceSizeDetected(source);
+                    }
+                }
+                if (isProblemLine(line))
+                    qWarning().noquote() << line;
             }
 
             const QByteArray stdoutBytes = process.readAllStandardOutput();

@@ -10,6 +10,7 @@
 #include "FakeProbes.h"
 #include "CameraWidget.h"
 #include "Graph3DWindow.h"
+#include "GeoAxisFormatter.h"
 #include "SensorManager.h"
 #include "Theme.h"
 #include "WindowManager.h"
@@ -21,8 +22,10 @@
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QSignalSpy>
+#include <QWindow>
 #include <QtTest>
 
+#include <QtDataVisualization/QCustom3DItem>
 #include <QtDataVisualization/QScatter3DSeries>
 #include <QtDataVisualization/QScatterDataProxy>
 #include <QtDataVisualization/QValue3DAxis>
@@ -55,11 +58,12 @@ bool openGlAvailable()
     return ctx.create() && ctx.makeCurrent(&surface);
 }
 
-SensorData fix(double lat, double lon, double seconds)
+SensorData fix(double lat, double lon, double seconds, float alt = 0.0f)
 {
     SensorData d;
     d.latitude = lat;
     d.longitude = lon;
+    d.AltDiff = alt;
     d.rxMonoNs = qint64(seconds * 1e9);
     return d;
 }
@@ -123,6 +127,17 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(labelText(&cam, "cameraFps"), QString("Video: -- fps"), 5000);
         QCOMPARE(labelText(&cam, "cameraResolution"), QString("Resolución: --"));
         QVERIFY(labelText(&cam, "cameraStatus").contains("DESCONECTADO"));
+    }
+
+    // La resolución es la de la cámara cuando el receptor la conoce (la imagen
+    // mostrada es siempre 640×360).
+    void cameraCardShowsTheSourceResolution()
+    {
+        CameraWidget cam("Prueba");
+        cam.show();
+        cam.setSourceSize(QSize(1280, 720));
+        cam.setFrame(frame());
+        QCOMPARE(labelText(&cam, "cameraResolution"), QString("Resolución: 1280×720"));
     }
 
     // El clic cuenta al soltar dentro de la tarjeta (como un botón).
@@ -199,24 +214,27 @@ private slots:
 
     // --- Con OpenGL (se omiten offscreen) ---------------------------------
 
-    // Documento 8 §5.3: Este y Norte en metros desde la primera posición
-    // válida, con la misma escala; antes, grados de longitud y latitud.
+    // Longitud, latitud y altura. Por dentro, Este y Norte en metros desde la
+    // primera posición válida (misma escala); los ejes se rotulan en grados.
     void trajectoryIsInMetresFromTheFirstFix()
     {
         if (!openGlAvailable())
             QSKIP("Sin OpenGL (offscreen): la vista 3D no se puede crear");
         Rig rig;
-        rig.bus.publish(fix(4.65, -74.1, 0.0));
-        rig.bus.publish(fix(4.651, -74.1, 1.0));     // 110,58 m al norte (sobre el elipsoide)
-        rig.bus.publish(fix(4.651, -74.099, 2.0));   // y 110,95 m al este
+        rig.bus.publish(fix(4.65, -74.1, 0.0, 0.0f));
+        rig.bus.publish(fix(4.651, -74.1, 1.0, 50.0f));      // 110,58 m al norte (sobre el elipsoide)
+        SensorData noAltitude = fix(4.7, -74.0, 1.5);
+        noAltitude.AltDiff = SensorData::kNaNf;              // sin altura: no se dibuja
+        rig.bus.publish(noAltitude);
+        rig.bus.publish(fix(4.651, -74.099, 2.0, 120.0f));   // y 110,95 m al este, a 120 m
         rig.window->flushTrajectory();
 
         QVERIFY(rig.window->origin().has_value());
         QCOMPARE(rig.window->origin()->originLatitude(), 4.65);
         Q3DScatter* g = rig.window->scatter();
-        QCOMPARE(g->axisX()->title(), QString("Este (m)"));
-        QCOMPARE(g->axisZ()->title(), QString("Norte (m)"));
-        QCOMPARE(g->axisY()->title(), QString("Tiempo (s)"));
+        QCOMPARE(g->axisX()->title(), QString("Longitud (°)"));
+        QCOMPARE(g->axisZ()->title(), QString("Latitud (°)"));
+        QCOMPARE(g->axisY()->title(), QString("Altura (m)"));
 
         // Trayectoria (las dos primeras) y estela (las dos últimas).
         QScatter3DSeries* trail = g->seriesList().at(1);
@@ -224,11 +242,44 @@ private slots:
         const QVector3D last = trail->dataProxy()->itemAt(1)->position();
         QVERIFY2(std::abs(last.x() - 110.95f) < 0.1f, qPrintable(QString::number(last.x())));
         QVERIFY2(std::abs(last.z() - 110.58f) < 0.1f, qPrintable(QString::number(last.z())));
-        QCOMPARE(last.y(), 2.0f);
+        QCOMPARE(last.y(), 120.0f);
+        QCOMPARE(rig.window->scatter()->seriesList().at(0)->dataProxy()->itemCount(), 1);   // 3 puntos: 1 + estela de 2
+
+        // El tiempo, que ya no es un eje, aparece al seleccionar un punto.
+        trail->setSelectedItem(1);
+        QVERIFY2(trail->itemLabelFormat().endsWith(" · 2.0 s"), qPrintable(trail->itemLabelFormat()));
+
+        // El cohete: la punta en la última posición.
+        QCustom3DItem* rocket = rig.window->rocket();
+        QVERIFY(rocket);
+        QVERIFY(rocket->isVisible());
+        QCOMPARE(rocket->position(), last);
+        QVERIFY(!trail->isVisible());   // sin las esferas rojas
+        // La cola apunta a la penúltima (al norte y más abajo): en la vista el
+        // Z de los datos va invertido y la altura hacia abajo es -y.
+        const QVector3D toTail = rocket->rotation().rotatedVector(QVector3D(0, 1, 0));
+        QVERIFY2(toTail.z() > 0.0f && toTail.y() < 0.0f,
+                 qPrintable(QString("%1 %2 %3").arg(toTail.x()).arg(toTail.y()).arg(toTail.z())));
+        QVERIFY(rocket->scaling().y() >= 1.4f);
 
         // Misma escala en los dos ejes horizontales.
         QCOMPARE(g->axisX()->max() - g->axisX()->min(), g->axisZ()->max() - g->axisZ()->min());
         QVERIFY(g->axisX()->min() <= 0.0f && g->axisX()->max() >= 110.9f);
+    }
+
+    // Rótulos en grados con los decimales que hacen falta para el ancho del eje.
+    void axisLabelsAreInDegrees()
+    {
+        GeoAxisFormatter lon(GeoAxisFormatter::Kind::Longitude);
+        GeoAxisFormatter lat(GeoAxisFormatter::Kind::Latitude);
+        QCOMPARE(lon.labelFor(0.0, 1000.0), QString("—"));   // sin origen todavía
+        const std::optional<LocalTangentPlane> origin = LocalTangentPlane(4.65, -74.1);
+        lon.setOrigin(origin);
+        lat.setOrigin(origin);
+        QCOMPARE(lon.labelFor(0.0, 1000.0), QString("-74.1000°"));
+        QCOMPARE(lat.labelFor(110.58, 1000.0), QString("4.6510°"));
+        QCOMPARE(GeoAxisFormatter::decimalsFor(1000.0), 4);         // 1 km: 0,0018° por división
+        QCOMPARE(GeoAxisFormatter::decimalsFor(1000000.0), 1);      // 1000 km
     }
 
     // Antes, tras «Reiniciar» la trayectoria volvía a un azul fijo distinto del tema.
@@ -294,7 +345,42 @@ private slots:
         QTRY_VERIFY(pip->isVisible());
         QVERIFY(pip->parentWidget() != rig.window.get());
         QVERIFY(pip->parentWidget()->geometry().top() > 0);   // debajo de la barra superior
-        QCOMPARE(pip->layout()->count(), 3);
+        QCOMPARE(pip->layout()->count(), 4);   // las otras 3 cámaras y la trayectoria
+        QVERIFY(pip->isAncestorOf(rig.window->trajectoryContainer()));
+        QVERIFY(rig.window->trajectoryContainer()->isVisible());
+    }
+
+    // Con una cámara ampliada, un clic en la trayectoria en miniatura la pone a
+    // pantalla completa; arrastrarla mueve el recuadro.
+    void trajectoryThumbnailActsLikeACameraThumbnail()
+    {
+        if (!openGlAvailable())
+            QSKIP("Sin OpenGL (offscreen): la vista 3D no se puede crear");
+        Rig rig;
+        QVERIFY(QTest::qWaitForWindowExposed(rig.window.get()));
+        QTest::mouseClick(rig.window->cameras().at(1), Qt::LeftButton, {}, QPoint(20, 20));
+        QTRY_COMPARE(rig.window->maximizeMode(), Graph3DWindow::Cam2);
+        QTRY_VERIFY(rig.window->trajectoryContainer()->isVisible());
+        PiPContainer* pip = rig.window->pictureInPicture();
+        QWindow* w = rig.window->scatter();
+        const auto send = [w](QEvent::Type type, QPoint local, Qt::MouseButtons buttons) {
+            QMouseEvent e(type, local, w->mapToGlobal(local), Qt::LeftButton, buttons, Qt::NoModifier);
+            QCoreApplication::sendEvent(w, &e);
+        };
+
+        const QPoint start = pip->pos();
+        send(QEvent::MouseButtonPress, {40, 40}, Qt::LeftButton);
+        send(QEvent::MouseMove, {80, 70}, Qt::LeftButton);
+        send(QEvent::MouseMove, {140, 120}, Qt::LeftButton);
+        send(QEvent::MouseButtonRelease, {140, 120}, Qt::NoButton);
+        QTRY_VERIFY(pip->pos() != start);
+        QCOMPARE(rig.window->maximizeMode(), Graph3DWindow::Cam2);   // arrastrar no cambia de vista
+
+        send(QEvent::MouseButtonPress, {40, 40}, Qt::LeftButton);
+        send(QEvent::MouseButtonRelease, {40, 40}, Qt::NoButton);
+        QTRY_COMPARE(rig.window->maximizeMode(), Graph3DWindow::Graph3D);
+        QTRY_VERIFY(rig.window->camerasContainer()->isHidden());
+        QTRY_VERIFY(rig.window->trajectoryContainer()->width() > rig.window->width() * 0.9);
     }
 
     // Cabe en 1366×768 al 125 % (1093×545 lógicos útiles). Con el mínimo

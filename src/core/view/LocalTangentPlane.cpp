@@ -49,6 +49,29 @@ LocalTangentPlane::Enu LocalTangentPlane::toEnu(double latDeg, double lonDeg, do
     return r;
 }
 
+LocalTangentPlane::Geodetic LocalTangentPlane::toGeodetic(double east, double north, double up) const
+{
+    // ENU -> ECEF (traspuesta de la rotación de toEnu) y ECEF -> geodésicas por
+    // iteración (converge en pocas vueltas a la precisión de double).
+    const double x = m_x0 - m_sinLon * east - m_sinLat * m_cosLon * north + m_cosLat * m_cosLon * up;
+    const double y = m_y0 + m_cosLon * east - m_sinLat * m_sinLon * north + m_cosLat * m_sinLon * up;
+    const double z = m_z0 + m_cosLat * north + m_sinLat * up;
+    const double p = std::hypot(x, y);
+    double lat = std::atan2(z, p * (1.0 - kE2));
+    double h = 0.0;
+    for (int i = 0; i < 10; ++i) {
+        const double s = std::sin(lat);
+        const double n = kA / std::sqrt(1.0 - kE2 * s * s);
+        h = p / std::cos(lat) - n;
+        lat = std::atan2(z, p * (1.0 - kE2 * n / (n + h)));
+    }
+    Geodetic g;
+    g.latitude = lat * 180.0 / kPi;
+    g.longitude = std::atan2(y, x) * 180.0 / kPi;
+    g.height = h;
+    return g;
+}
+
 HorizontalRanges equalScaleRanges(double eastMin, double eastMax, double northMin, double northMax,
                                   double minimumSpan)
 {

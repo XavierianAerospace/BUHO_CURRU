@@ -3,11 +3,14 @@
 #include "core/view/SeriesBuffer.h"
 #include "core/view/TrajectoryBuffer.h"
 #include "core/view/LocalTangentPlane.h"
+#include "core/view/RocketMesh.h"
 
 #include <QElapsedTimer>
 #include <QSet>
+#include <QFile>
 #include <QtTest>
 
+#include <array>
 #include <cmath>
 
 namespace {
@@ -267,6 +270,51 @@ private slots:
         // El plano es tangente: a 10 km sobre el elipsoide la Tierra «cae» d²/2R ≈ 7,8 m.
         const LocalTangentPlane::Enu far = ltp.toEnu(4.65, -74.1 + 10000.0 / 110950.0, 2600.0);
         QVERIFY2(std::abs(far.up + 7.8) < 0.2, qPrintable(QString::number(far.up, 'f', 3)));
+    }
+
+    // Lo inverso (para rotular en grados): ida y vuelta al milímetro.
+    void localTangentPlaneRoundTrip()
+    {
+        const LocalTangentPlane ltp(4.65, -74.1, 2600.0);
+        for (const auto& p : {std::array<double, 3>{4.651, -74.099, 2700.0}, std::array<double, 3>{4.0, -75.0, 2600.0}}) {
+            const LocalTangentPlane::Enu e = ltp.toEnu(p[0], p[1], p[2]);
+            const LocalTangentPlane::Geodetic g = ltp.toGeodetic(e.east, e.north, e.up);
+            QVERIFY(std::abs(g.latitude - p[0]) < 1e-8);    // ~1 mm
+            QVERIFY(std::abs(g.longitude - p[1]) < 1e-8);
+            QVERIFY(std::abs(g.height - p[2]) < 1e-3);
+        }
+    }
+
+    // El modelo del cohete (el STL del visor): punta en el origen, cola en y = 1
+    // y la punta en el extremo estrecho.
+    void rocketMeshFromTheCadModel()
+    {
+        QFile f(QStringLiteral(BUHO_SOURCE_ROOT "/assets/model/CoheteGUI.STL"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const std::optional<RocketMesh> mesh = RocketMesh::fromStl(f.readAll());
+        QVERIFY(mesh.has_value());
+        QCOMPARE(mesh->triangleCount(), 8060);
+        float yMin = 1e9f, yMax = -1e9f, rNose = 0.0f, rTail = 0.0f;
+        for (const RocketMesh::Vertex& v : mesh->vertices()) {
+            yMin = std::min(yMin, v[1]);
+            yMax = std::max(yMax, v[1]);
+            const float r = std::hypot(v[0], v[2]);
+            if (v[1] < 0.1f) rNose = std::max(rNose, r);
+            if (v[1] > 0.9f) rTail = std::max(rTail, r);
+        }
+        QVERIFY(std::abs(yMin) < 1e-6f);
+        QVERIFY(std::abs(yMax - 1.0f) < 1e-6f);
+        QVERIFY2(rNose < rTail / 2.0f, qPrintable(QString("%1 %2").arg(rNose).arg(rTail)));
+        QVERIFY(std::abs(mesh->radius() - 70.0f / 834.7f) < 1e-3f);   // 140 mm de diámetro, 834,7 mm de largo
+        const QByteArray obj = mesh->toObj();
+        QCOMPARE(obj.count("\nf "), 8060);
+        QCOMPARE(obj.count("\nvn "), 8060);
+
+        // STL de texto, y datos que no son STL.
+        const QByteArray ascii = "solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 10 0 0\nvertex 0 1 0\n"
+                                 "endloop\nendfacet\nendsolid t\n";
+        QCOMPARE(RocketMesh::fromStl(ascii)->triangleCount(), 1);
+        QVERIFY(!RocketMesh::fromStl("no es un STL").has_value());
     }
 
     // Misma escala en Este y Norte, centrada en los datos y con un ancho mínimo.

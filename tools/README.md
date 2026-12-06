@@ -7,6 +7,7 @@ Versiones parametrizadas de las herramientas manuales que ya había en el reposi
 | `serial_simulator.py` | `Others/simulador_serial.py` | Genera la misma trama de 17 campos (trayectoria circular sobre Bogotá) y la envía por un puerto serie o a la salida estándar |
 | `mock_telemetry_server.py` | `Source_Files/PyWindow/mock_telemetry.py` | Sustituye a la app C++ como publicador TCP para probar los visores Python |
 | `telemetry_subscriber.py` | `verify_topic.py` | Se suscribe al puerto TCP de la app y reensambla las líneas partidas entre lecturas |
+| `webcam_cameras.py` | — (2026-12-06) | Envía la cámara del computador a los puertos de video de la app (por defecto los 4 de `video.ports`) para probar las tarjetas de cámara sin las del cohete. Una captura y una codificación H.264 por ffmpeg, en MPEG-TS por UDP |
 | `validate_session.py` | — (Etapa 3) | Valida una carpeta de sesión contra los esquemas de `docs/04-Data/schemas`: `manifest.json`, `samples.csv`, `raw.log`, `events.jsonl`, SHA-256 de las reglas y recuento. Solo biblioteca estándar |
 
 ## Uso
@@ -39,6 +40,19 @@ Comprobar qué publica la app (termina con código 0 si recibió al menos una l�
 
 ```powershell
 python tools/telemetry_subscriber.py --count 10 --timeout 15
+```
+
+Ascenso realista para ver la trayectoria 3D (círculo de unos 550 m y 40 m/s de subida; sin opciones, el
+simulador genera lo mismo que el original):
+
+```powershell
+python tools/serial_simulator.py --port COM5 --radius 0.005 --climb 40
+```
+
+Cámara del computador en las 4 tarjetas de cámara (necesita ffmpeg con libx264; `--list` muestra las cámaras):
+
+```powershell
+python tools/webcam_cameras.py
 ```
 
 Ayuda de cada herramienta: `python tools/<herramienta>.py --help`.

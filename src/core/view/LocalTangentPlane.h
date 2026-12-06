@@ -24,6 +24,15 @@ public:
 
     Enu toEnu(double latDeg, double lonDeg, double heightM = 0.0) const;
 
+    // Lo inverso: grados y metros de un punto dado en metros desde el origen
+    // (para rotular los ejes y los puntos en longitud y latitud).
+    struct Geodetic {
+        double latitude = 0.0;    // grados
+        double longitude = 0.0;   // grados
+        double height = 0.0;      // m
+    };
+    Geodetic toGeodetic(double east, double north, double up = 0.0) const;
+
     double originLatitude() const { return m_lat0; }
     double originLongitude() const { return m_lon0; }
 
