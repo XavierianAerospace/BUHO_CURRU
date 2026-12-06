@@ -67,9 +67,9 @@ def staged(tmp_path):
     (root / "Qt6Charts.dll").write_bytes(b"charts")
     (root / "libwinpthread-1.dll").write_bytes(b"wp")
     (root / "platforms" / "qwindows.dll").write_bytes(b"qw")
-    viewer = root / "viewers" / "XAE_003_Telemetry_Visor"
+    viewer = root / "viewers" / "XAE_003_Visor"
     viewer.mkdir(parents=True)
-    (viewer / "XAE_003_Telemetry_Visor.exe").write_bytes(b"v")
+    (viewer / "XAE_003_Visor.exe").write_bytes(b"v")
     lockfile = tmp_path / "lock.txt"
     lockfile.write_text("# c\nnumpy==2.4.6 --hash=sha256:" + "a" * 64 + "\n", encoding="utf-8")
     return root, lockfile

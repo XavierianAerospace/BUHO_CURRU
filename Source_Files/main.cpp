@@ -145,7 +145,7 @@ QString lanzarVisor(const QString& nombre, const AppConfig& config, const DataTo
     if (nombre == QLatin1String("visor")) {
         const QString exe = ExternalViewers::findLegacyViewer(config);
         if (exe.isEmpty())
-            return "No se encontró el visor XAE_003_Telemetry_Visor (clave viewer.path o variable BUHO_VIEWER_PATH).";
+            return "No se encontró el visor XAE_003_Visor (clave viewer.path o variable BUHO_VIEWER_PATH).";
         return arrancarVisor(exe, config, host, puerto, procesos);
     }
     // Solo el servidor del mapa (módulo Visores): sin ventana, lo muestra el visor.

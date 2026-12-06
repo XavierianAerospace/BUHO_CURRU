@@ -30,7 +30,7 @@ para que las pruebas sustituyan el puerto serie y el TCP por dobles (`tests/cpp/
 | Principal (interfaz) | Ventanas, `WindowManager`, `TelemetryBus` (señales), `DataTopic`, `ProcessSupervisor`, grabación (`SessionWriter` de REC) | Recibe muestras por conexiones encoladas |
 | Adquisición (`SensorManager` → `AcquisitionWorker`) | `SerialReader`, `LineFramer`, `SamplePipeline`, `SessionWriter` de la sesión, `ReplaySource` | `TelemetryBus::publish` desde este hilo; órdenes desde la interfaz con `postToWorker` |
 | Uno por cámara (`VideoSubsystem`) | `VideoManager` (ffmpeg o libav) y `VideoDecoder` | `FrameMailbox`: un frame pendiente por cámara y un aviso encolado |
-| Procesos externos | Visor XAE_003_Telemetry_Visor, mapa offline, ffmpeg | TCP 127.0.0.1 (5000, 5010), UDP (video); el Job Object de Windows los termina con la aplicación |
+| Procesos externos | Visor XAE_003_Visor, mapa offline, ffmpeg | TCP 127.0.0.1 (5000, 5010), UDP (video); el Job Object de Windows los termina con la aplicación |
 
 ## 3. Flujos principales
 
@@ -186,7 +186,7 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 | `VideoDecoder` | QObject | [VideoDecoder.h](../../Header_Files/VideoDecoder.h) | Decodificador libav de una cámara (modo biblioteca, solo con HAS_FFMPEG): convierte paquetes en QImage. El build actual usa el modo CLI de VideoManager y no lo compila con FFmpeg (COM-08). |
 | `VideoManager` | QObject | [VideoManager.h](../../Header_Files/VideoManager.h) | Receptor UDP de una cámara, en el hilo de su canal (VideoSubsystem): lanza ffmpeg.exe, que entrega RGB 640×360 a 30 fps por su salida estándar (modo CLI), o lee con libav si se compiló con HAS_FFMPEG. |
 | `VideoSubsystem` | QObject | [VideoSubsystem.h](../../Header_Files/VideoSubsystem.h) | Recepción de las 4 cámaras (un hilo por canal). Etapa 2 (ARQ-07): ya no es un singleton que nunca se destruía. |
-| `ViewersPanel` | QWidget | [ViewersPanel.h](../../Header_Files/ViewersPanel.h) | Módulo Visores (Etapa 4; Documento 8 §5.4): el visor XAE_003_Telemetry_Visor (mapa 3D Cesium y ángulo de ataque con su modelo .stl) y el servidor del mapa 3D, sin ventana, procesos externos supervisados (ADR-0007). |
+| `ViewersPanel` | QWidget | [ViewersPanel.h](../../Header_Files/ViewersPanel.h) | Módulo Visores (Etapa 4; Documento 8 §5.4): el visor XAE_003_Visor (mapa 3D Cesium y ángulo de ataque con su modelo .stl) y el servidor del mapa 3D, sin ventana, procesos externos supervisados (ADR-0007). |
 | `WindowManager` | QObject | [WindowManager.h](../../Header_Files/WindowManager.h) | Coordinación de la aplicación: estado de sesión (grabación, cronómetro, modo archivo, recepción) y registro de ventanas. Etapa 2 (ARQ-02, ARQ-07): ya no es un singleton. |
 | `Widget` | QWidget | [widget.h](../../Header_Files/widget.h) | Ventana de gráficas 2D («Operación»): 10 gráficas, servos, indicadores y paquete recibido. Etapa 2 (COD-01): la lógica de presentación está en DashboardViewModel (probada sin interfaz) y cada gráfica es un ChartPanel. |
 

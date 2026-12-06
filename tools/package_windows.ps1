@@ -20,7 +20,7 @@
   paquete (el commit va en el SBOM).
 
 .PARAMETER WithViewer
-  Incluye el visor XAE_003_Telemetry_Visor congelado en viewers/XAE_003_Telemetry_Visor.
+  Incluye el visor XAE_003_Visor congelado en viewers/XAE_003_Visor.
 .PARAMETER FindLinks
   Carpeta con las ruedas ya descargadas (instala sin acceder a PyPI).
 .PARAMETER OutDir
@@ -133,11 +133,11 @@ if ($WithViewer) {
     # distinto en cada ejecución (medido en la Etapa 6) y el paquete cambia.
     $env:PYTHONHASHSEED = "0"
     Invoke-Step "Visor congelado (PyInstaller onedir)" {
-        & $Python -s -m PyInstaller packaging/windows/XAE_003_Telemetry_Visor_onedir.spec --noconfirm `
+        & $Python -s -m PyInstaller packaging/windows/XAE_003_Visor_onedir.spec --noconfirm `
             --distpath (Join-Path $work "viewer-dist") --workpath (Join-Path $work "viewer-build")
     }
-    $viewer = Join-Path $work "viewer-dist\XAE_003_Telemetry_Visor"
-    # Archivos de licencia de los paquetes (dist-info) -> viewers/XAE_003_Telemetry_Visor/licenses/<paquete>
+    $viewer = Join-Path $work "viewer-dist\XAE_003_Visor"
+    # Archivos de licencia de los paquetes (dist-info) -> viewers/XAE_003_Visor/licenses/<paquete>
     Get-ChildItem $site -Directory -Filter "*.dist-info" | ForEach-Object {
         $pkg = ($_.Name -replace "-[^-]+\.dist-info$", "")
         $lic = @(Get-ChildItem $_.FullName -Recurse -File | Where-Object { $_.Name -match "^(LICEN[CS]E|COPYING|NOTICE)" })
@@ -153,7 +153,7 @@ if ($WithViewer) {
     # ISCC no abre rutas de 260 caracteres o más (MAX_PATH) y el visor tiene
     # rutas relativas de más de 100: se comprueba antes de compilar.
     $version = ([regex]::Match((Get-Content (Join-Path $root "CMakeLists.txt") -Raw), "project\([^)]*VERSION\s+([0-9.]+)")).Groups[1].Value
-    $stage = Join-Path $root "out\build\$Preset\_CPack_Packages\win64\INNOSETUP\$packageBase-$version-win64\viewers\XAE_003_Telemetry_Visor"
+    $stage = Join-Path $root "out\build\$Preset\_CPack_Packages\win64\INNOSETUP\$packageBase-$version-win64\viewers\XAE_003_Visor"
     $longest = (Get-ChildItem $viewer -Recurse -File | ForEach-Object { $_.FullName.Length - $viewer.Length } | Measure-Object -Maximum).Maximum
     if ($stage.Length + $longest -ge 260) {
         throw ("La ruta más larga del paquete tendría {0} caracteres (límite 259 de Inno Setup). Clone el repositorio en una carpeta más corta (raíz de {1} caracteres)." -f ($stage.Length + $longest), $root.Length)
@@ -168,7 +168,7 @@ Invoke-Step "Compilar" { cmake --build --preset $Preset }
 if ($sign) {
     # Antes de CPack: el instalador y el ZIP copian los ejecutables ya firmados.
     $exes = @((Join-Path $build "$packageBase.exe"), (Join-Path $build "buho_data.exe"))
-    if ($WithViewer) { $exes += (Join-Path $env:BUHO_VIEWER_DIST_DIR "XAE_003_Telemetry_Visor.exe") }
+    if ($WithViewer) { $exes += (Join-Path $env:BUHO_VIEWER_DIST_DIR "XAE_003_Visor.exe") }
     Write-Host "==> Firmar ejecutables"
     Invoke-Sign $exes
 }

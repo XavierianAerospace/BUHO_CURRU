@@ -67,7 +67,7 @@ flowchart LR
     OP["Operador"] <--> APP
     APP -->|sesiones y grabaciones| FS[("Disco<br/>%LOCALAPPDATA%\BUHO_CURRU")]
     AN["Analista"] -->|buho_data, Python| FS
-    APP -->|TCP 127.0.0.1| VIS["Visores externos<br/>(XAE_003_Telemetry_Visor, mapa offline)"]
+    APP -->|TCP 127.0.0.1| VIS["Visores externos<br/>(XAE_003_Visor, mapa offline)"]
 ```
 
 ### 5.2 Contenedores (procesos)
@@ -77,7 +77,7 @@ flowchart TB
     subgraph PC["Equipo de operación (Windows)"]
         APP["XAE_003_Telemetry.exe (Qt 6.7.3)<br/>adquisición · sesión · interfaz · video"]
         FF["ffmpeg.exe ×4<br/>(uno por cámara)"]
-        VIS["XAE_003_Telemetry_Visor.exe<br/>(Python congelado)"]
+        VIS["XAE_003_Visor.exe<br/>(Python congelado)"]
         MAP["Mapa offline<br/>python main.py + TileServer-GL (Node)"]
         DATA[("sessions · recordings · logs")]
     end

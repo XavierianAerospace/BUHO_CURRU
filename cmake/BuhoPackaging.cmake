@@ -8,8 +8,8 @@
 #
 # La instalación ("staging") deja en la raíz el ejecutable, buho_data, las DLL
 # de Qt y del runtime de MinGW (windeployqt), los plugins que la aplicación
-# usa, los avisos de terceros y el SBOM. Opcionalmente, el visor XAE_003_Telemetry_Visor
-# congelado (PyInstaller onedir) en viewers/XAE_003_Telemetry_Visor.
+# usa, los avisos de terceros y el SBOM. Opcionalmente, el visor XAE_003_Visor
+# congelado (PyInstaller onedir) en viewers/XAE_003_Visor.
 #
 # No se incluyen: ffmpeg (cada build tiene su licencia; la aplicación lo busca
 # en video.ffmpegPath, FRECCIA_FFMPEG_PATH o el PATH), el mapa offline (necesita
@@ -22,7 +22,7 @@ option(BUHO_DEPLOY_OPENGL_SW
     "Incluir opengl32sw.dll (OpenGL por software, unos 20 MB) para equipos sin controlador OpenGL 2.1"
     ON)
 set(BUHO_VIEWER_DIST_DIR "" CACHE PATH
-    "Carpeta onedir de PyInstaller del visor XAE_003_Telemetry_Visor (con XAE_003_Telemetry_Visor.exe); vacía = no se incluye")
+    "Carpeta onedir de PyInstaller del visor XAE_003_Visor (con XAE_003_Visor.exe); vacía = no se incluye")
 
 # --- Ejecutables -------------------------------------------------------------
 install(TARGETS XAE_003_Telemetry buho_data
@@ -61,12 +61,12 @@ install(CODE "
     endif()
 ")
 
-# --- Visor XAE_003_Telemetry_Visor congelado (opcional) ------------------------------------
+# --- Visor XAE_003_Visor congelado (opcional) ------------------------------------
 if(BUHO_VIEWER_DIST_DIR)
-    if(NOT EXISTS "${BUHO_VIEWER_DIST_DIR}/XAE_003_Telemetry_Visor.exe")
-        message(FATAL_ERROR "BUHO_VIEWER_DIST_DIR no contiene XAE_003_Telemetry_Visor.exe: ${BUHO_VIEWER_DIST_DIR}")
+    if(NOT EXISTS "${BUHO_VIEWER_DIST_DIR}/XAE_003_Visor.exe")
+        message(FATAL_ERROR "BUHO_VIEWER_DIST_DIR no contiene XAE_003_Visor.exe: ${BUHO_VIEWER_DIST_DIR}")
     endif()
-    install(DIRECTORY "${BUHO_VIEWER_DIST_DIR}/" DESTINATION viewers/XAE_003_Telemetry_Visor)
+    install(DIRECTORY "${BUHO_VIEWER_DIST_DIR}/" DESTINATION viewers/XAE_003_Visor)
 endif()
 
 # --- Avisos de terceros y SBOM -----------------------------------------------------

@@ -9,7 +9,7 @@
   3. Abre la aplicación en modo clásico y con ui.shell=true; en cada uno, como un
      usuario (UI Automation), marca «Gráficas principales 2D (Operación)» y pulsa
      «Iniciar adquisición»; anota las ventanas visibles y captura la pantalla.
-  4. Abre el visor XAE_003_Telemetry_Visor 40 s y guarda su salida de errores.
+  4. Abre el visor XAE_003_Visor 40 s y guarda su salida de errores.
   5. Desinstala y busca restos.
   Resultado en <Out>\ui.log («RESULTADO: correcto» o «RESULTADO: FALLO») y
   capturas .png. Smart App Control lo comprueba sandbox_verify.ps1 antes.
@@ -134,12 +134,12 @@ foreach ($l in $lnks) {
 $a = $b = $v = @{ alive = $false; windows = 0; started = $false }
 if ($installed) {
     $exe = "$dir\XAE_003_Telemetry.exe"
-    $names = "XAE_003_Telemetry", "XAE_003_Telemetry_Visor"
+    $names = "XAE_003_Telemetry", "XAE_003_Visor"
     # 3. Modo clásico (por defecto) y ventana única por módulos
     $a = Run "clasico" $exe @() 15 $names -Start
     $b = Run "shell" $exe @("--set", "ui.shell=true") 15 $names -Start
     # 4. Visor
-    $v = Run "visor" "$dir\viewers\XAE_003_Telemetry_Visor\XAE_003_Telemetry_Visor.exe" @("127.0.0.1", "59999") 40 $names -Redirect
+    $v = Run "visor" "$dir\viewers\XAE_003_Visor\XAE_003_Visor.exe" @("127.0.0.1", "59999") 40 $names -Redirect
     $err = Join-Path $Out "visor.err"
     $glFail = (Test-Path $err) -and (Select-String -Path $err -SimpleMatch "Failed to load opengl32sw" -Quiet)
     L "  OpenGL por software del visor: $(if ($glFail) { 'NO se cargó opengl32sw' } else { 'sin errores de carga' })"

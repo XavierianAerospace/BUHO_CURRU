@@ -80,7 +80,7 @@
       "required": ["path"],
       "properties": {
         "path": {
-          "description": "Ruta del visor XAE_003_Telemetry_Visor.exe. Vacío: junto al ejecutable, en viewers/XAE_003_Telemetry_Visor (paquete) y en Source_Py/dist; también con su nombre anterior, FRECCIA_XAE. Variable: BUHO_VIEWER_PATH.",
+          "description": "Ruta del visor XAE_003_Visor.exe. Vacío: junto al ejecutable, en viewers/XAE_003_Visor (paquete) y en Source_Py/dist; también con su nombre anterior, FRECCIA_XAE. Variable: BUHO_VIEWER_PATH.",
           "type": "string"
         }
       }

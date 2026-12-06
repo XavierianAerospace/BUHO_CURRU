@@ -17,7 +17,7 @@
 ## 2. Puntos de entrada y límites de confianza
 
 ```
- Radio / computador de vuelo ──serie (COMx 8N1)──►  XAE_003_Telemetry  ──TCP 127.0.0.1:5000 (CSV)──► visor XAE_003_Telemetry_Visor
+ Radio / computador de vuelo ──serie (COMx 8N1)──►  XAE_003_Telemetry  ──TCP 127.0.0.1:5000 (CSV)──► visor XAE_003_Visor
  Cámaras ──UDP video.bind:5600-5603──► ffmpeg ─►        │               ──TCP 127.0.0.1:5010 (JSON v1)──► consumidores
                                                        │ lanza y supervisa
                                                        ▼

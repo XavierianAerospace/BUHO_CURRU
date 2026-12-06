@@ -16,7 +16,7 @@ namespace ExternalViewers {
 
 QString findLegacyViewer(const AppConfig& config)
 {
-    // Desde el 2026-12-06 el visor se llama XAE_003_Telemetry_Visor; se sigue
+    // Desde el 2026-12-06 el visor se llama XAE_003_Visor; se sigue
     // buscando con su nombre anterior, FRECCIA_XAE (instalaciones y
     // compilaciones de Source_Py anteriores).
 #ifdef Q_OS_WIN
@@ -28,7 +28,7 @@ QString findLegacyViewer(const AppConfig& config)
     QStringList candidatos;
     if (!config.viewerPath().isEmpty())
         candidatos << config.viewerPath();
-    for (const QString& base : {QStringLiteral("XAE_003_Telemetry_Visor"), QStringLiteral("FRECCIA_XAE")}) {
+    for (const QString& base : {QStringLiteral("XAE_003_Visor"), QStringLiteral("FRECCIA_XAE")}) {
         const QString nombre = base + ext;
         candidatos << appDir.filePath(nombre)
                    << appDir.filePath("viewers/" + base + "/" + nombre)   // paquete de la Etapa 6 (onedir)

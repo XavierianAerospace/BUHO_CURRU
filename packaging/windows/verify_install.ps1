@@ -88,7 +88,7 @@ Check "Autodiagnóstico (PATH mínimo)" ($finished -and $proc.ExitCode -eq 0 -an
 if (Test-Path $report) { Get-Content $report -Encoding UTF8 | ForEach-Object { $results.Add("    $_") } }
 
 # 4. Visor congelado, sin pantalla
-$viewer = "$dir\viewers\XAE_003_Telemetry_Visor\XAE_003_Telemetry_Visor.exe"
+$viewer = "$dir\viewers\XAE_003_Visor\XAE_003_Visor.exe"
 if (Test-Path $viewer) {
     $vsi = New-Object System.Diagnostics.ProcessStartInfo
     $vsi.FileName = $viewer
@@ -103,7 +103,7 @@ if (Test-Path $viewer) {
     Start-Sleep -Seconds 10
     $alive = -not $vp.HasExited
     if ($alive) { $vp.Kill(); $vp.WaitForExit(5000) | Out-Null }
-    Check "Visor XAE_003_Telemetry_Visor (offscreen, 10 s)" $alive $(if ($alive) { "en marcha" } else { "terminó con código $($vp.ExitCode)" })
+    Check "Visor XAE_003_Visor (offscreen, 10 s)" $alive $(if ($alive) { "en marcha" } else { "terminó con código $($vp.ExitCode)" })
 } else {
     $results.Add("[INFO] Paquete sin visor")
 }
@@ -126,7 +126,7 @@ if ($programs) {
 } else {
     $results.Add("[INFO] Sin carpeta de menú Inicio para esta cuenta; no se comprueban los accesos directos")
 }
-$procs = @(Get-Process -Name XAE_003_Telemetry, XAE_003_Telemetry_Visor -ErrorAction SilentlyContinue)
+$procs = @(Get-Process -Name XAE_003_Telemetry, XAE_003_Visor -ErrorAction SilentlyContinue)
 Check "Procesos residuales" ($procs.Count -eq 0) ("{0}" -f $procs.Count)
 Check "Datos del usuario conservados" (Test-Path $data) "la carpeta de datos no se borra al desinstalar (Documento 13 §4)"
 

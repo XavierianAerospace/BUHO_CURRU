@@ -117,7 +117,7 @@ Visores).
 
 ### Visores
 
-Inicia y detiene el visor XAE_003_Telemetry_Visor (mapa 3D y ángulo de ataque), que se abre en su propia ventana, y el
+Inicia y detiene el visor XAE_003_Visor (mapa 3D y ángulo de ataque), que se abre en su propia ventana, y el
 servidor del mapa 3D, que no tiene ventana y arranca y se detiene con el visor. Muestra su estado (en marcha,
 reiniciando, detenido, falló) y, si no se pueden abrir, el motivo.
 

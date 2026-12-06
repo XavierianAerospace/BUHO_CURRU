@@ -48,5 +48,5 @@ def test_hook_does_nothing_without_the_dll(tmp_path, monkeypatch):
 
 
 def test_spec_uses_the_hook():
-    spec = (ROOT / "packaging" / "windows" / "XAE_003_Telemetry_Visor_onedir.spec").read_text(encoding="utf-8")
+    spec = (ROOT / "packaging" / "windows" / "XAE_003_Visor_onedir.spec").read_text(encoding="utf-8")
     assert "rthook_opengl32sw.py" in spec

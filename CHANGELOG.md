@@ -30,6 +30,15 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
 - Corregido: el ángulo de ataque del visor congelado no dibujaba ni con GPU; el visor se reabría solo al cerrarlo.
 - El servidor del mapa usa waitress (SEG-10). Modelo de amenazas, matriz de permisos y política de versiones.
 
+### Nombre: XAE_003_Telemetry (2026-12-06)
+- La aplicación se llama **XAE_003_Telemetry**, la aplicación 003 del Semillero XavierianAerospace (XAE): ejecutable
+  `XAE_003_Telemetry.exe` (antes `BUHO_CURRU_XAE_003.exe`), instalador `XAE_003_Telemetry-2.0.0-win64.exe`, acceso
+  en el menú Inicio y títulos de ventana «XAE_003_Telemetry - …». El visor pasa a `XAE_003_Visor` (antes
+  `FRECCIA_XAE`); la aplicación sigue encontrando uno con el nombre anterior.
+- La ventana de inicio, «Acerca de» y las propiedades del `.exe` dicen que es de XAE, con identificador 003.
+- Sin cambios: la carpeta de datos y configuración (`%LOCALAPPDATA%\BUHO_CURRU`) y las variables `FRECCIA_*`. Al
+  actualizar se borran el ejecutable, el acceso y el visor con los nombres anteriores.
+
 ### Ventana «Trayectoria 3D y cámaras» (2026-12-06)
 - Misma división y mismas herramientas; la trayectoria pasa a Este y Norte en metros con la misma escala (antes,
   grados de longitud y latitud) y se ve desde arriba con los rótulos legibles.

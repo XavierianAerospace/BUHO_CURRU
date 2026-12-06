@@ -60,7 +60,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
         if (checkPy->isChecked()) {
             s.visor = ExternalViewers::findLegacyViewer(*m_wm->config());
             if (s.visor.isEmpty())
-                problemas << "No se encontró el visor XAE_003_Telemetry_Visor. Genere el ejecutable en Source_Py/dist "
+                problemas << "No se encontró el visor XAE_003_Visor. Genere el ejecutable en Source_Py/dist "
                              "o indique su ruta en la clave viewer.path de la configuración "
                              "(o con la variable BUHO_VIEWER_PATH).";
         }

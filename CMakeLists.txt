@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.16)
 # --self-test), en sus metadatos y en el paquete.
 # Nombre (ARQ-10; equipo, 2026-12-06): XAE_003_Telemetry, la aplicación 003
 # del Semillero XavierianAerospace (XAE). El ejecutable es XAE_003_Telemetry.exe
-# y el visor, XAE_003_Telemetry_Visor. La carpeta de datos sigue siendo
+# y el visor, XAE_003_Visor. La carpeta de datos sigue siendo
 # BUHO_CURRU (%LOCALAPPDATA%\BUHO_CURRU) para no perder sesiones ni configuración.
 # Licencia: GPL-3.0-or-later (LICENSE; ADR-0010).
 project(BUHO_CURRU VERSION 2.0.0 LANGUAGES CXX)

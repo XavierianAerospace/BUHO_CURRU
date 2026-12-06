@@ -1,4 +1,4 @@
-"""Recursos del visor XAE_003_Telemetry_Visor (antes FRECCIA_XAE) (Etapa 7, ARQ-04): el modelo STL por defecto
+"""Recursos del visor XAE_003_Visor (antes FRECCIA_XAE) (Etapa 7, ARQ-04): el modelo STL por defecto
 se encuentra aunque el visor se lance desde otra carpeta o esté congelado."""
 import sys
 from pathlib import Path

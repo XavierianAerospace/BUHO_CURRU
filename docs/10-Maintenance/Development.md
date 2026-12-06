@@ -48,7 +48,7 @@ la salida de texto puede no llegar a la consola: use `-o archivo.txt,txt` o `-o 
 | `src/infrastructure` | Almacenamiento, puerto serie, publicación TCP y procesos externos |
 | `src/tools` | `buho_data` (línea de órdenes) |
 | `Source_Files`, `Header_Files` | Aplicación (`buho_app`): ventanas, módulos, coordinación, video |
-| `Source_Py`, `Source_Files/PyWindow` | Visor XAE_003_Telemetry_Visor (antes FRECCIA_XAE) y mapa offline (Python) |
+| `Source_Py`, `Source_Files/PyWindow` | Visor XAE_003_Visor (antes FRECCIA_XAE) y mapa offline (Python) |
 | `config` | `defaults.json` (compilado en la aplicación) y su esquema |
 | `tests` | `cpp` (Qt Test), `python` (pytest), `fixtures` (sesiones de referencia) |
 | `tools` | Herramientas de datos, de prueba, de empaquetado y de documentación |
