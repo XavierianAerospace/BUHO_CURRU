@@ -22,11 +22,12 @@ def bundled_dll(tmp_path):
 
 def test_hook_lets_qt_find_the_software_opengl_through_path(tmp_path, monkeypatch):
     dll = bundled_dll(tmp_path)
-    monkeypatch.setenv("PATH", r"C:\Windows\System32")
+    system = str(tmp_path / "sistema")   # sin «C:», que en Linux es el separador de PATH
+    monkeypatch.setenv("PATH", system)
     monkeypatch.delenv("QT_OPENGL_DLL", raising=False)
     run_hook(monkeypatch, tmp_path)
     parts = os.environ["PATH"].split(os.pathsep)
-    assert parts[0] == r"C:\Windows\System32"      # al final: no tapa nada del sistema
+    assert parts[0] == system      # al final: no tapa nada del sistema
     assert parts[-1] == str(dll.parent)
 
 
