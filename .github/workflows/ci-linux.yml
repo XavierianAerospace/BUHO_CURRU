@@ -90,6 +90,26 @@ jobs:
           python -m pip install --disable-pip-version-check -r tests/python/requirements.txt
           python -m pytest tests/python --junitxml=out/build/ci-linux/test-results/pytest.xml
 
+      - name: Resumen de las pruebas Python que fallan
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          report = Path("out/build/ci-linux/test-results/pytest.xml")
+          if not report.exists():
+              print("::error title=pytest::sin informe (pytest no llegó a escribirlo)")
+          else:
+              n = 0
+              for case in ET.parse(report).iter("testcase"):
+                  for kind in ("error", "failure"):
+                      node = case.find(kind)
+                      if node is not None and n < 9:
+                          n += 1
+                          text = ((node.get("message") or "") + " | " + (node.text or "")[-1200:]).replace("%", "%25").replace("\n", " ")
+                          print(f"::error title=pytest {case.get('classname')}.{case.get('name')}::{text[:1800]}")
+          EOF
+
       - name: Publicar resultados de pruebas
         if: always()
         uses: actions/upload-artifact@v6
