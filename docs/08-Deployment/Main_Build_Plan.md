@@ -54,7 +54,7 @@
 | CPack generadores `INNOSETUP` y `ZIP` | Instalador y portable | Disponibles en CMake 3.30.5 instalado (`cpack --help`) |
 | PyInstaller *onedir* | Sidecars Python (transitorio) | Ya usado por el proyecto (en modo `--onefile`, a cambiar) |
 | Nuitka | Alternativa a PyInstaller | Evaluar solo si el arranque del sidecar es problemático |
-| Firma Authenticode (`signtool`) | Reputación SmartScreen | Opcional en `package_windows.ps1` (`BUHO_SIGN_THUMBPRINT` o `BUHO_SIGN_PFX`); requiere un certificado de la institución, sin probar |
+| Firma Authenticode (`signtool`) | SmartScreen; Smart App Control bloquea el instalador sin firmar (R-171) | Opcional en `package_windows.ps1` (`BUHO_SIGN_THUMBPRINT` o `BUHO_SIGN_PFX`); requiere un certificado de la institución, sin probar |
 
 ## 3. Gestión de servicios internos
 
@@ -117,13 +117,13 @@ Notas: el `PATH` de la sesión debe tener primero `C:\Qt\Tools\mingw1120_64\bin`
 | Integridad | SHA-256 de cada artefacto publicado en el release |
 | Versiones fijadas | Qt, FFmpeg, Python, paquetes (lock con hashes) |
 | Dependencias vulnerables | `pip-audit`, revisión de avisos de FFmpeg y Qt en cada release |
-| Firma | Authenticode si se obtiene certificado; si no, documentar la advertencia de SmartScreen |
+| Firma | Authenticode si se obtiene certificado; si no, documentar la advertencia de SmartScreen y el bloqueo de Smart App Control |
 | Configuración sensible | No hay secretos; si el modo LAN usa token, guardarlo con DPAPI (Windows) |
 | Actualización | Instalador sobrescribe binarios; migración de configuración por versión de esquema |
 
 ## 7. Prueba en equipo limpio
 
-Entorno: Windows Sandbox con `tools/sandbox_verify.ps1`, que genera la configuración en `out/sandbox/` y ejecuta `packaging/windows/verify_install.ps1` dentro (correcto el 2026-12-03, Test_Results R-167), o una VM sin Qt/Python/Node/FFmpeg en `PATH`. Checklist en [Test_Strategy §8](../09-Testing/Test_Strategy.md#8-pruebas-de-distribución).
+Entorno: Windows Sandbox con `tools/sandbox_verify.ps1`, que genera la configuración en `out/sandbox/` y ejecuta `packaging/windows/verify_install.ps1` dentro (correcto el 2026-12-03, Test_Results R-167; con `-Ui`, también la interfaz con un usuario normal, R-171), o una VM sin Qt/Python/Node/FFmpeg en `PATH`. Checklist en [Test_Strategy §8](../09-Testing/Test_Strategy.md#8-pruebas-de-distribución).
 
 ## 8. Solución de problemas (build y despliegue)
 

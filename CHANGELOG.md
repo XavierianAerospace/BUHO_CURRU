@@ -15,7 +15,12 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
   siguen en `BUHO_CURRU`, así que no se pierde nada al actualizar.
 - La atribución del mapa Cesium (OpenStreetMap, OpenMapTiles, MapTiler) vuelve a verse.
 - `tools/sandbox_verify.ps1`: verificación del instalador en Windows Sandbox, un Windows limpio sin red; el
-  instalador 2.0.0 pasa (Test_Results R-167).
+  instalador 2.0.0 pasa (Test_Results R-167). Con `-Ui`, la interfaz con un usuario normal (R-171).
+- Corregido (visto en Windows Sandbox, R-171): la ventana de inicio se abría más pequeña que su contenido y
+  recortaba opciones y botones; las gráficas de la ventana 2D clásica tenían fondo blanco con texto claro; el visor
+  congelado quedaba en blanco en equipos sin GPU.
+- CI con las acciones de GitHub en Node.js 24.
+- Sin firmar, Smart App Control bloquea el instalador en los equipos que lo tienen activado (documentado).
 
 ### Etapa 7 — Documentación (2026-12-02)
 - SAD, SDD (con inventario de clases generado), manual de usuario, manual de instalación, guía de desarrollo,

@@ -82,7 +82,9 @@ de unos 55 caracteres (Inno Setup y MAX_PATH). La versión sale de `project()` e
 
 ### Firma (opcional)
 
-Sin firma la aplicación funciona igual; Windows SmartScreen avisa al abrir el instalador. Con un certificado de
+Sin firma la aplicación funciona igual, pero no se instala en todos los equipos: Windows SmartScreen avisa al abrir
+el instalador y **Smart App Control lo bloquea** en los equipos que lo tienen activado ([Test_Results R-171](../09-Testing/Test_Results.md#12-licencia-versión-200-firma-docker-y-trivy-2026-12-03)).
+Con un certificado de
 firma de código (de una autoridad de certificación o de la institución; uno autofirmado no quita el aviso en otros
 equipos) y `signtool.exe` del Windows SDK, el script firma `BUHO_CURRU_XAE_003.exe`, `buho_data.exe` y el visor antes
 de empaquetar, y después el instalador, con sello de tiempo, y comprueba cada firma:
@@ -108,6 +110,17 @@ reiniciar: `Enable-WindowsOptionalFeature -Online -FeatureName Containers-Dispos
 Windows» en «Activar o desactivar las características de Windows». Con la CLI `wsb` (Windows 11 24H2 y posteriores) el
 Sandbox arranca sin ventana y la verificación corre como SYSTEM: no comprueba los accesos directos del menú Inicio ni
 abre la interfaz. Probado el 2026-12-03 ([Test_Results R-167](../09-Testing/Test_Results.md#12-licencia-versión-200-firma-docker-y-trivy-2026-12-03)).
+
+```powershell
+powershell -File tools/sandbox_verify.ps1 -Installer out/package/BUHO_CURRU_XAE_003-2.0.0-win64.exe -Ui
+```
+
+Con `-Ui`, además, abre la ventana del Sandbox (sin vGPU, que impide iniciar sesión) y ejecuta
+`packaging/windows/verify_ui.ps1` con el usuario del Sandbox: instalación por defecto, acceso del menú Inicio, modo
+clásico y ventana única (marca «Gráficas 2D» y pulsa «Iniciar adquisición» por UI Automation), visor y
+desinstalación, con capturas en `out/sandbox/ui`. Unos 4 minutos. Antes comprueba si Smart App Control deja ejecutar
+el instalador (`out/sandbox/sac.txt`); sin firmar no lo deja, y entonces lo apaga **solo dentro del Sandbox** para
+poder seguir y lo informa como aviso ([Test_Results R-171](../09-Testing/Test_Results.md#12-licencia-versión-200-firma-docker-y-trivy-2026-12-03)).
 Sin `wsb`, el script recurre a un `.wsb` con `LogonCommand`, **sin probar**: en este equipo la sesión del Sandbox no
 llegó a iniciarse y el comando no corrió.
 

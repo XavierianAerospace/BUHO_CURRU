@@ -41,6 +41,13 @@ puede mostrar el aviso de SmartScreen: el instalador **no está firmado** (sin c
 no cambia nada de la aplicación: pulse «Más información» y «Ejecutar de todas formas». Para quitarlo hace falta
 firmar con un certificado de firma de código emitido por una autoridad de certificación ([Guía de desarrollo §5](../10-Maintenance/Development.md#5-paquetes-de-windows)).
 
+**Smart App Control.** En un Windows 11 que lo tenga activado (una instalación nueva lo pone en evaluación y lo
+activa sola a los pocos minutos) el instalador sin firmar **no se puede ejecutar**: aparece «Una directiva de Control
+de aplicaciones bloqueó este archivo» con un único botón, «Aceptar», y no hay «Ejecutar de todas formas»
+([Test_Results R-171](../09-Testing/Test_Results.md#12-licencia-versión-200-firma-docker-y-trivy-2026-12-03)). El estado está en Seguridad de Windows → Control de aplicaciones y navegador. Apagarlo
+es decisión del dueño del equipo y Microsoft no siempre permite volver a activarlo sin reinstalar Windows; la
+solución para el proyecto es distribuir el instalador firmado (pendiente de certificado).
+
 ## 4. Comprobar la instalación
 
 ```powershell

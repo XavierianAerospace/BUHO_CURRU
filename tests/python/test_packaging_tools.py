@@ -152,3 +152,23 @@ def test_verify_install_survives_an_account_without_start_menu():
     text = (ROOT / "packaging" / "windows" / "verify_install.ps1").read_text(encoding="utf-8-sig")
     assert 'if ($programs)' in text
     assert 'Join-Path ([Environment]::GetFolderPath("Programs"))' not in text
+
+
+def test_ui_check_presses_the_real_controls():
+    """verify_ui.ps1 (R-171) usa los textos reales de la ventana de inicio y los títulos reales."""
+    ui = (ROOT / "packaging" / "windows" / "verify_ui.ps1").read_text(encoding="utf-8-sig")
+    inicio = (ROOT / "Source_Files" / "InicioWindow.cpp").read_text(encoding="utf-8")
+    for name in ("Gráficas principales 2D (Operación)", "Iniciar adquisición"):
+        assert f'"{name}"' in ui and f'"{name}"' in inicio, name
+    assert '"FRECCIA_XAE - Gráficas 2D"' in (ROOT / "Source_Files" / "widget.cpp").read_text(encoding="utf-8")
+    assert "BUHO_CURRU · %1" in (ROOT / "Source_Files" / "MainShell.cpp").read_text(encoding="utf-8")
+    assert '-match "Gráficas 2D"' in ui and '-match "Operación"' in ui
+    assert "RESULTADO: correcto" in ui and "exit $(if ($ok)" in ui
+    assert "Failed to load opengl32sw" in ui            # el visor en blanco cuenta como fallo
+
+
+def test_sandbox_ui_mode_checks_smart_app_control_first():
+    text = (ROOT / "tools" / "sandbox_verify.ps1").read_text(encoding="utf-8-sig")
+    assert "<vGPU>Disable</vGPU>" in text               # con vGPU la sesión no llega a iniciarse
+    assert "-r ExistingLogin" in text and "verify_ui.ps1" in text
+    assert "sac_check.ps1" in text and "BLOQUEADO" in text

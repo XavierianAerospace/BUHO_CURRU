@@ -38,8 +38,9 @@
 .PARAMETER SignTool
   Ruta de signtool.exe (Windows SDK) si no está en Windows Kits\10\bin.
 
-  Sin certificado no se firma nada y la aplicación funciona igual: la firma
-  solo evita el aviso de Windows SmartScreen. El certificado tiene que emitirlo
+  Sin certificado no se firma nada y la aplicación funciona igual, pero el
+  instalador no se puede ejecutar en un Windows con Smart App Control activado
+  (lo bloquea, Test_Results R-171) y SmartScreen avisa en el resto. El certificado tiene que emitirlo
   una autoridad de certificación (o la institución); uno autofirmado no quita el
   aviso en otros equipos. Firmar cambia los binarios: un paquete firmado ya no
   es idéntico bit a bit al de otro clon.
