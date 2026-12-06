@@ -27,17 +27,18 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
     }
 
     // UI-05: nombres de lo que abre cada opción (antes «Graficas Map - Angulo
-    // Ataque»: el visor muestra la actitud, no el ángulo de ataque).
+    // Ataque»).
     check2D = new QCheckBox("Gráficas principales 2D (Operación)");
     check3D = new QCheckBox("Trayectoria 3D y cámaras");
-    checkPy = new QCheckBox("Visor de actitud y mapa (FRECCIA_XAE)");
-    checkMapa = new QCheckBox("Mapa offline 3D (Cesium)");
-    checkMapa->setToolTip("Mapa Cesium sin conexión (Source_Files/PyWindow): necesita Python, "
-                          "TileServer-GL y un archivo .mbtiles");
+    // Una opción por ventana (equipo, 2026-12-05): gráficas; trayectoria con las
+    // cámaras; mapa 3D (2/3) con el ángulo de ataque (1/3). El mapa 2D no va.
+    checkPy = new QCheckBox("Mapa 3D y ángulo de ataque (FRECCIA_XAE)");
+    checkPy->setToolTip("Mapa 3D Cesium sin conexión y modelo 3D de actitud del cohete. El mapa necesita "
+                        "Python, TileServer-GL y un archivo .mbtiles (claves map.*); sin ellos el visor "
+                        "se abre igual y explica qué falta");
     connect(check2D, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
     connect(check3D, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
     connect(checkPy, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
-    connect(checkMapa, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
 
     btnIniciar = new QPushButton("Iniciar adquisición");   // UI-05: no es una simulación
     btnIniciar->setProperty("variant", "primary");
@@ -56,21 +57,15 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
                              "o indique su ruta en la clave viewer.path de la configuración "
                              "(o con la variable BUHO_VIEWER_PATH).";
         }
-        if (checkMapa->isChecked()) {
-            const ExternalViewers::OfflineMap mapa = ExternalViewers::findOfflineMap(*m_wm->config());
-            if (mapa.problem.isEmpty())
-                s.mapa = mapa;
-            else
-                problemas << mapa.problem;
-        }
         if (!problemas.isEmpty()) {
-            // Antes el fallo solo quedaba en el log y, con "solo mapa", la
-            // aplicación se cerraba sin explicación (UI-03).
-            if (!s.abrir2D && !s.abrir3D && s.visor.isEmpty() && s.mapa.script.isEmpty()) {
-                QMessageBox::critical(this, "Mapa no disponible", problemas.join("\n\n"));
+            // Antes el fallo solo quedaba en el log y, con solo el visor, la
+            // aplicación se cerraba sin explicación (UI-03). Si falta el mapa 3D,
+            // el visor se abre igual y lo explica en su lugar.
+            if (!s.abrir2D && !s.abrir3D && s.visor.isEmpty()) {
+                QMessageBox::critical(this, "Visor no disponible", problemas.join("\n\n"));
                 return;   // la ventana de inicio sigue abierta
             }
-            QMessageBox::warning(this, "Mapa no disponible", problemas.join("\n\n") + "\n\nSe abrirá el resto.");
+            QMessageBox::warning(this, "Visor no disponible", problemas.join("\n\n") + "\n\nSe abrirá el resto.");
         }
         emit iniciar(s);
         close();
@@ -85,7 +80,6 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
     controlesLayout->addWidget(check2D);
     controlesLayout->addWidget(check3D);
     controlesLayout->addWidget(checkPy);
-    controlesLayout->addWidget(checkMapa);
     controlesLayout->addSpacing(10);
     controlesLayout->addWidget(btnIniciar);
     controlesLayout->addWidget(btnExit);
@@ -123,8 +117,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
 }
 
 void InicioWindow::checkSelection() {
-    btnIniciar->setEnabled(check2D->isChecked() || check3D->isChecked() || checkPy->isChecked()
-                           || checkMapa->isChecked());
+    btnIniciar->setEnabled(check2D->isChecked() || check3D->isChecked() || checkPy->isChecked());
 }
 
 // Etapa 4 (UI-09): los colores y tipos vienen del tema de la aplicación; aquí

@@ -76,6 +76,9 @@ ProcessSupervisor* crearSupervisor(QApplication& a, WindowManager* windows)
     QObject::connect(&a, &QCoreApplication::aboutToQuit, procesos, &ProcessSupervisor::stopAll);
     QObject::connect(procesos, &ProcessSupervisor::finished, &a,
                      [procesos, windows](const QString& nombre, int, bool fallo) {
+        // El servidor del mapa existe para el visor: se detiene con él.
+        if (nombre == QLatin1String("visor"))
+            procesos->stop(QStringLiteral("mapa"));
         if (!fallo)
             return;
         const QString texto = QString("El proceso «%1» terminó con error: %2").arg(nombre, procesos->lastError(nombre));
@@ -117,6 +120,23 @@ Servicios iniciarServicios(QApplication& a, const AppConfig& config, WindowManag
 
 // Lanzar un visor desde la ventana principal (módulo Visores): el mismo spec que
 // desde la ventana de inicio. Devuelve el motivo si no se pudo.
+// Visor «Mapa 3D y ángulo de ataque» (2026-12-05): arranca antes el servidor del
+// mapa sin ventana (salvo map.url) y le pasa al visor su dirección; si no hay
+// mapa, el visor se abre igual y lo explica. Devuelve el motivo si no se abrió.
+QString arrancarVisor(const QString& exe, const AppConfig& config, const QString& host, quint16 puerto,
+                      ProcessSupervisor* procesos)
+{
+    ExternalViewers::ViewerLaunch plan = ExternalViewers::planViewerLaunch(config, host, puerto, DataPaths::logsDir());
+    if (plan.startMapServer && procesos->state(QStringLiteral("mapa")) != ProcessSupervisor::Running
+        && !procesos->start(plan.mapServer)) {
+        plan.mapProblem = QStringLiteral("No se pudo arrancar el servidor del mapa: ") + procesos->lastError("mapa");
+        plan.mapUrl.clear();
+    }
+    return procesos->start(ExternalViewers::legacyViewerSpec(exe, host, puerto, DataPaths::logsDir(), plan.mapUrl,
+                                                             plan.mapProblem))
+               ? QString() : procesos->lastError(QStringLiteral("visor"));
+}
+
 QString lanzarVisor(const QString& nombre, const AppConfig& config, const DataTopic* topic, ProcessSupervisor* procesos)
 {
     const QString host = ExternalViewers::clientHost(config.topicBind());
@@ -125,13 +145,14 @@ QString lanzarVisor(const QString& nombre, const AppConfig& config, const DataTo
         const QString exe = ExternalViewers::findLegacyViewer(config);
         if (exe.isEmpty())
             return "No se encontró FRECCIA_XAE (clave viewer.path o variable BUHO_VIEWER_PATH).";
-        return procesos->start(ExternalViewers::legacyViewerSpec(exe, host, puerto, DataPaths::logsDir()))
-                   ? QString() : procesos->lastError(nombre);
+        return arrancarVisor(exe, config, host, puerto, procesos);
     }
+    // Solo el servidor del mapa (módulo Visores): sin ventana, lo muestra el visor.
     const ExternalViewers::OfflineMap mapa = ExternalViewers::findOfflineMap(config);
     if (!mapa.problem.isEmpty())
         return mapa.problem;
-    return procesos->start(ExternalViewers::offlineMapSpec(mapa, host, puerto, config.mapMbtiles(), DataPaths::logsDir()))
+    return procesos->start(ExternalViewers::offlineMapSpec(mapa, host, puerto, config.mapMbtiles(), DataPaths::logsDir(),
+                                                           0, 0, /*headless=*/true))
                ? QString() : procesos->lastError(nombre);
 }
 
@@ -142,15 +163,10 @@ int lanzarVisores(const InicioWindow::Seleccion& sel, const AppConfig& config, c
 {
     const QString host = ExternalViewers::clientHost(config.topicBind());
     const quint16 puerto = topic->isListening() ? topic->serverPort() : config.topicPort();
-    int externos = 0;
-    if (!sel.visor.isEmpty()
-        && procesos->start(ExternalViewers::legacyViewerSpec(sel.visor, host, puerto, DataPaths::logsDir())))
-        ++externos;
-    if (!sel.mapa.script.isEmpty()
-        && procesos->start(ExternalViewers::offlineMapSpec(sel.mapa, host, puerto, config.mapMbtiles(),
-                                                           DataPaths::logsDir())))
-        ++externos;
-    return externos;
+    // El servidor del mapa no cuenta: existe para el visor y se detiene con él.
+    if (!sel.visor.isEmpty() && arrancarVisor(sel.visor, config, host, puerto, procesos).isEmpty())
+        return 1;
+    return 0;
 }
 
 void abrirVistas(const InicioWindow::Seleccion& sel, const AppConfig& config, WindowManager* windows,

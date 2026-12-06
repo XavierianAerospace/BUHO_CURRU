@@ -9,9 +9,11 @@ class AppConfig;
 
 // Visores externos que lanza la aplicación (Etapa 2, ADR-0005/0007; ARQ-03, COM-10).
 //
-//   - visor heredado FRECCIA_XAE (Leaflet + actitud), como hasta ahora;
-//   - mapa offline Cesium (Source_Files/PyWindow/main.py: Flask + pywebview +
-//     TileServer-GL). Antes solo se abría a mano desde una terminal (ARQ-03).
+//   - visor FRECCIA_XAE: mapa 3D Cesium (2/3 de la ventana) y ángulo de ataque /
+//     actitud (1/3), como decidió el equipo el 2026-12-05. Sin mapa 2D ni cámaras
+//     (las cámaras están en «Trayectoria 3D y cámaras»);
+//   - servidor del mapa 3D (Source_Files/PyWindow/main.py --headless: Flask +
+//     TileServer-GL, sin ventana), que sirve la página que muestra el visor.
 //
 // Aquí se localizan y se prepara su lanzamiento; los arranca y detiene
 // ProcessSupervisor desde la raíz de composición (main.cpp). Funciones puras de
@@ -39,12 +41,28 @@ QString clientHost(const QString& bindAddress);
 // servidores internos del mapa (ADR-0007: puertos dinámicos).
 quint16 freeLocalPort();
 
+// mapUrl: página del mapa 3D (BUHO_MAP_URL); mapProblem: por qué no hay mapa
+// (BUHO_MAP_PROBLEM, el visor lo muestra en su lugar).
 ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& host, quint16 topicPort,
-                                         const QString& logsDir);
-// flaskPort/tilePort: 0 = elegir uno libre.
+                                         const QString& logsDir, const QString& mapUrl = QString(),
+                                         const QString& mapProblem = QString());
+// flaskPort/tilePort: 0 = elegir uno libre. headless: sin ventana pywebview (el
+// mapa lo muestra el visor).
 ProcessSupervisor::Spec offlineMapSpec(const OfflineMap& map, const QString& host, quint16 topicPort,
                                        const QString& mbtiles, const QString& logsDir,
-                                       quint16 flaskPort = 0, quint16 tilePort = 0);
+                                       quint16 flaskPort = 0, quint16 tilePort = 0, bool headless = false);
+
+// Cómo abrir el visor con su mapa 3D: con map.url, ese servidor; si no, el
+// servidor del mapa sin ventana en puertos libres; si tampoco se puede, el visor
+// se abre igual y explica por qué no hay mapa.
+struct ViewerLaunch {
+    bool startMapServer = false;
+    ProcessSupervisor::Spec mapServer;   // válido si startMapServer
+    QString mapUrl;                      // vacío: sin mapa
+    QString mapProblem;
+};
+ViewerLaunch planViewerLaunch(const AppConfig& config, const QString& host, quint16 topicPort,
+                              const QString& logsDir);
 
 } // namespace ExternalViewers
 

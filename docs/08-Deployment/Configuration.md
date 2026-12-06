@@ -62,6 +62,7 @@ Versión del formato. Un archivo con otra versión se ignora entero.
 | `map.python` | string | `""` (vacío) | — | — | Intérprete de Python para el mapa offline. Vacío: python del PATH. |
 | `map.script` | string | `""` (vacío) | — | — | Ruta de PyWindow/main.py. Vacío: junto al ejecutable o en el árbol de fuentes. |
 | `map.mbtiles` | string | `""` (vacío) | — | — | Archivo .mbtiles del mapa. Vacío: lo busca el propio mapa (carpeta maps/ y Escritorio). Variable del mapa: FRECCIA_MBTILES_PATH. |
+| `map.url` | string | `""` (vacío) | — | — | Dirección de un servidor del mapa 3D ya en marcha, que el visor muestra (p. ej. los contenedores de deployment/docker: http://127.0.0.1:5001/). Vacío: la aplicación arranca el suyo, sin ventana, al abrir el visor. |
 
 ## `data`
 

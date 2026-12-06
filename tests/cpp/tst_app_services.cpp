@@ -429,6 +429,53 @@ private slots:
         QCOMPARE(withoutTiles.environment.value("FRECCIA_TILESERVER_PORT"), QString("6002"));
     }
 
+    // 2026-12-05: el visor muestra el mapa 3D (2/3) y el ángulo de ataque (1/3).
+    // Abrirlo arranca el servidor del mapa sin ventana y le pasa su dirección.
+    void viewerOpensWithItsMapServer()
+    {
+        AppConfig config;
+        QStringList warnings;
+        config.applyObject("prueba", QJsonObject{{"map", QJsonObject{
+            {"python", QCoreApplication::applicationFilePath()},   // un ejecutable que existe
+            {"script", QStringLiteral(BUHO_SOURCE_ROOT "/Source_Files/PyWindow/main.py")}}}}, &warnings);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join("; ")));
+        const ExternalViewers::ViewerLaunch plan =
+            ExternalViewers::planViewerLaunch(config, "127.0.0.1", 5055, "D:/datos/logs");
+        QVERIFY(plan.startMapServer);
+        QVERIFY(plan.mapProblem.isEmpty());
+        QCOMPARE(plan.mapServer.name, QString("mapa"));
+        QVERIFY(plan.mapServer.arguments.contains("--headless"));   // sin ventana pywebview
+        const QString flask = plan.mapServer.environment.value("FRECCIA_FLASK_PORT");
+        QCOMPARE(plan.mapUrl, QString("http://127.0.0.1:%1/").arg(flask));
+
+        const ProcessSupervisor::Spec viewer = ExternalViewers::legacyViewerSpec(
+            "D:/visor/FRECCIA_XAE.exe", "127.0.0.1", 5055, "D:/datos/logs", plan.mapUrl, plan.mapProblem);
+        QCOMPARE(viewer.environment.value("BUHO_MAP_URL"), plan.mapUrl);
+        QVERIFY(!viewer.environment.contains("BUHO_MAP_PROBLEM"));
+    }
+
+    void viewerUsesARunningMapServerOrExplainsWhyThereIsNone()
+    {
+        AppConfig config;
+        QStringList warnings;
+        config.applyObject("prueba", QJsonObject{{"map", QJsonObject{{"url", "http://127.0.0.1:5001/"}}}}, &warnings);
+        ExternalViewers::ViewerLaunch plan = ExternalViewers::planViewerLaunch(config, "127.0.0.1", 5055, "D:/logs");
+        QVERIFY(!plan.startMapServer);   // map.url: p. ej. los contenedores de deployment/docker
+        QCOMPARE(plan.mapUrl, QString("http://127.0.0.1:5001/"));
+
+        AppConfig sinPython;
+        sinPython.applyObject("prueba", QJsonObject{{"map", QJsonObject{{"python", "D:/no/existe/python.exe"}}}},
+                              &warnings);
+        plan = ExternalViewers::planViewerLaunch(sinPython, "127.0.0.1", 5055, "D:/logs");
+        QVERIFY(!plan.startMapServer);
+        QVERIFY(plan.mapUrl.isEmpty());
+        QVERIFY(plan.mapProblem.contains("Python"));
+        const ProcessSupervisor::Spec viewer = ExternalViewers::legacyViewerSpec(
+            "D:/visor/FRECCIA_XAE.exe", "127.0.0.1", 5055, "D:/logs", plan.mapUrl, plan.mapProblem);
+        QCOMPARE(viewer.environment.value("BUHO_MAP_PROBLEM"), plan.mapProblem);   // el visor lo muestra
+        QVERIFY(!viewer.environment.contains("BUHO_MAP_URL"));
+    }
+
     void viewersConnectToTheListeningAddress()
     {
         QCOMPARE(ExternalViewers::clientHost("127.0.0.1"), QString("127.0.0.1"));
@@ -545,10 +592,14 @@ private slots:
         QCheckBox* boxViewer = nullptr;
         for (QCheckBox* box : inicio.findChildren<QCheckBox*>()) {
             if (box->text().contains("2D")) box2D = box;
-            if (box->text().contains("actitud")) boxViewer = box;   // UI-05: antes «Angulo Ataque»
+            if (box->text().contains("ángulo de ataque")) boxViewer = box;
         }
         QVERIFY(box2D && boxViewer);
-        QVERIFY(hasCheckBoxNamed(inicio, "Mapa offline 3D (Cesium)"));
+        // Una opción por ventana (2026-12-05): gráficas, trayectoria y cámaras, mapa 3D y
+        // ángulo de ataque. El mapa 2D y el mapa suelto ya no son opciones.
+        QCOMPARE(inicio.findChildren<QCheckBox*>().size(), 3);
+        QVERIFY(hasCheckBoxNamed(inicio, "Trayectoria 3D y cámaras"));
+        QVERIFY(hasCheckBoxNamed(inicio, "Mapa 3D y ángulo de ataque (FRECCIA_XAE)"));
         QPushButton* start = nullptr;
         for (QPushButton* b : inicio.findChildren<QPushButton*>())
             if (b->text().startsWith("Iniciar")) start = b;
@@ -562,7 +613,6 @@ private slots:
         QVERIFY(received[0].abrir2D);
         QVERIFY(!received[0].abrir3D);
         QCOMPARE(received[0].visor, QFileInfo(existing).absoluteFilePath());
-        QVERIFY(received[0].mapa.script.isEmpty());
     }
 
     // UI-09 (Windows Sandbox, 2026-12-05): en la ventana 2D clásica las gráficas

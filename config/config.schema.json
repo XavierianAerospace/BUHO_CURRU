@@ -88,7 +88,7 @@
     "map": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["python", "script", "mbtiles"],
+      "required": ["python", "script", "mbtiles", "url"],
       "properties": {
         "python": {
           "description": "Intérprete de Python para el mapa offline. Vacío: python del PATH.",
@@ -100,6 +100,10 @@
         },
         "mbtiles": {
           "description": "Archivo .mbtiles del mapa. Vacío: lo busca el propio mapa (carpeta maps/ y Escritorio). Variable del mapa: FRECCIA_MBTILES_PATH.",
+          "type": "string"
+        },
+        "url": {
+          "description": "Dirección de un servidor del mapa 3D ya en marcha, que el visor muestra (p. ej. los contenedores de deployment/docker: http://127.0.0.1:5001/). Vacío: la aplicación arranca el suyo, sin ventana, al abrir el visor.",
           "type": "string"
         }
       }

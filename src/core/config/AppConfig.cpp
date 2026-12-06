@@ -489,6 +489,8 @@ QString AppConfig::mapScript() const { return value(QStringLiteral("map.script")
 
 QString AppConfig::mapMbtiles() const { return value(QStringLiteral("map.mbtiles")).toString().trimmed(); }
 
+QString AppConfig::mapUrl() const { return value(QStringLiteral("map.url")).toString().trimmed(); }
+
 QString AppConfig::dataDir() const { return value(QStringLiteral("data.dir")).toString().trimmed(); }
 
 std::pair<double, double> AppConfig::pressureWarn() const

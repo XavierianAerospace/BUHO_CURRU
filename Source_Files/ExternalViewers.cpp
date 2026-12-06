@@ -114,7 +114,7 @@ quint16 freeLocalPort()
 }
 
 ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& host, quint16 topicPort,
-                                         const QString& logsDir)
+                                         const QString& logsDir, const QString& mapUrl, const QString& mapProblem)
 {
     ProcessSupervisor::Spec spec;
     spec.name = QStringLiteral("visor");
@@ -123,6 +123,10 @@ ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& 
     // trabajo de la aplicación: el visor busca su modelo STL relativo a él (ARQ-04).
     spec.arguments = {host, QString::number(topicPort)};
     spec.environment.insert(QStringLiteral("BUHO_TOPIC_PORT"), QString::number(topicPort));
+    if (!mapUrl.isEmpty())
+        spec.environment.insert(QStringLiteral("BUHO_MAP_URL"), mapUrl);
+    if (!mapProblem.isEmpty())
+        spec.environment.insert(QStringLiteral("BUHO_MAP_PROBLEM"), mapProblem);
     spec.restart = ProcessSupervisor::RestartPolicy::OnFailure;
     spec.maxRestarts = 3;
     spec.stopGraceMs = 3000;
@@ -132,13 +136,15 @@ ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& 
 
 ProcessSupervisor::Spec offlineMapSpec(const OfflineMap& map, const QString& host, quint16 topicPort,
                                        const QString& mbtiles, const QString& logsDir,
-                                       quint16 flaskPort, quint16 tilePort)
+                                       quint16 flaskPort, quint16 tilePort, bool headless)
 {
     const QList<quint16> free = freeLocalPorts(2);
     ProcessSupervisor::Spec spec;
     spec.name = QStringLiteral("mapa");
     spec.program = map.python;
     spec.arguments = {map.script};
+    if (headless)
+        spec.arguments << QStringLiteral("--headless");
     spec.workingDirectory = QFileInfo(map.script).absolutePath();   // importa backend/ desde ahí
     QProcessEnvironment& env = spec.environment;
     env.insert(QStringLiteral("FRECCIA_TCP_HOST"), host);
@@ -157,6 +163,27 @@ ProcessSupervisor::Spec offlineMapSpec(const OfflineMap& map, const QString& hos
     spec.stopGraceMs = 5000;   // cierra la ventana y detiene TileServer-GL
     spec.logFile = logsDir + QStringLiteral("/mapa.log");
     return spec;
+}
+
+ViewerLaunch planViewerLaunch(const AppConfig& config, const QString& host, quint16 topicPort,
+                              const QString& logsDir)
+{
+    ViewerLaunch plan;
+    if (!config.mapUrl().isEmpty()) {
+        plan.mapUrl = config.mapUrl();   // servidor ya en marcha (p. ej. deployment/docker)
+        return plan;
+    }
+    const OfflineMap map = findOfflineMap(config);
+    if (!map.problem.isEmpty()) {
+        plan.mapProblem = map.problem;
+        return plan;
+    }
+    const QList<quint16> ports = freeLocalPorts(2);
+    plan.startMapServer = true;
+    plan.mapServer = offlineMapSpec(map, host, topicPort, config.mapMbtiles(), logsDir, ports.value(0), ports.value(1),
+                                    /*headless=*/true);
+    plan.mapUrl = QStringLiteral("http://127.0.0.1:%1/").arg(ports.value(0));
+    return plan;
 }
 
 } // namespace ExternalViewers

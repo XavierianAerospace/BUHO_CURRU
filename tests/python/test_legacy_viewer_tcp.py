@@ -58,10 +58,14 @@ class ViewerHarness:
 
         namespace = {"socket": socket, "Path": Path, "os": os, "sys": sys,
                      "time": SimpleNamespace(sleep=fake_sleep)}
-        worker, self.data_dir_fn, self.parse = load_functions(
-            SOURCE, ["_client_worker", "_viewer_data_dir", "_parse_viewer_line"], namespace)
+        worker, self.data_dir_fn, self.parse, map_payload, num = load_functions(
+            SOURCE, ["_client_worker", "_viewer_data_dir", "_parse_viewer_line", "_map_payload", "_num"],
+            namespace)
+        namespace["_map_payload"] = map_payload
+        namespace["_num"] = num
+        self.map_payload = map_payload
         self.viewer = SimpleNamespace(signals=SimpleNamespace(
-            status=Recorder(), gps_update=Recorder(), attitude_update=Recorder()))
+            status=Recorder(), gps_update=Recorder(), attitude_update=Recorder(), map_update=Recorder()))
         host, port = server.getsockname()
 
         def target():
@@ -176,3 +180,23 @@ def test_data_dir_defaults_to_local_app_data(monkeypatch):
     expected = (Path(r"C:\Users\x\AppData\Local") if sys.platform == "win32"
                 else Path("/home/x/.local/share")) / "BUHO_CURRU" / "visor"
     assert data_dir() == expected
+
+
+def test_map_gets_position_altitude_and_attitude(harness):
+    """El mapa 3D recibe posición, altitud y actitud de cada trama (2026-12-05)."""
+    conn, _ = harness.server.accept()
+    with conn:
+        send_and_wait(harness, conn, [LINE])
+    payload = harness.viewer.signals.map_update.calls[0][0]
+    assert (payload["latitude"], payload["longitude"]) == EXPECTED_GPS
+    assert (payload["roll"], payload["pitch"], payload["yaw"]) == EXPECTED_ATTITUDE
+    assert "altitude" in payload
+
+
+def test_map_payload_skips_empty_fields(harness):
+    parts = TELEMETRY_LINE.strip().split(",")
+    parts[14] = ""        # altitud sin dato
+    payload = harness.map_payload(",".join(parts))
+    assert "altitude" not in payload
+    parts[0] = ""         # sin latitud no hay posición para el mapa
+    assert harness.map_payload(",".join(parts)) is None

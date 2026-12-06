@@ -163,6 +163,7 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 | `Item` | — | [DeploymentCheck.h](../../Header_Files/DeploymentCheck.h) | Una comprobación del autodiagnóstico: nombre, resultado y detalle. |
 | `DiagnosticsView` | QWidget | [DiagnosticsView.h](../../Header_Files/DiagnosticsView.h) | Módulo Diagnóstico (Etapa 4, Documento 8 §5.5; UI-02). - Adquisición: puerto, estado del enlace y detalle, líneas aceptadas y descartadas, sesión abierta, último error. - Telemetría: tramas por segundo, edad de la última muestra, clientes TCP. |
 | `OfflineMap` | — | [ExternalViewers.h](../../Header_Files/ExternalViewers.h) | Cómo lanzar el mapa offline (o por qué no se puede). |
+| `ViewerLaunch` | — | [ExternalViewers.h](../../Header_Files/ExternalViewers.h) | Cómo abrir el visor con su mapa 3D: con map.url, ese servidor; si no, el servidor del mapa sin ventana en puertos libres; si tampoco se puede, el visor se abre igual y explica por qué no hay mapa. |
 | `FrameMailbox` | — | [FrameMailbox.h](../../Header_Files/FrameMailbox.h) | Buzón de video «el último frame gana» (Etapa 5, REN-05; ADR-0011). Antes cada frame (640×360 RGB, unos 691 KB) viajaba en su propia señal encolada hacia la interfaz: si la interfaz se retrasaba, la cola crecía sin límite. |
 | `PiPContainer` | QFrame | [Graph3DWindow.h](../../Header_Files/Graph3DWindow.h) | Contenedor flotante de las miniaturas de cámara (imagen en imagen): se arrastra con el ratón y el clic derecho ofrece posiciones rápidas. |
 | `Graph3DWindow` | QWidget | [Graph3DWindow.h](../../Header_Files/Graph3DWindow.h) | Módulo Trayectoria («Pantalla 3D»): trayectoria 3D (Q3DScatter; longitud, tiempo y latitud) cargada por partes desde un TrajectoryBuffer, y las cuatro cámaras con modo foco e imagen en imagen. |
@@ -185,6 +186,6 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 | `WindowManager` | QObject | [WindowManager.h](../../Header_Files/WindowManager.h) | Coordinación de la aplicación: estado de sesión (grabación, cronómetro, modo archivo, recepción) y registro de ventanas. Etapa 2 (ARQ-02, ARQ-07): ya no es un singleton. |
 | `Widget` | QWidget | [widget.h](../../Header_Files/widget.h) | Ventana de gráficas 2D («Operación»): 10 gráficas, servos, indicadores y paquete recibido. Etapa 2 (COD-01): la lógica de presentación está en DashboardViewModel (probada sin interfaz) y cada gráfica es un ChartPanel. |
 
-57 clases y estructuras de primer nivel; 0 sin comentario.
+58 clases y estructuras de primer nivel; 0 sin comentario.
 
 <!-- clases:fin -->

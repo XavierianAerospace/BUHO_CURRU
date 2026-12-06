@@ -21,8 +21,7 @@ public:
     struct Seleccion {
         bool abrir2D = false;
         bool abrir3D = false;
-        QString visor;                      // FRECCIA_XAE encontrado (vacío: no se abre)
-        ExternalViewers::OfflineMap mapa;   // script vacío: no se abre el mapa offline
+        QString visor;   // FRECCIA_XAE encontrado (vacío: no se abre); muestra el mapa 3D y la actitud
     };
 
     explicit InicioWindow(WindowManager* windows, QWidget* parent = nullptr);
@@ -37,7 +36,6 @@ private:
     QCheckBox* check2D;
     QCheckBox* check3D;
     QCheckBox* checkPy;
-    QCheckBox* checkMapa;   // mapa offline Cesium (ARQ-03)
     QPushButton* btnIniciar;
     QPushButton* btnExit;
     QLabel* gifLabel;

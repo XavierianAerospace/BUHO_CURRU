@@ -3,20 +3,20 @@ import os
 import json
 import socket
 import threading
-import tempfile
 import time
 from pathlib import Path
 
 # Qt6
 from PyQt6.QtWidgets import (
-    QApplication, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QPushButton, QFileDialog, QGridLayout
+    QApplication, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QPushButton, QFileDialog, QStackedWidget,
+    QSplitter, QSizePolicy
 )
-from PyQt6.QtCore import pyqtSignal, QObject, QUrl, Qt
+from PyQt6.QtCore import pyqtSignal, QObject, QUrl, Qt, QTimer
 from PyQt6.QtGui import QCloseEvent, QIcon
 
 # Web engine
 from PyQt6.QtWebEngineWidgets import QWebEngineView
-from PyQt6.QtWebEngineCore import QWebEngineProfile, QWebEnginePermission, QWebEngineSettings
+from PyQt6.QtWebEngineCore import QWebEngineSettings
 
 # 3D viewer
 import numpy as np
@@ -158,16 +158,50 @@ def _parse_viewer_line(line):
     return gps, attitude
 
 
+def _map_url():
+    """Dirección del mapa 3D (el backend de Source_Files/PyWindow en modo
+    --headless). La pone la aplicación al lanzar el visor; vacía si no hay mapa."""
+    return os.environ.get("BUHO_MAP_URL", "").strip()
+
+
+def _num(parts, i, cast=float):
+    """Campo i de la trama, o None si falta o está vacío (sin dato, Etapa 1)."""
+    try:
+        text = parts[i].strip()
+        return cast(float(text)) if text else None
+    except (IndexError, ValueError):
+        return None
+
+
+def _map_payload(line):
+    """Datos de una trama para el mapa 3D (window.updateTelemetryFromPython de
+    cesium_app/static/script.js). Sin latitud y longitud válidas, None. Los
+    campos sin dato no se envían."""
+    parts = line.split(",")
+    lat, lon = _num(parts, 0), _num(parts, 1)
+    if lat is None or lon is None:
+        return None
+    payload = {"latitude": lat, "longitude": lon}
+    for key, index, cast in (("satellites", 5, int), ("hdop", 6, float), ("roll", 7, float),
+                             ("pitch", 8, float), ("yaw", 9, float), ("altitude", 14, float)):
+        value = _num(parts, index, cast)
+        if value is not None:
+            payload[key] = value
+    return payload
+
+
 class DataSignals(QObject):
     gps_update = pyqtSignal(float, float)
+    map_update = pyqtSignal(object)
     attitude_update = pyqtSignal(float, float, float)
     status = pyqtSignal(str)
 
 class SensorClientWindow(QWidget):
-    def __init__(self, host="127.0.0.1", port=5000, stl_fixed_path: str = None):
+    def __init__(self, host="127.0.0.1", port=5000, stl_fixed_path: str = None, map_url: str = None):
         super().__init__()
-        self.setWindowTitle("FRECCIA_XAE - MAP - Angle of attack")
+        self.setWindowTitle("FRECCIA_XAE - Mapa 3D y ángulo de ataque")
         self.resize(1200, 720)
+        self.map_url = map_url if map_url is not None else _map_url()
 
         # CONFIGURAR EL LOGO DE LA VENTANA
         try:
@@ -196,6 +230,7 @@ class SensorClientWindow(QWidget):
         self.signals = DataSignals()
         self.signals.gps_update.connect(self.on_gps_update)
         self.signals.attitude_update.connect(self.on_attitude_update)
+        self.signals.map_update.connect(self.on_map_update)
         self.signals.status.connect(self.on_status)
 
         # Estado
@@ -211,11 +246,8 @@ class SensorClientWindow(QWidget):
         # Configurar UI
         self._setup_ui()
 
-        # Configurar WebView con permisos mejorados
-        self._configure_webview_permissions()
-
-        # Cargar mapa con manejo robusto
-        self._create_enhanced_map()
+        # Mapa 3D (Cesium)
+        self._init_map()
 
         # Inicializar escena 3D
         self._init_3d_scene()
@@ -243,767 +275,127 @@ class SensorClientWindow(QWidget):
         return QIcon(pixmap)
 
     def _setup_ui(self):
-        """Configura la interfaz de usuario"""
-        main_layout = QHBoxLayout()
-        left_col = QVBoxLayout()
-        right_col = QVBoxLayout()
+        """Mapa 3D a la izquierda (2/3) y ángulo de ataque / actitud a la derecha (1/3).
 
-        # Top controls/status
+        El mapa 2D (Leaflet) y las cámaras ya no están aquí: el mapa 2D no va en la
+        aplicación y las cámaras están en la ventana «Trayectoria 3D y cámaras»."""
+        root = QVBoxLayout()
+
         top_controls = QHBoxLayout()
-        self.lbl_status = QLabel("Status: desconectado")
-        top_controls.addWidget(self.lbl_status)
+        self.lbl_status = QLabel("Estado: desconectado")
+        # Un mensaje largo (p. ej. el error de conexión) no ensancha la ventana.
+        self.lbl_status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        top_controls.addWidget(self.lbl_status, stretch=1)
         top_controls.addStretch(1)
-        btn_load = QPushButton("Cargar .stl (otra ruta)")
+        btn_load = QPushButton("Cargar modelo .stl…")
         btn_load.clicked.connect(self.select_stl)
         top_controls.addWidget(btn_load)
-        left_col.addLayout(top_controls)
+        root.addLayout(top_controls)
 
-        # WebEngineView (mapa)
-        self.webview = QWebEngineView()
-        left_col.addWidget(self.webview, stretch=2)
+        # 2/3 mapa, 1/3 ángulo de ataque; el divisor se puede mover.
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
 
-        # Cámaras (4 placeholders)
-        cam_grid = QGridLayout()
-        self.cam_labels = []
-        cam_names = ["Principal", "Secundaria", "Montaje", "Cielo"]
-        for i, name in enumerate(cam_names):
-            lbl = QLabel(f"Cámara {name}\n(Esperando señal...)")
-            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            lbl.setStyleSheet("background-color: black; color: white; border: 1px solid gray; min-height: 120px;")
-            cam_grid.addWidget(lbl, i // 2, i % 2)
-            self.cam_labels.append(lbl)
+        # Mapa 3D (Cesium) o el motivo por el que no está
+        self.map_view = QWebEngineView()
+        self.map_message = QLabel()
+        self.map_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.map_message.setWordWrap(True)
+        self.map_message.setStyleSheet("background-color: #1e1e1e; color: #d0d0d0; padding: 24px;")
+        self.map_stack = QStackedWidget()
+        self.map_stack.addWidget(self.map_message)
+        self.map_stack.addWidget(self.map_view)
+        self.map_stack.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self.splitter.addWidget(self.map_stack)
 
-        left_col.addLayout(cam_grid, stretch=1)
-
-        # 3D viewer
+        # Ángulo de ataque / actitud
+        right_panel = QWidget()
+        right_col = QVBoxLayout(right_panel)
+        right_col.setContentsMargins(0, 0, 0, 0)
+        title = QLabel("Ángulo de ataque y actitud")
+        title.setStyleSheet("font-weight: bold;")
+        right_col.addWidget(title)
         self.view3d = gl.GLViewWidget()
         self.view3d.opts['distance'] = 200
-        self.view3d.setMinimumWidth(480)
-        
-        # Configuración adicional para OpenGL
+        self.view3d.setMinimumWidth(200)
         self.view3d.setCameraPosition(distance=200, elevation=30, azimuth=45)
         right_col.addWidget(self.view3d, stretch=1)
-
-        # Info footer
-        info_layout = QVBoxLayout()
         self.lbl_coords = QLabel("Lat: -, Lon: -")
         self.lbl_att = QLabel("Roll: 0.0 Pitch: 0.0 Yaw: 0.0")
-        info_layout.addWidget(self.lbl_coords)
-        info_layout.addWidget(self.lbl_att)
-        right_col.addLayout(info_layout)
+        right_col.addWidget(self.lbl_coords)
+        right_col.addWidget(self.lbl_att)
+        right_panel.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self.splitter.addWidget(right_panel)
+        self.splitter.setStretchFactor(0, 2)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setSizes([2000, 1000])
 
-        main_layout.addLayout(left_col, stretch=2)
-        main_layout.addLayout(right_col, stretch=2)
-        self.setLayout(main_layout)
+        root.addWidget(self.splitter, stretch=1)
+        self.setLayout(root)
 
-    def _configure_webview_permissions(self):
-        """Configura el WebView con permisos mejorados para tiles"""
-        try:
-            # Configurar el perfil para permitir recursos externos
-            profile = self.webview.page().profile()
-            
-            # Configurar políticas de permisos más permisivas
-            profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.DiskHttpCache)
-            profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.AllowPersistentCookies)
-            
-            # Etapa 2 (SEG-04): solo lo que necesita el mapa. La página es un HTML
-            # local que carga teselas HTTPS (y Leaflet desde la CDN si faltan los
-            # archivos locales): eso exige LocalContentCanAccessRemoteUrls. No usa
-            # contenido HTTP, ventanas emergentes ni el portapapeles, y ya no se
-            # suplanta el agente de usuario.
-            settings = self.webview.settings()
-            settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.AllowRunningInsecureContent, False)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.AllowWindowActivationFromJavaScript, False)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, False)
-            settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanAccessClipboard, False)
 
-            print("DEBUG: WebView configurado con permisos mejorados")
-            
-        except Exception as e:
-            print(f"DEBUG: Error configurando permisos WebView: {e}")
+    # ------------------------------------------------------------------ mapa 3D
+    def _init_map(self):
+        """Mapa 3D Cesium servido por el backend del mapa (Source_Files/PyWindow,
+        en modo --headless). La aplicación pasa su dirección en BUHO_MAP_URL; si
+        no está disponible se explica en su lugar y se reintenta solo."""
+        settings = self.map_view.settings()
+        # Página http://127.0.0.1 propia: no necesita leer archivos locales ni
+        # abrir ventanas, ni el portapapeles (SEG-04).
+        settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
+        settings.setAttribute(QWebEngineSettings.WebAttribute.AllowRunningInsecureContent, False)
+        settings.setAttribute(QWebEngineSettings.WebAttribute.AllowWindowActivationFromJavaScript, False)
+        settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, False)
+        settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanAccessClipboard, False)
+        self._map_loaded = False
+        self._map_pending = None
+        self.map_view.loadFinished.connect(self._on_map_loaded)
+        self._map_retry = QTimer(self)
+        self._map_retry.setSingleShot(True)
+        self._map_retry.timeout.connect(self._load_map)
+        # A lo sumo 10 envíos por segundo a la página (REN-07): solo la última muestra.
+        self._map_flush = QTimer(self)
+        self._map_flush.setInterval(100)
+        self._map_flush.timeout.connect(self._flush_map)
+        self._map_flush.start()
+        if self.map_url:
+            self._load_map()
+        else:
+            problem = os.environ.get("BUHO_MAP_PROBLEM", "").strip()
+            self._show_map_message(
+                "Mapa 3D no disponible.\n\n" + (problem or
+                "Abra el visor desde BUHO_CURRU (opción «Mapa 3D y ángulo de ataque»): "
+                "la aplicación arranca el servidor del mapa y le pasa su dirección."))
 
-    def _create_enhanced_map(self):
-        """Crea un mapa mejorado con múltiples estrategias de carga"""
-        print("DEBUG: Creando mapa mejorado...")
-        
-        leaflet_css, leaflet_js = self._get_leaflet_from_map_assets()
-        
-        # Definir las coordenadas iniciales en Python
-        initial_lat = 4.6286
-        initial_lon = -74.0647
-        
-        html = f"""<!DOCTYPE html>
-    <html>
-    <head>
-        <meta charset="utf-8">
-        <title>Mapa Telemetría FRECCIA</title>
-        {leaflet_css}
-        <style>
-            body, html {{ 
-                margin: 0; 
-                padding: 0; 
-                height: 100%; 
-                font-family: 'Segoe UI', Arial, sans-serif;
-                background: #1e1e1e;
-                overflow: hidden;
-            }}
-            #map {{ 
-                height: 100vh; 
-                width: 100%; 
-                background: #2d2d2d;
-            }}
-            .info-panel {{ 
-                position: absolute; 
-                top: 20px; 
-                right: 20px;
-                background: rgba(40, 40, 40, 0.95);
-                padding: 20px;
-                border-radius: 12px;
-                border: 1px solid #555;
-                z-index: 1000;
-                box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-                max-width: 320px;
-                backdrop-filter: blur(10px);
-                color: white;
-            }}
-            .coordinates {{
-                background: #3d3d3d;
-                padding: 12px;
-                border-radius: 8px;
-                margin-bottom: 15px;
-                border-left: 4px solid #007bff;
-            }}
-            .status {{
-                padding: 10px;
-                border-radius: 8px;
-                font-weight: 500;
-                text-align: center;
-                margin-bottom: 10px;
-            }}
-            .status.ready {{
-                background: #155724;
-                color: #d4edda;
-                border: 1px solid #c3e6cb;
-            }}
-            .status.warning {{
-                background: #856404;
-                color: #fff3cd;
-                border: 1px solid #ffeaa7;
-            }}
-            .status.error {{
-                background: #721c24;
-                color: #f8d7da;
-                border: 1px solid #f5c6cb;
-            }}
-            .grid-overlay {{
-                position: absolute;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                background: 
-                    linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px),
-                    linear-gradient(0deg, rgba(255,255,255,0.1) 1px, transparent 1px);
-                background-size: 50px 50px;
-                pointer-events: none;
-                z-index: 500;
-            }}
-            
-            /* Estilos para el menú hamburguesa */
-            .hamburger-menu {{
-                position: absolute;
-                top: 80px;  /* Cambiado de 20px a 80px para bajar el menú */
-                left: 20px; /* Mantenido en izquierda pero más abajo */
-                z-index: 1001;
-            }}
-            
-            .hamburger-btn {{
-                background: rgba(40, 40, 40, 0.95);
-                border: 1px solid #555;
-                border-radius: 8px;
-                color: white;
-                cursor: pointer;
-                font-size: 16px;
-                padding: 10px 15px;
-                backdrop-filter: blur(10px);
-                transition: all 0.3s ease;
-            }}
-            
-            .hamburger-btn:hover {{
-                background: rgba(60, 60, 60, 0.95);
-                transform: scale(1.05);
-            }}
-            
-            .slide-menu {{
-                position: absolute;
-                top: 0;
-                left: -320px;
-                width: 300px;
-                height: 100%;
-                background: rgba(30, 30, 30, 0.98);
-                box-shadow: 2px 0 10px rgba(0,0,0,0.5);
-                padding: 20px;
-                overflow-y: auto;
-                transition: left 0.3s ease;
-                z-index: 1000;
-                backdrop-filter: blur(10px);
-            }}
-            
-            .slide-menu.open {{
-                left: 0;
-            }}
-            
-            .menu-header {{
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                margin-bottom: 20px;
-                padding-bottom: 15px;
-                border-bottom: 1px solid #555;
-            }}
-            
-            .menu-header h3 {{
-                color: white;
-                margin: 0;
-            }}
-            
-            .close-btn {{
-                background: none;
-                border: none;
-                color: white;
-                font-size: 24px;
-                cursor: pointer;
-                padding: 5px;
-                border-radius: 4px;
-                transition: background 0.3s ease;
-            }}
-            
-            .close-btn:hover {{
-                background: rgba(255,255,255,0.1);
-            }}
-            
-            .tile-controls {{
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-            }}
-            
-            .tile-btn {{
-                background: #007bff;
-                color: white;
-                border: none;
-                padding: 12px 15px;
-                border-radius: 8px;
-                cursor: pointer;
-                font-size: 14px;
-                text-align: left;
-                transition: all 0.3s ease;
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }}
-            
-            .tile-btn:hover {{
-                background: #0056b3;
-                transform: translateX(5px);
-            }}
-            
-            .tile-btn:active {{
-                transform: translateX(2px);
-            }}
-            
-            .auto-hide-notice {{
-                position: absolute;
-                bottom: 15px;
-                left: 15px;
-                right: 15px;
-                background: rgba(0, 123, 255, 0.1);
-                color: #4dabf7;
-                padding: 8px 12px;
-                border-radius: 6px;
-                font-size: 12px;
-                text-align: center;
-                border: 1px solid rgba(0, 123, 255, 0.3);
-            }}
-            
-            .menu-overlay {{
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                background: rgba(0,0,0,0.5);
-                z-index: 999;
-                opacity: 0;
-                visibility: hidden;
-                transition: all 0.3s ease;
-            }}
-            
-            .menu-overlay.active {{
-                opacity: 1;
-                visibility: visible;
-            }}
-        </style>
-    </head>
-    <body>
-        <div id="map"></div>
-        <div class="grid-overlay" id="gridOverlay"></div>
-        
-        <!-- Overlay para cerrar menú al hacer clic fuera -->
-        <div class="menu-overlay" id="menuOverlay" onclick="closeMenu()"></div>
-        
-        <!-- Menú hamburguesa -->
-        <div class="hamburger-menu">
-            <button class="hamburger-btn" onclick="toggleMenu()">
-                ☰
-            </button>
-        </div>
-        
-        <!-- Panel deslizante -->
-        <div class="slide-menu" id="slideMenu">
-            <div class="menu-header">
-                <h3>🗺️ Fuentes de Mapa</h3>
-                <button class="close-btn" onclick="closeMenu()">×</button>
-            </div>
-            
-            <div class="tile-controls">
-                <button class="tile-btn" onclick="switchTileLayer('osm')">
-                    <span style="font-size: 16px;">🗺️</span>
-                    <span>OpenStreetMap</span>
-                </button>
-                <button class="tile-btn" onclick="switchTileLayer('carto')">
-                    <span style="font-size: 16px;">🏙️</span>
-                    <span>CartoDB Voyager</span>
-                </button>
-                <button class="tile-btn" onclick="switchTileLayer('opentopo')">
-                    <span style="font-size: 16px;">⛰️</span>
-                    <span>OpenTopoMap</span>
-                </button>
-                <button class="tile-btn" onclick="switchTileLayer('stadia')">
-                    <span style="font-size: 16px;">🌆</span>
-                    <span>Stadia Maps</span>
-                </button>
-                <button class="tile-btn" onclick="switchTileLayer('cyclosm')">
-                    <span style="font-size: 16px;">🚴</span>
-                    <span>CyclOSM</span>
-                </button>
-                <button class="tile-btn" onclick="showGridOnly()">
-                    <span style="font-size: 16px;">🔲</span>
-                    <span>Solo Cuadrícula</span>
-                </button>
-            </div>
-            
-            <div class="auto-hide-notice">
-                ⏰ El menú se ocultará automáticamente en <span id="countdown">6</span> segundos
-            </div>
-        </div>
-        
-        <div class="info-panel">
-            <h3 style="color: white; margin-top: 0;">📍 Posición GPS</h3>
-            <div class="coordinates">
-                <div>Latitud: <strong id="lat">{initial_lat:.6f}</strong></div>
-                <div>Longitud: <strong id="lng">{initial_lon:.6f}</strong></div>
-                <div id="accuracy" style="color: #adb5bd;">Ubicación: Javeriana</div>
-            </div>
-            
-            <div class="status warning" id="status">
-                🔄 Inicializando mapa...
-            </div>
-        </div>
+    def _show_map_message(self, text):
+        self.map_message.setText(text)
+        self.map_stack.setCurrentWidget(self.map_message)
 
-        {leaflet_js}
-        <script>
-            let map = null;
-            let marker = null;
-            let currentTileLayer = null;
-            const userLocation = {{ lat: {initial_lat}, lng: {initial_lon} }};
-            let menuTimeout = null;
-            let countdownInterval = null;
-            let countdownValue = 6;
+    def _load_map(self):
+        self._show_map_message(f"Conectando con el mapa 3D en {self.map_url}…")
+        self.map_view.load(QUrl(self.map_url))
 
-            // Definir múltiples fuentes de tiles
-            const tileSources = {{
-                'osm': {{
-                    name: 'OpenStreetMap',
-                    url: 'https://tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png',
-                    options: {{
-                        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-                        maxZoom: 19
-                    }}
-                }},
-                'carto': {{
-                    name: 'CartoDB Voyager',
-                    url: 'https://{{s}}.basemaps.cartocdn.com/rastertiles/voyager/{{z}}/{{x}}/{{y}}.png',
-                    options: {{
-                        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
-                        maxZoom: 20,
-                        subdomains: 'abcd'
-                    }}
-                }},
-                'opentopo': {{
-                    name: 'OpenTopoMap',
-                    url: 'https://{{s}}.tile.opentopomap.org/{{z}}/{{x}}/{{y}}.png',
-                    options: {{
-                        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-                        maxZoom: 17,
-                        subdomains: 'abc'
-                    }}
-                }},
-                'stadia': {{
-                    name: 'Stadia Maps',
-                    url: 'https://tiles.stadiamaps.com/tiles/alidade_smooth/{{z}}/{{x}}/{{y}}.png',
-                    options: {{
-                        attribution: '© <a href="https://stadiamaps.com/">Stadia Maps</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-                        maxZoom: 20
-                    }}
-                }},
-                'cyclosm': {{
-                    name: 'CyclOSM',
-                    url: 'https://{{s}}.tile-cyclosm.openstreetmap.fr/cyclosm/{{z}}/{{x}}/{{y}}.png',
-                    options: {{
-                        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-                        maxZoom: 20,
-                        subdomains: 'abc'
-                    }}
-                }}
-            }};
+    def _on_map_loaded(self, ok):
+        self._map_loaded = bool(ok)
+        if ok:
+            self.map_stack.setCurrentWidget(self.map_view)
+        else:
+            # El servidor del mapa (TileServer-GL y Flask) tarda unos segundos en arrancar.
+            self._show_map_message(f"Esperando el servidor del mapa 3D en {self.map_url}…\n"
+                                   "Se reintenta solo. Su registro está en logs\\mapa.log.")
+            self._map_retry.start(2000)
 
-            function toggleMenu() {{
-                const slideMenu = document.getElementById('slideMenu');
-                const menuOverlay = document.getElementById('menuOverlay');
-                
-                if (slideMenu.classList.contains('open')) {{
-                    closeMenu();
-                }} else {{
-                    openMenu();
-                }}
-            }}
+    def on_map_update(self, payload):
+        self._map_pending = payload
 
-            function openMenu() {{
-                const slideMenu = document.getElementById('slideMenu');
-                const menuOverlay = document.getElementById('menuOverlay');
-                
-                slideMenu.classList.add('open');
-                menuOverlay.classList.add('active');
-                
-                // Iniciar cuenta regresiva
-                startCountdown();
-                
-                // Configurar auto-ocultar después de 6 segundos
-                if (menuTimeout) {{
-                    clearTimeout(menuTimeout);
-                }}
-                menuTimeout = setTimeout(closeMenu, 6000);
-            }}
+    def _flush_map(self):
+        if not (self._map_loaded and self._map_pending):
+            return
+        payload, self._map_pending = self._map_pending, None
+        data = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
+        self.map_view.page().runJavaScript(
+            f"if (window.updateTelemetryFromPython) {{ window.updateTelemetryFromPython({data}); }}")
 
-            function closeMenu() {{
-                const slideMenu = document.getElementById('slideMenu');
-                const menuOverlay = document.getElementById('menuOverlay');
-                
-                slideMenu.classList.remove('open');
-                menuOverlay.classList.remove('active');
-                
-                // Limpiar timeouts
-                if (menuTimeout) {{
-                    clearTimeout(menuTimeout);
-                    menuTimeout = null;
-                }}
-                if (countdownInterval) {{
-                    clearInterval(countdownInterval);
-                    countdownInterval = null;
-                }}
-            }}
 
-            function startCountdown() {{
-                countdownValue = 6;
-                const countdownElement = document.getElementById('countdown');
-                
-                if (countdownInterval) {{
-                    clearInterval(countdownInterval);
-                }}
-                
-                countdownElement.textContent = countdownValue;
-                
-                countdownInterval = setInterval(() => {{
-                    countdownValue--;
-                    countdownElement.textContent = countdownValue;
-                    
-                    if (countdownValue <= 0) {{
-                        clearInterval(countdownInterval);
-                        countdownInterval = null;
-                    }}
-                }}, 1000);
-            }}
-
-            function initMap() {{
-                console.log("Inicializando mapa mejorado en:", userLocation);
-                
-                if (typeof L === 'undefined') {{
-                    console.error("ERROR: Leaflet no está definido");
-                    showMapError("Leaflet no se cargó correctamente");
-                    return false;
-                }}
-                
-                try {{
-                    // Crear mapa centrado en la ubicación Javeriana
-                    map = L.map('map', {{
-                        center: [userLocation.lat, userLocation.lng],
-                        zoom: 15,
-                        zoomControl: true,
-                        attributionControl: true
-                    }});
-                    
-                    // Añadir controles de zoom
-                    L.control.zoom({{ position: 'topright' }}).addTo(map);
-                    
-                    // Intentar cargar la primera fuente de tiles
-                    setTimeout(() => {{
-                        switchTileLayer('carto'); // Empezar con CartoDB que suele ser más confiable
-                    }}, 100);
-                    
-                    // Crear marcador personalizado
-                    createMarker();
-                    
-                    console.log("Mapa Leaflet inicializado correctamente");
-                    return true;
-                    
-                }} catch (error) {{
-                    console.error("Error al inicializar el mapa Leaflet:", error);
-                    showMapError("Error técnico: " + error.message);
-                    return false;
-                }}
-            }}
-            
-            function createMarker() {{
-                // Intentar cargar icono personalizado, fallback a marcador estándar
-                let customIcon;
-                try {{
-                    customIcon = L.icon({{
-                        iconUrl: 'Map / assets / Icon.png',
-                        iconSize: [40, 40],
-                        iconAnchor: [20, 20],
-                        popupAnchor: [0, -20]
-                    }});
-                }} catch (e) {{
-                    console.warn("No se pudo cargar icono personalizado, usando marcador estándar");
-                    customIcon = null;
-                }}
-                
-                marker = L.marker([userLocation.lat, userLocation.lng], {{
-                    icon: customIcon,
-                    draggable: false
-                }}).addTo(map);
-                
-                marker.bindPopup(`<div style="text-align: center;">
-                    <b>📍 Edificio de Ingeniería</b><br>
-                    <b>Universidad Javeriana</b><br>
-                    Lat: {initial_lat:.6f}<br>
-                    Lng: {initial_lon:.6f}<br>
-                    <em style="color: #666;">Sistema de telemetría FRECCIA</em>
-                </div>`).openPopup();
-            }}
-            
-            function switchTileLayer(sourceKey) {{
-                if (!map) return;
-                
-                const source = tileSources[sourceKey];
-                if (!source) {{
-                    console.error("Fuente de tiles no encontrada:", sourceKey);
-                    return;
-                }}
-                
-                console.log("Cambiando a fuente:", source.name);
-                
-                // Remover capa actual si existe
-                if (currentTileLayer) {{
-                    map.removeLayer(currentTileLayer);
-                }}
-                
-                // Actualizar estado
-                document.getElementById('status').className = 'status warning';
-                document.getElementById('status').textContent = '🔄 Cargando ' + source.name + '...';
-                
-                // Crear nueva capa con manejo de errores
-                const newLayer = L.tileLayer(source.url, source.options);
-                
-                // Configurar manejadores de eventos
-                newLayer.on('load', function() {{
-                    console.log(source.name + ' cargado exitosamente');
-                    document.getElementById('status').className = 'status ready';
-                    document.getElementById('status').textContent = source.name;
-                    currentTileLayer = newLayer;
-                }});
-                
-                newLayer.on('tileerror', function(e) {{
-                    console.error('Error cargando tile en ' + source.name + ':', e);
-                    document.getElementById('status').className = 'status error';
-                    document.getElementById('status').textContent = '❌ Error en ' + source.name;
-                    
-                    // Intentar siguiente fuente después de 2 segundos
-                    setTimeout(() => {{
-                        const sources = Object.keys(tileSources);
-                        const currentIndex = sources.indexOf(sourceKey);
-                        const nextIndex = (currentIndex + 1) % sources.length;
-                        switchTileLayer(sources[nextIndex]);
-                    }}, 2000);
-                }});
-                
-                // Añadir la nueva capa al mapa
-                newLayer.addTo(map);
-                
-                // Cerrar el menú después de seleccionar una fuente
-                closeMenu();
-            }}
-            
-            function showGridOnly() {{
-                if (!map) return;
-                
-                // Remover capa actual si existe
-                if (currentTileLayer) {{
-                    map.removeLayer(currentTileLayer);
-                    currentTileLayer = null;
-                }}
-                
-                document.getElementById('status').className = 'status ready';
-                document.getElementById('status').textContent = 'Modo cuadrícula';
-                
-                console.log("Modo cuadrícula activado");
-                
-                // Cerrar el menú después de seleccionar una fuente
-                closeMenu();
-            }}
-            
-            function showMapError(message) {{
-                document.getElementById('status').className = 'status error';
-                document.getElementById('status').textContent = '❌ ' + (message || 'Error cargando mapa');
-            }}
-
-            // Función para actualizar la posición desde Python
-            window.updatePosition = function(lat, lng, accuracy = null) {{
-                if (marker && map) {{
-                    console.log("Actualizando posición desde Python:", lat, lng);
-                    
-                    // Actualizar marcador
-                    const newLatLng = [lat, lng];
-                    marker.setLatLng(newLatLng);
-                    
-                    // Suavizar el movimiento del mapa
-                    map.panTo(newLatLng, {{
-                        animate: true,
-                        duration: 1.0
-                    }});
-                    
-                    // Actualizar información
-                    document.getElementById('lat').textContent = lat.toFixed(6);
-                    document.getElementById('lng').textContent = lng.toFixed(6);
-                    
-                    if (accuracy) {{
-                        document.getElementById('accuracy').textContent = 
-                            "Precisión: ±" + Math.round(accuracy) + " metros";
-                    }} else {{
-                        document.getElementById('accuracy').textContent = "Datos en tiempo real";
-                    }}
-                    
-                    // Actualizar estado y popup
-                    document.getElementById('status').className = 'status ready';
-                    document.getElementById('status').textContent = 'Datos en tiempo real';
-                    
-                    marker.bindPopup(`<div style="text-align: center;">
-                        <b>🚀 Posición Actualizada</b><br>
-                        Lat: ${{lat.toFixed(6)}}<br>
-                        Lng: ${{lng.toFixed(6)}}<br>
-                        <em style="color: #666;">Datos en tiempo real</em>
-                    </div>`).openPopup();
-                    
-                }} else {{
-                    console.warn("Mapa o marcador no disponible para actualización");
-                }}
-            }};
-            
-            // Inicializar cuando se cargue la página
-            document.addEventListener('DOMContentLoaded', function() {{
-                console.log("DOM cargado - Inicializando mapa mejorado");
-                setTimeout(initMap, 100);
-            }});
-        </script>
-    </body>
-    </html>"""
-        try:
-            tmp = tempfile.NamedTemporaryFile(mode='w', delete=False, suffix=".html", encoding='utf-8')
-            tmp.write(html)
-            tmp.flush()
-            tmp.close()
-            file_url = QUrl.fromLocalFile(str(tmp.name))
-            
-            if hasattr(self, 'webview') and self.webview:
-                self.webview.load(file_url)
-                self._fallback_html_file = tmp.name
-                self.signals.status.emit("Mapa mejorado cargado")
-                print(f"DEBUG: Mapa mejorado creado en: {tmp.name}")
-                
-                # Conectar señales básicas
-                self._connect_basic_webview_signals()
-            else:
-                print("DEBUG: WebView no disponible para cargar el mapa")
-                
-        except Exception as e:
-            error_msg = f"Error creando mapa mejorado: {e}"
-            self.signals.status.emit(error_msg)
-            print(f"DEBUG: {error_msg}")
-
-    def _get_leaflet_from_map_assets(self):
-        """Busca recursos de Leaflet en la carpeta Map/assets/"""
-        try:
-            if hasattr(sys, '_MEIPASS'):
-                base_dir = Path(sys._MEIPASS)
-            else:
-                base_dir = Path(__file__).resolve().parent
-                
-            map_assets_dir = base_dir / "Map" / "assets"
-            
-            print(f"DEBUG: Buscando Leaflet en: {map_assets_dir}")
-            
-            css_files = list(map_assets_dir.glob("*leaflet*.css"))
-            js_files = list(map_assets_dir.glob("*leaflet*.js"))
-            
-            if css_files and js_files:
-                css_tag = f'<link rel="stylesheet" href="{css_files[0].as_uri()}" />'
-                js_tag = f'<script src="{js_files[0].as_uri()}"></script>'
-                print("DEBUG: Usando Leaflet desde assets locales")
-                return css_tag, js_tag
-                
-        except Exception as e:
-            print(f"DEBUG: Error buscando Leaflet en Map/assets: {e}")
-        
-        # Fallback a CDN, con integridad (SRI, Etapa 2, SEG-04): si el archivo
-        # servido no es exactamente Leaflet 1.9.4, el navegador no lo ejecuta. Los
-        # hashes coinciden con Source_Py/Map/assets/leaflet.{css,js} del repositorio.
-        print("DEBUG: Usando CDN para Leaflet")
-        css_tag = ('<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" '
-                   'integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />')
-        js_tag = ('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" '
-                  'integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>')
-        return css_tag, js_tag
-
-    # ... (el resto de los métodos se mantienen igual)
-
-    def _connect_basic_webview_signals(self):
-        """Conecta solo las señales básicas para evitar errores"""
-        try:
-            if hasattr(self.webview, 'loadStarted'):
-                self.webview.loadStarted.connect(lambda: print("DEBUG: WebView - Carga iniciada"))
-            
-            if hasattr(self.webview, 'loadProgress'):
-                self.webview.loadProgress.connect(lambda p: print(f"DEBUG: WebView - Progreso: {p}%"))
-            
-            if hasattr(self.webview, 'loadFinished'):
-                self.webview.loadFinished.connect(lambda success: 
-                    print(f"DEBUG: WebView - Carga {'exitosa' if success else 'fallida'}"))
-                    
-        except Exception as e:
-            print(f"DEBUG: Error conectando señales básicas: {e}")
-    
     def _init_3d_scene(self):
         """Inicializa la escena 3D"""
         try:
@@ -1225,17 +617,13 @@ class SensorClientWindow(QWidget):
             raise RuntimeError(f"No pudo cargar STL: {e}")
 
     def on_status(self, msg: str):
-        self.lbl_status.setText("Status: " + msg)
+        self.lbl_status.setText("Estado: " + msg)
+        self.lbl_status.setToolTip(msg)
 
     def on_gps_update(self, lat: float, lon: float):
         self.current_lat = lat
         self.current_lon = lon
         self.lbl_coords.setText(f"Lat: {lat:.6f} Lon: {lon:.6f}")
-        try:
-            js_code = f"updatePosition({lat}, {lon});"
-            self.webview.page().runJavaScript(js_code)
-        except Exception as e:
-            print(f"Error enviando datos al mapa: {e}")
 
     def on_attitude_update(self, roll: float, pitch: float, yaw: float):
         self.current_roll = roll
@@ -1299,6 +687,9 @@ class SensorClientWindow(QWidget):
                 parsed_file.write(f"{lat},{lon},{roll},{pitch},{yaw}\n")
             if gps:
                 self.signals.gps_update.emit(*gps)
+                payload = _map_payload(line)
+                if payload:
+                    self.signals.map_update.emit(payload)
             if attitude:
                 self.signals.attitude_update.emit(*attitude)
 
@@ -1326,16 +717,17 @@ class SensorClientWindow(QWidget):
             time.sleep(1.0)
 
     def closeEvent(self, ev: QCloseEvent):
-        try:
-            if hasattr(self, "_fallback_html_file") and os.path.exists(self._fallback_html_file):
-                os.remove(self._fallback_html_file)
-        except Exception as exc:   # un HTML temporal que no se pudo borrar no impide cerrar
-            print(f"No se pudo borrar el HTML temporal del mapa: {exc!r}")
+        self._map_flush.stop()
+        self._map_retry.stop()
         super().closeEvent(ev)
 
 if __name__ == "__main__":
-    # Configuración para evitar errores OpenGL
-    os.environ["QT_QUICK_BACKEND"] = "software"
+    # El mapa 3D (WebEngine, que dibuja con Qt Quick) y la vista de actitud
+    # (QOpenGLWidget de pyqtgraph) comparten ventana: los dos tienen que usar
+    # OpenGL. En Windows Qt Quick usa Direct3D por defecto y entonces la vista 3D
+    # se quedaba sin contexto; con QT_QUICK_BACKEND=software (lo de antes) la vista
+    # 3D funcionaba, pero WebEngine perdía WebGL y Cesium no arrancaba (R-172).
+    os.environ.setdefault("QSG_RHI_BACKEND", "opengl")
     
     # Configurar el icono de la aplicación (para la barra de tareas también)
     app = QApplication(sys.argv)
@@ -1366,8 +758,9 @@ if __name__ == "__main__":
         host = sys.argv[1]
     if len(sys.argv) >= 3:
         port = int(sys.argv[2])
+    map_url = sys.argv[3] if len(sys.argv) >= 4 else None   # si no, BUHO_MAP_URL
 
-    win = SensorClientWindow(host=host, port=port, stl_fixed_path=None)
+    win = SensorClientWindow(host=host, port=port, stl_fixed_path=None, map_url=map_url)
     win.show()
     
     # Forzar la actualización del icono

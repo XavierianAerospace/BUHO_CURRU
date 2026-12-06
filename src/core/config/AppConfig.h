@@ -78,6 +78,7 @@ public:
     QString mapPython() const;
     QString mapScript() const;
     QString mapMbtiles() const;
+    QString mapUrl() const;   // servidor del mapa 3D ya en marcha (vacío: lo arranca la app)
     QString dataDir() const;
     std::pair<double, double> pressureWarn() const;
     std::pair<double, double> pressureCrit() const;
