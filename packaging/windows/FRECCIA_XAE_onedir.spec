@@ -20,7 +20,8 @@ a = Analysis(
     [os.path.join(SRC, 'client_viewer.py')],
     pathex=[SRC],
     binaries=[],
-    datas=[(os.path.join(SRC, 'Map'), 'Map'),   # logo y Leaflet locales
+    # Solo el logo: el mapa 2D (Leaflet) ya no está en el visor (2026-12-05).
+    datas=[(os.path.join(SRC, 'Map', 'assets', 'logo_xae.png'), os.path.join('Map', 'assets')),
            (os.path.join(SRC, 'CoheteGUI.STL'), '.')],   # modelo por defecto (ARQ-04)
     hiddenimports=[
         'PyQt6.QtWebEngineWidgets',

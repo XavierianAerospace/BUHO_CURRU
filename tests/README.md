@@ -49,7 +49,7 @@ Cada prueba indica en su comentario el hallazgo del [registro](../docs/01-Audit/
 | `python/test_tools.py` | Herramientas de `tools/` | PRU-02 |
 | `python/test_config_contract.py` | `defaults.json` frente al esquema; ambos visores leen `topic.port` del archivo compartido | COM-09 |
 | `python/test_contract_v1.py` | Referencia v1 generada en C++ frente al esquema publicado; consumidor de referencia | COM-03, COD-04 |
-| `python/test_viewer_security.py` | SRI de Leaflet y ajustes de WebEngine de los visores | SEG-04, SEG-05 |
+| `python/test_viewer_security.py` | El visor no tiene mapa 2D ni carga nada de Internet; ajustes de WebEngine de los visores | SEG-04, SEG-05 |
 | `cpp/tst_deployment_check.cpp` | Autodiagnóstico de la instalación (`--self-test`): lo imprescindible pasa en el árbol de compilación, un fallo hace fallar el resultado, el informe se escribe. La entrada `app_self_test` ejecuta el propio `BUHO_CURRU_XAE_003 --self-test` | BLD-01 |
 | `python/test_docs.py` | Revisión cruzada documentos ↔ código (`tools/check_docs.py`), documentos generados al día y avisos de la aplicación cubiertos por la guía de solución de problemas | DOC-02 |
 | `python/test_packaging_tools.py` | `tools/lock_requirements.py` y `tools/make_sbom.py`: hashes, licencias, hash de cada archivo, determinismo; preset `win-package` reproducible | SEG-02, SEG-08, DEP-02 |

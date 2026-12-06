@@ -47,7 +47,6 @@ clasificadores).
 | python-utils | 4.2.2 | BSD-3-Clause |
 | typing-extensions | 4.16.0 | PSF-2.0 |
 | colorama | 0.4.6 | BSD |
-| Leaflet (`Map/assets`) | 1.9.4 | BSD-2-Clause **[PENDIENTE: el repositorio no incluye su archivo LICENSE]** |
 
 Los archivos de licencia que traen los paquetes Python se copian en
 `viewers/FRECCIA_XAE/licenses/` al generar el visor
