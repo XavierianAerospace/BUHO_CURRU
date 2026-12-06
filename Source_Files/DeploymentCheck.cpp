@@ -44,7 +44,7 @@ QString statusText(Status s)
 QVector<Item> run(const AppConfig& config)
 {
     QVector<Item> items;
-    items << ok("Versión", QStringLiteral("BUHO_CURRU %1 · Qt %2 (compilado con %3) · %4")
+    items << ok("Versión", QStringLiteral("XAE_003_Telemetry %1 · Qt %2 (compilado con %3) · %4")
                                .arg(QCoreApplication::applicationVersion(), QString::fromLatin1(qVersion()),
                                     QStringLiteral(QT_VERSION_STR), QSysInfo::prettyProductName()));
     // Si una DLL de Qt faltara, el proceso no habría llegado hasta aquí.
@@ -104,6 +104,26 @@ QVector<Item> run(const AppConfig& config)
     const QString viewer = ExternalViewers::findLegacyViewer(config);
     items << (viewer.isEmpty() ? warn("Visor (mapa 3D y ángulo de ataque)", "no encontrado (viewer.path o BUHO_VIEWER_PATH)")
                                : ok("Visor (mapa 3D y ángulo de ataque)", QDir::toNativeSeparators(viewer)));
+
+    // Mapa 3D: opcional (sin él, el visor se abre y explica qué falta).
+    if (!config.mapUrl().isEmpty()) {
+        items << ok("Mapa 3D (servidor)", QStringLiteral("map.url = %1").arg(config.mapUrl()));
+    } else {
+        const ExternalViewers::OfflineMap map = ExternalViewers::findOfflineMap(config);
+        items << (map.problem.isEmpty()
+                      ? ok("Mapa 3D (servidor)", QStringLiteral("%1 con %2").arg(QDir::toNativeSeparators(map.script),
+                                                                                 QDir::toNativeSeparators(map.python)))
+                      : warn("Mapa 3D (servidor)", map.problem));
+        const QString mbtiles = ExternalViewers::findMbtiles(config);
+        const QFileInfo tiles(mbtiles);
+        items << (tiles.isFile()
+                      ? ok("Mapa 3D (.mbtiles)", QStringLiteral("%1 (%2 GB)")
+                                                     .arg(QDir::toNativeSeparators(mbtiles))
+                                                     .arg(double(tiles.size()) / (1024.0 * 1024.0 * 1024.0), 0, 'f', 1))
+                      : warn("Mapa 3D (.mbtiles)", mbtiles.isEmpty()
+                                                       ? QStringLiteral("no hay ninguno en el Escritorio ni en map.mbtiles")
+                                                       : QStringLiteral("no existe: %1").arg(mbtiles)));
+    }
     return items;
 }
 

@@ -183,3 +183,14 @@ def test_upgrade_removes_what_the_previous_version_left():
     for target in (r'"{app}\GUI_FRECCIA.exe"', r'"{group}\BUHO_CURRU.lnk"', r'"{app}\viewers\FRECCIA_XAE"'):
         assert target in iss, target
     assert "{localappdata}" not in iss and "{userappdata}" not in iss   # nunca los datos del usuario
+
+
+def test_package_includes_the_map_server():
+    """El paquete lleva el servidor del mapa 3D (antes faltaba y el visor decía
+    «No se encontró el mapa offline (PyWindow/main.py)»), sin cachés ni registros."""
+    cmake = (ROOT / "cmake" / "BuhoPackaging.cmake").read_text(encoding="utf-8")
+    assert 'Source_Files/PyWindow/" DESTINATION PyWindow' in cmake
+    for excluded in ('"__pycache__" EXCLUDE', '"*.log" EXCLUDE', '"maps" EXCLUDE'):
+        assert excluded in cmake
+    # La aplicación lo busca justo ahí: <carpeta del ejecutable>/PyWindow/main.py.
+    assert 'filePath("PyWindow/main.py")' in (ROOT / "Source_Files" / "ExternalViewers.cpp").read_text(encoding="utf-8")

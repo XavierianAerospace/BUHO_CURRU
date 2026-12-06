@@ -36,7 +36,8 @@ private slots:
         QVERIFY2(DeploymentCheck::passed(items), qPrintable(text));
         for (const char* name : {"Versión", "Bibliotecas de Qt", "Plugin de plataforma", "Lector GIF", "Lector PNG",
                                  "Recursos compilados", "Carpeta de datos", "OpenGL", "Puertos serie", "ffmpeg",
-                                 "Visor (mapa 3D y ángulo de ataque)"})
+                                 "Visor (mapa 3D y ángulo de ataque)",
+                                 "Mapa 3D (servidor)", "Mapa 3D (.mbtiles)"})
             QVERIFY2(find(items, QString::fromUtf8(name)), name);
         QCOMPARE(find(items, "Recursos compilados")->status, DeploymentCheck::Status::Ok);
         QCOMPARE(find(items, "Lector GIF")->status, DeploymentCheck::Status::Ok);

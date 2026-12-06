@@ -99,7 +99,7 @@
           "type": "string"
         },
         "mbtiles": {
-          "description": "Archivo .mbtiles del mapa. Vacío: lo busca el propio mapa (carpeta maps/ y Escritorio). Variable del mapa: FRECCIA_MBTILES_PATH.",
+          "description": "Archivo .mbtiles del mapa. Vacío: la aplicación lo busca en el Escritorio (primero maptiler-osm-2020-02-10-v3.11-planet.mbtiles, si no el primer .mbtiles) y, si no hay ninguno, el mapa en su carpeta maps/. Variable del mapa: FRECCIA_MBTILES_PATH.",
           "type": "string"
         },
         "url": {

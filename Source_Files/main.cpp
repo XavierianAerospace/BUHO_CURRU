@@ -152,7 +152,7 @@ QString lanzarVisor(const QString& nombre, const AppConfig& config, const DataTo
     const ExternalViewers::OfflineMap mapa = ExternalViewers::findOfflineMap(config);
     if (!mapa.problem.isEmpty())
         return mapa.problem;
-    return procesos->start(ExternalViewers::offlineMapSpec(mapa, host, puerto, config.mapMbtiles(), DataPaths::logsDir(),
+    return procesos->start(ExternalViewers::offlineMapSpec(mapa, host, puerto, ExternalViewers::findMbtiles(config), DataPaths::logsDir(),
                                                            0, 0, /*headless=*/true))
                ? QString() : procesos->lastError(nombre);
 }

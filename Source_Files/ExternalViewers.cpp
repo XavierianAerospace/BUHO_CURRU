@@ -88,6 +88,19 @@ OfflineMap findOfflineMap(const AppConfig& config)
     return map;
 }
 
+QString findMbtiles(const AppConfig& config, const QString& desktopDir)
+{
+    if (!config.mapMbtiles().isEmpty())
+        return config.mapMbtiles();
+    const QDir desktop(desktopDir.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)
+                                            : desktopDir);
+    const QString preferred = desktop.filePath(QString::fromLatin1(kDefaultMbtilesName));
+    if (QFileInfo(preferred).isFile())
+        return QDir::toNativeSeparators(preferred);
+    const QStringList found = desktop.entryList({QStringLiteral("*.mbtiles")}, QDir::Files, QDir::Name);
+    return found.isEmpty() ? QString() : QDir::toNativeSeparators(desktop.filePath(found.first()));
+}
+
 QString clientHost(const QString& bindAddress)
 {
     const QHostAddress address(bindAddress.trimmed());
@@ -186,7 +199,7 @@ ViewerLaunch planViewerLaunch(const AppConfig& config, const QString& host, quin
     }
     const QList<quint16> ports = freeLocalPorts(2);
     plan.startMapServer = true;
-    plan.mapServer = offlineMapSpec(map, host, topicPort, config.mapMbtiles(), logsDir, ports.value(0), ports.value(1),
+    plan.mapServer = offlineMapSpec(map, host, topicPort, findMbtiles(config), logsDir, ports.value(0), ports.value(1),
                                     /*headless=*/true);
     plan.mapUrl = QStringLiteral("http://127.0.0.1:%1/").arg(ports.value(0));
     return plan;

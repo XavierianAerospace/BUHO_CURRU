@@ -12,8 +12,9 @@
 # congelado (PyInstaller onedir) en viewers/XAE_003_Visor.
 #
 # No se incluyen: ffmpeg (cada build tiene su licencia; la aplicación lo busca
-# en video.ffmpegPath, FRECCIA_FFMPEG_PATH o el PATH), el mapa offline (necesita
-# TileServer-GL y un MBTiles de decenas de GB; ADR-0005) ni Python.
+# en video.ffmpegPath, FRECCIA_FFMPEG_PATH o el PATH), Python, TileServer-GL ni
+# el MBTiles del mapa (decenas de GB; se toma del Escritorio; ADR-0005). Sí va el
+# servidor del mapa (PyWindow), que los usa.
 #
 # Licencia del proyecto: GPL-3.0-or-later (LICENSE; ADR-0010). El paquete
 # lleva LICENSE en la raíz y el instalador la muestra antes de instalar.
@@ -68,6 +69,21 @@ if(BUHO_VIEWER_DIST_DIR)
     endif()
     install(DIRECTORY "${BUHO_VIEWER_DIST_DIR}/" DESTINATION viewers/XAE_003_Visor)
 endif()
+
+# --- Servidor del mapa 3D (PyWindow) -------------------------------------------------
+# El visor lo arranca sin ventana (PyWindow/main.py --headless): página Cesium,
+# Flask/waitress y TileServer-GL con el .mbtiles (del Escritorio por defecto).
+# Unos 10 MB. Sin él, el paquete abría el visor con «No se encontró el mapa
+# offline (PyWindow/main.py)». Sigue necesitando Python con sus dependencias
+# (PyWindow/requirements.txt) y TileServer-GL instalados en el equipo.
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/Source_Files/PyWindow/" DESTINATION PyWindow
+    PATTERN "__pycache__" EXCLUDE
+    PATTERN "*.log" EXCLUDE
+    PATTERN "maps" EXCLUDE
+    PATTERN "client_viewer.py" EXCLUDE
+    PATTERN "mapviewer.pyproject*" EXCLUDE
+    PATTERN "run_pywindow.sh" EXCLUDE
+    PATTERN "start_tileserver.bat" EXCLUDE)
 
 # --- Avisos de terceros y SBOM -----------------------------------------------------
 install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" DESTINATION . RENAME LICENSE.txt)

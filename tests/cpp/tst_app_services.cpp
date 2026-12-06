@@ -479,6 +479,39 @@ private slots:
         QVERIFY(!viewer.environment.contains("BUHO_MAP_URL"));
     }
 
+    // El .mbtiles (decenas de GB) está en el Escritorio: la app lo busca ahí y
+    // se lo pasa al servidor del mapa; map.mbtiles manda si está configurado.
+    void mapTilesAreTakenFromTheDesktop()
+    {
+        QTemporaryDir desktop;
+        QVERIFY(desktop.isValid());
+        AppConfig config;
+        QCOMPARE(ExternalViewers::findMbtiles(config, desktop.path()), QString());   // no hay ninguno
+
+        const auto touch = [&](const QString& name) {
+            QFile f(desktop.filePath(name));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+        };
+        touch("b-otro.mbtiles");
+        QCOMPARE(ExternalViewers::findMbtiles(config, desktop.path()),
+                 QDir::toNativeSeparators(desktop.filePath("b-otro.mbtiles")));
+        touch(QString::fromLatin1(ExternalViewers::kDefaultMbtilesName));   // el de siempre, primero
+        QCOMPARE(ExternalViewers::findMbtiles(config, desktop.path()),
+                 QDir::toNativeSeparators(desktop.filePath(QString::fromLatin1(ExternalViewers::kDefaultMbtilesName))));
+
+        QStringList warnings;
+        config.applyObject("prueba", QJsonObject{{"map", QJsonObject{{"mbtiles", "E:/mapas/region.mbtiles"}}}}, &warnings);
+        QCOMPARE(ExternalViewers::findMbtiles(config, desktop.path()), QString("E:/mapas/region.mbtiles"));
+
+        // Y llega al servidor del mapa (FRECCIA_MBTILES_PATH).
+        ExternalViewers::OfflineMap map;
+        map.python = "python";
+        map.script = "D:/app/PyWindow/main.py";
+        const ProcessSupervisor::Spec spec = ExternalViewers::offlineMapSpec(
+            map, "127.0.0.1", 5055, ExternalViewers::findMbtiles(config, desktop.path()), "D:/logs");
+        QCOMPARE(spec.environment.value("FRECCIA_MBTILES_PATH"), QString("E:/mapas/region.mbtiles"));
+    }
+
     void viewersConnectToTheListeningAddress()
     {
         QCOMPARE(ExternalViewers::clientHost("127.0.0.1"), QString("127.0.0.1"));

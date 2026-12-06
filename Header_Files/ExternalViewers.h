@@ -33,6 +33,14 @@ struct OfflineMap {
 };
 OfflineMap findOfflineMap(const AppConfig& config);
 
+// Archivo .mbtiles del mapa: map.mbtiles si está configurado; si no, el del
+// Escritorio, donde el equipo guarda el archivo (decenas de GB): primero el
+// nombre por defecto y, si no está, el primer *.mbtiles. desktopDir vacío = el
+// Escritorio real del usuario (también si Windows lo redirige, p. ej. a
+// OneDrive). Vacío si no hay ninguno: el servidor del mapa busca en su maps/.
+QString findMbtiles(const AppConfig& config, const QString& desktopDir = QString());
+inline constexpr const char* kDefaultMbtilesName = "maptiler-osm-2020-02-10-v3.11-planet.mbtiles";
+
 // Dirección a la que conectan los visores: la de escucha, salvo que sea "todas
 // las interfaces" (0.0.0.0, ::), en cuyo caso 127.0.0.1.
 QString clientHost(const QString& bindAddress);
