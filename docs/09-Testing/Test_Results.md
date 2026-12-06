@@ -238,7 +238,7 @@ Commits `bb1a199` (sistema de diseño, avisos y centro de notificaciones) y `cb1
 
 - **Operadores:** el riesgo de la etapa (aceptación) sigue abierto. Falta la prueba de tareas con el equipo y la sesión guiada de GUI. Por eso la ventana principal sigue siendo opcional (`ui.shell`, por defecto `false`).
 - **Escalado real a 150 % y 200 %:** solo se ha medido el tamaño lógico offscreen (R-118). Falta verlo en pantallas reales con esos factores.
-- **Trayectoria ENU** (Documento 8 §5.3): no implementada; la vista 3D sigue con longitud, tiempo y latitud. Es la capa 3 que quedó de la Etapa 3.
+- **Trayectoria ENU** (Documento 8 §5.3): no implementada; la vista 3D sigue con longitud, tiempo y latitud. Es la capa 3 que quedó de la Etapa 3. **Hecho después** (2026-12-06): Este y Norte en metros con la misma escala; la vertical sigue siendo el tiempo, como pidió el equipo (R-184).
 - **Cámaras como módulo propio:** siguen dentro de Trayectoria, con el modo foco y el PiP de antes.
 - **Modelo 3D de actitud dentro de la aplicación:** Qt Quick 3D no está instalado y su descarga necesita autorización. El modelo `.stl` sigue en el visor FRECCIA_XAE, que se inicia desde el módulo Visores. **Hecho después**: el equipo decidió (2026-12-05) que el modelo 3D va en el visor, junto al mapa 3D (R-172); ya no hace falta Qt Quick 3D para esto.
 - **Mapa dentro de la aplicación:** sigue en su ventana (fase pendiente de ADR-0005); se inicia y se detiene desde el módulo Visores. **Hecho después**: decisión del equipo (2026-12-05), el mapa 3D va en la ventana del visor, en 2/3, con el ángulo de ataque (R-172).
@@ -452,4 +452,27 @@ de GitHub.
 
 - Adquirir con el simulador en el paquete instalado (TC-DIST-03): en Windows Sandbox no hay puerto serie.
 - Los avisos como errores en Linux (la CI de Linux compila sin `-Werror` todavía).
+
+## 15. Ventana «Trayectoria 3D y cámaras» (2026-12-06)
+
+Pedido del equipo: la ventana conserva su división (las 4 cámaras en rejilla 2×2 a la izquierda, la trayectoria a
+la derecha) y sus herramientas (cámara a pantalla completa con las demás en miniatura, miniaturas que se mueven,
+trayectoria a pantalla completa); lo demás se corrige. Probado en este equipo (Windows 11 con GPU, pantalla
+1920×1080 al 125 %) con el simulador serie por el par com0com COM4↔COM5, en la ventana suelta y en la ventana
+principal (`ui.shell`), y con `tst_trajectory_window`.
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-182 | Herramientas de la ventana con el ratón, en la versión anterior | **Fallos encontrados**: el doble clic en la trayectoria no hacía nada (el filtro estaba en el contenedor y el evento llega a la ventana 3D); arrastrar desde una miniatura cambiaba de cámara y el recuadro solo se movía desde su borde de 2 px; el recuadro de miniaturas tapaba «Grabar», «Detener» y «Ver antiguos»; las tarjetas mostraban «Calidad Imagen/Señal: --%» siempre, porque nada lo medía | Corregidos en R-183 |
+| R-183 | Herramientas, corregidas | Doble clic: la trayectoria pasa a ocupar la ventana y vuelve con otro doble clic. Al activarlo aparecieron dos fallos que antes no se veían: la barra superior se quedaba con la mitad del alto (el alto sobrante es ahora de las vistas) y la vista 3D no cambiaba de tamaño (se recoloca después del evento). Con la trayectoria a pantalla completa, las 4 miniaturas van en una franja encima de ella: encima de la vista 3D quedaban ocultas (es una ventana nativa) y hacer nativo el recuadro lo arreglaba pero retrasaba el cambio de módulo en la ventana principal más de 1,5 s (medido y descartado). Un arrastre desde una miniatura mueve el recuadro y un clic sin arrastre cambia de cámara (el clic cuenta al soltar). El recuadro va sobre las vistas, no sobre la barra, y no sale del área al mover ni al achicar la ventana. Las tarjetas muestran los fps y la resolución medidos de los frames recibidos («--» sin video). La lógica del recuadro pasó de la cabecera a su `.cpp` (COD-10) | ✅ |
+| R-184 | Trayectoria en metros (Documento 8 §5.3) | Antes: longitud y latitud en grados, cada eje con su propia escala (el recorrido salía deformado), vista de frente casi a ras con los rótulos de los ejes horizontales de canto e ilegibles. Ahora: Este y Norte en metros desde la primera posición válida de la sesión (WGS-84 → ECEF → ENU, sin aproximaciones), con la misma escala en los dos ejes; el tiempo sigue en vertical; vista en perspectiva desde arriba, rótulos de cara a la cámara y unidades en los títulos; al pulsar un punto se ve «Este … m · Norte … m · … s». Un primer intento invertía el Norte y daba una imagen en espejo; se corrigió antes de publicar. Tras «Reiniciar», la trayectoria vuelve al color del tema (antes, un azul fijo) y toma un origen nuevo. El fondo de la vista antes del primer cuadro es el del tema (antes, blanco). La vista 3D se aleja al ser más ancha que alta, para que no se corte | ✅ |
+| R-185 | Lo que no cambia | Rejilla maximizada a 1920×1080: la vista 3D en el mismo sitio y con el mismo tamaño que en la versión anterior (953×935 píxeles en 963,80), y 0 píxeles distintos en la barra superior y en las imágenes de las cámaras (0 de 225 600 muestras). Tamaño mínimo: 922×288 lógicos (antes 1082×540, al límite de una pantalla de 1366×768 al 125 %). En la ventana principal, Trayectoria se muestra al instante al volver de otro módulo, también tras usar la pantalla completa | ✅ |
+| R-186 | Pruebas | `tst_trajectory_window`: 9 casos nuevos (en la CI, offscreen, se omiten los 5 que necesitan OpenGL; en este equipo, 9/9). `tst_view_buffers`: 2 casos nuevos (metros sobre WGS-84 y misma escala). C++: 32/32 entradas de `ctest` | ✅ |
+
+**Pendiente de validación:**
+
+- Con las 4 cámaras reales: los fps y la resolución se han probado con frames sintéticos, no con ffmpeg y video de las cámaras.
+- El origen es la primera posición válida de la sesión, no un punto de lanzamiento confirmado: si esa primera posición es errónea, todo el recorrido se desplaza.
+- La vertical sigue siendo el tiempo, como estaba; usar la altura (la «U» de ENU) cambiaría lo que muestra la vista y queda a decisión del equipo.
+- Al cambiar el tamaño de la vista 3D se recalcula el zoom y se pierde el de la rueda del ratón.
 

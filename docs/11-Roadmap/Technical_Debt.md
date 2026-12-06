@@ -16,7 +16,7 @@ De 105 hallazgos, 73 están resueltos en la rama con prueba o verificación; 32 
 | ARQ-03 | Arquitectura | El C++ lanza el visor heredado `Source_Py/dist/FRECCIA_XAE.exe` (Leaflet online); el mapa 3D offline Cesium (`PyWindow/main.py`) no está… | Parcial | el mapa 3D está dentro del visor (2/3 de su ventana, con el ángulo de ataque), por decisión del equipo (2026-12-05); la app arranca el servidor del mapa sin ventana y lo detiene con el visor,… |
 | COD-02 | Código | Orden de rotaciones de Euler invertido (`Rx·Ry·Rz` en vez de `Rz·Ry·Rx`): con yaw = 90° el pitch se muestra como roll. | Parcial | ZYX en ambos visores (tolerancia 1e-3). Desde la Etapa 4, módulo Actitud nativo (ADR-0012) con horizonte artificial y convención comprobada; el modelo 3D va en el visor, junto al mapa 3D, por… |
 | SEG-02 | Seguridad | Licenciamiento no resuelto: sin `LICENSE`; Qt Charts/Data Visualization y PyQt6 (GPLv3/comercial), FFmpeg (builds GPL), Cesium (Apache-2.0… | Parcial | licencia decidida, GPL-3.0-or-later (ADR-0010); `LICENSE` en la raíz y en el paquete, página de licencia en el instalador, SBOM con la licencia, `THIRD_PARTY_NOTICES.md` con los textos de Qt, GCC y… |
-| UI-01 | Interfaz | Indicadores falsos: "Estable: 3", "Inicializado", "N/A" fijos; calidad de imagen/señal de cámaras generada con `rand()` incluso sin video. | Resuelto en el código | indicadores medidos o «—». Falta la sesión guiada de GUI |
+| UI-01 | Interfaz | Indicadores falsos: "Estable: 3", "Inicializado", "N/A" fijos; calidad de imagen/señal de cámaras generada con `rand()` incluso sin video. | Resuelto en el código | indicadores medidos o «—». Las tarjetas de cámara, que seguían con «--%» fijo, muestran desde el 2026-12-06 los fps y la resolución medidos, con prueba (R-183). Falta la sesión guiada de GUI |
 | UI-02 | Interfaz | Fallos solo en `qDebug`/consola: ejecutable del mapa ausente, escritura fallida, desconexión serie, TileServer caído. | Parcial | centro de notificaciones con franja, agrupación y reconocimiento; recibe enlace serie, escritura, señal, reproducción, configuración y procesos supervisados. Los fallos internos del visor y del mapa… |
 | UI-03 | Interfaz | Marcar solo "Graficas Map" cierra la aplicación (última ventana cerrada) y deja el visor sin fuente de datos. | Resuelto en el código | «solo mapa» mantiene la app viva hasta cerrar el visor. Falta la sesión guiada de GUI |
 | DEP-01 | Dependencias | Dependencias de ejecución no declaradas ni empaquetadas: Python 3.13 + PyQt6/WebEngine, pyqtgraph, numpy, trimesh/numpy-stl, Flask,… | Parcial | el paquete lleva la aplicación con sus DLL y el visor congelado con su Python. ffmpeg y el mapa offline (Node.js, TileServer-GL, MBTiles) siguen siendo requisitos externos. Instalación y uso… |
@@ -46,7 +46,7 @@ De 105 hallazgos, 73 están resueltos en la rama con prueba o verificación; 32 
 
 | ID | Área | Hallazgo | Estado | Qué falta |
 |---|---|---|---|---|
-| COD-10 | Código | 6 warnings con `-Wall -Wextra`; QObjects con lógica en headers; `SensorData` sin inicializadores por defecto. | Parcial | `-Wall -Wextra` en todos los objetivos con 0 avisos, y `-Werror` en el preset de CI. Lo demás del hallazgo (QObjects con lógica en cabeceras) no se ha revisado |
+| COD-10 | Código | 6 warnings con `-Wall -Wextra`; QObjects con lógica en headers; `SensorData` sin inicializadores por defecto. | Parcial | `-Wall -Wextra` en todos los objetivos con 0 avisos, y `-Werror` en el preset de CI. De lo demás del hallazgo (QObjects con lógica en cabeceras), la de `PiPContainer` (Graph3DWindow.h:36-97) pasó a… |
 | COD-11 | Código | Mezcla español/inglés en identificadores, UI y logs. | Abierto | — |
 | SEG-09 | Seguridad | Se confía en cualquier proceso que escuche en 127.0.0.1:8080/5000. | Abierto | — |
 | SEG-10 | Seguridad | Servidor de desarrollo Werkzeug en ejecución normal (127.0.0.1). | Abierto | — |
@@ -87,7 +87,6 @@ De 105 hallazgos, 73 están resueltos en la rama con prueba o verificación; 32 
 
 - **Operadores:** el riesgo de la etapa (aceptación) sigue abierto. Falta la prueba de tareas con el equipo y la sesión guiada de GUI. Por eso la ventana principal sigue siendo opcional (`ui.shell`, por defecto `false`).
 - **Escalado real a 150 % y 200 %:** solo se ha medido el tamaño lógico offscreen (R-118). Falta verlo en pantallas reales con esos factores.
-- **Trayectoria ENU** (Documento 8 §5.3): no implementada; la vista 3D sigue con longitud, tiempo y latitud. Es la capa 3 que quedó de la Etapa 3.
 - **Cámaras como módulo propio:** siguen dentro de Trayectoria, con el modo foco y el PiP de antes.
 - **Docks y segundo monitor:** no implementados.
 - **i18n (UI-11):** los textos están en español, pero no pasan por `tr()` (1 llamada en `Source_Files`) ni hay archivos `.ts`. **Después:** los botones y diálogos de Qt salen en español con su traducción (R-178); `tr()` y archivos `.ts` siguen sin hacer, y no hacen falta mientras la interfaz sea solo en español.
@@ -134,3 +133,10 @@ De 105 hallazgos, 73 están resueltos en la rama con prueba o verificación; 32 
 
 - Adquirir con el simulador en el paquete instalado (TC-DIST-03): en Windows Sandbox no hay puerto serie.
 - Los avisos como errores en Linux (la CI de Linux compila sin `-Werror` todavía).
+
+### 15. Ventana «Trayectoria 3D y cámaras» (2026-12-06)
+
+- Con las 4 cámaras reales: los fps y la resolución se han probado con frames sintéticos, no con ffmpeg y video de las cámaras.
+- El origen es la primera posición válida de la sesión, no un punto de lanzamiento confirmado: si esa primera posición es errónea, todo el recorrido se desplaza.
+- La vertical sigue siendo el tiempo, como estaba; usar la altura (la «U» de ENU) cambiaría lo que muestra la vista y queda a decisión del equipo.
+- Al cambiar el tamaño de la vista 3D se recalcula el zoom y se pierde el de la rueda del ratón.

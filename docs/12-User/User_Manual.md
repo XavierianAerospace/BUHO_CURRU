@@ -94,9 +94,16 @@ Atajos: `Ctrl+R` grabar, `Ctrl+O` reproducir, `F5` recepción, `Ctrl+Q` salir.
 
 ### Trayectoria («Pantalla 3D»)
 
-La trayectoria en 3D (longitud, tiempo y latitud) y las 4 cámaras. Clic en una cámara para ampliarla; las
-miniaturas (imagen en imagen) se arrastran y el clic derecho ofrece posiciones rápidas. Una cámara sin imagen
-muestra «✖ SIN VIDEO».
+Las 4 cámaras a la izquierda y la trayectoria en 3D a la derecha.
+
+- **Trayectoria**: Este y Norte en metros desde la primera posición válida de la sesión (con la misma escala en
+  los dos ejes) y el tiempo en segundos en vertical. Arrastrar con el botón derecho la gira; la rueda acerca y
+  aleja; un clic en un punto muestra su posición y su tiempo. **Doble clic**: la trayectoria ocupa toda el área,
+  con las 4 cámaras en miniatura encima; otro doble clic vuelve a la vista normal.
+- **Cámaras**: clic en una cámara para ampliarla; las demás quedan en miniatura en un recuadro que se arrastra
+  (también desde una miniatura) y cuyo clic derecho ofrece posiciones rápidas; un clic en una miniatura cambia de
+  cámara y un clic en la ampliada vuelve a la vista normal. Cada tarjeta muestra el estado, los fps y la
+  resolución del video recibido; sin imagen durante 3 s muestra «✖ SIN VIDEO».
 
 ### Actitud
 

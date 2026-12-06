@@ -142,7 +142,7 @@ Hallazgos de la etapa que quedan abiertos o parciales: ARQ-03 (resto de ADR-0005
 | Conversor de sesiones legacy | ✅ `buho_data convert` (R-92) |
 | Exportación CSV/Parquet | ⚠️ CSV de 17 columnas ✅; Parquet ⏳: necesita una dependencia nueva (pyarrow o Apache Arrow) y su descarga, que requieren autorización |
 | Eje temporal real en las gráficas | ✅ ventana 2D y vista 3D (R-97) |
-| Capa 3 (vista): `unwrap`, ENU local, decimación | ⏳ solo el eje de tiempo; el resto encaja con la Etapa 4 (interfaz) |
+| Capa 3 (vista): `unwrap`, ENU local, decimación | ⚠️ eje de tiempo; Este y Norte en metros desde el 2026-12-06 (R-184); decimación de la trayectoria en la Etapa 5 (REN-03) |
 
 Hallazgos de la etapa resueltos en la rama: DAT-13, DAT-14 (falta verlo en la CI de GitHub), DAT-15, DAT-16, DAT-18 (la sesión del contrato v1 y la de disco aún no comparten identificador), DAT-19 y REN-06 (falta la sesión guiada). Riesgo de la etapa sin cerrar: **validar las reglas con sesiones reales de vuelo o de banco [PENDIENTE: obtenerlas]**.
 
@@ -172,7 +172,7 @@ Hallazgos de la etapa resueltos en la rama: DAT-13, DAT-14 (falta verlo en la CI
 |---|---|
 | Tokens → QSS | ✅ `Theme`: paleta clara y oscura, QSS generada, contraste medido (R-109, R-110) |
 | Componentes | ✅ `ChartPanel` (insignia de alerta, tema), `AlertBanner`, tarjetas y estados por propiedades de la QSS, `AttitudeIndicator`. No se crearon clases `MetricCard`, `StatusPill` ni `CameraTile`: son estilos (`role`, `level`) sobre los widgets que ya había |
-| Módulos | ✅ Operación, Trayectoria, Actitud, Visores (visor FRECCIA_XAE y mapa), Sesiones, Configuración y Diagnóstico. ⏳ Cámaras sigue dentro de Trayectoria; Trayectoria ENU sin implementar; Mapa en su ventana (ADR-0005) |
+| Módulos | ✅ Operación, Trayectoria, Actitud, Visores (visor FRECCIA_XAE y mapa), Sesiones, Configuración y Diagnóstico. ⏳ Cámaras sigue dentro de Trayectoria (decisión del equipo); Trayectoria con Este y Norte en metros desde el 2026-12-06 (R-184), con el tiempo en vertical; Mapa en su ventana (ADR-0005) |
 | Atajos | ✅ `Ctrl+R`, `Ctrl+O`, `F5`, `Ctrl+Q`, `F11`, `F1`, `Ctrl+1…7`, `Espacio` en las gráficas |
 | Tema claro/oscuro | ✅ conmutador en la cabecera y en Configuración; se guarda en `ui.theme` (no en `QSettings`: el resto de la configuración ya está en ese archivo) |
 | i18n | ⏳ textos en español, sin `tr()` ni `.ts` (UI-11) |

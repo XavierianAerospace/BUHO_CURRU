@@ -9,7 +9,7 @@
 | **Contrato v1** | Formato de mensaje versionado propuesto para clientes externos (ICD §5). |
 | **CWD** | Directorio de trabajo del proceso. Las rutas actuales dependen de él (ARQ-04). |
 | **DataTopic** | *Singleton* C++ que reenvía cada muestra limpia a las vistas (señal) y a clientes TCP (puerto 5000). |
-| **ENU** | Sistema local Este-Norte-Arriba en metros respecto al punto de lanzamiento; propuesto para la vista de trayectoria. |
+| **ENU** | Sistema local Este-Norte-Arriba en metros respecto a un origen. La vista de trayectoria usa Este y Norte respecto a la primera posición válida de la sesión (`LocalTangentPlane`); la vertical es el tiempo. |
 | **Euler ZYX** | Convención aeroespacial yaw→pitch→roll (R = Rz·Ry·Rx). El visor Python aplica la inversa (COD-02). |
 | **FRECCIA_XAE** | Nombre del visor Python empaquetado y prefijo de títulos de ventana. |
 | **BUHO_CURRU_XAE_003** | Nombre del ejecutable C++ (target de CMake) desde la versión 2.0.0: BUHO_CURRU (la estación de tierra), XAE (el decodificador y visor) y 003 (tercera aplicación del Semillero XavierianAerospace). |
@@ -23,7 +23,7 @@
 | **Monolito modular** | Un solo proceso con módulos (bibliotecas) de límites explícitos. |
 | **Null Island** | Coordenada (0°, 0°); aparece cuando la limpieza sustituye posiciones inválidas por 0. |
 | **Perfil** | Conjunto de valores de configuración por modalidad (`desktop`, `docker`) o por sitio (p. ej. "Bogotá 2600 m"). |
-| **PiP** | *Picture-in-Picture*: miniaturas de cámaras sobre la vista maximizada. |
+| **PiP** | *Picture-in-Picture*: miniaturas de cámaras sobre la cámara ampliada (en un recuadro que se arrastra) o encima de la trayectoria a pantalla completa (en una franja). |
 | **Puertos y adaptadores (hexagonal)** | Interfaces del núcleo (puertos) implementadas por tecnologías concretas (adaptadores). |
 | **REC** | Grabación manual iniciada con "● Grabar" (archivo `rec_*.csv`). |
 | **Sesión (CSV de sesión)** | Archivo `clean_session_*.csv` creado automáticamente al recibir la primera muestra; único formato que "Ver antiguos" puede reproducir. |

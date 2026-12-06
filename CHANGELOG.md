@@ -30,6 +30,13 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
 - Corregido: el ángulo de ataque del visor congelado no dibujaba ni con GPU; el visor se reabría solo al cerrarlo.
 - El servidor del mapa usa waitress (SEG-10). Modelo de amenazas, matriz de permisos y política de versiones.
 
+### Ventana «Trayectoria 3D y cámaras» (2026-12-06)
+- Misma división y mismas herramientas; la trayectoria pasa a Este y Norte en metros con la misma escala (antes,
+  grados de longitud y latitud) y se ve desde arriba con los rótulos legibles.
+- Corregido: el doble clic en la trayectoria no hacía nada; arrastrar una miniatura cambiaba de cámara; el
+  recuadro de miniaturas tapaba los botones de la barra; tras «Reiniciar» la trayectoria cambiaba de color.
+- Las tarjetas de cámara muestran fps y resolución medidos (antes, «Calidad: --%» fijo).
+
 ### Actualización, cierre forzado, idioma y Linux (2026-12-06)
 - Corregido: actualizar desde 0.6.0 dejaba el ejecutable antiguo y un acceso que lo abría.
 - Corregido: TileServer-GL quedaba vivo tras un cierre forzado de la aplicación.
