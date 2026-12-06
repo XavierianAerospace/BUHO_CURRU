@@ -70,6 +70,12 @@ if(BUHO_VIEWER_DIST_DIR)
     install(DIRECTORY "${BUHO_VIEWER_DIST_DIR}/" DESTINATION viewers/XAE_003_Visor)
 endif()
 
+# --- Perfiles de configuración (--profile <nombre>) ---------------------------------
+# La aplicación los busca en <carpeta del ejecutable>/config/profiles. mision_orbital:
+# admite las alturas y velocidades de la misión simulada (tools/serial_simulator.py
+# --mission orbital), que con las reglas normales se marcarían inválidas.
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/config/profiles/" DESTINATION config/profiles)
+
 # --- Servidor del mapa 3D (PyWindow) -------------------------------------------------
 # El visor lo arranca sin ventana (PyWindow/main.py --headless): página Cesium,
 # Flask/waitress y TileServer-GL con el .mbtiles (del Escritorio por defecto).

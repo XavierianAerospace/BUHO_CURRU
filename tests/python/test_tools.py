@@ -117,3 +117,38 @@ def test_subscriber_reassembles_split_lines(subscriber, loopback_server):
     thread.start()
     assert subscriber.collect(host, port) == [payload.decode().strip()]
     thread.join(5)
+
+
+def test_orbital_mission_goes_round_twice_and_lands_where_it_took_off(simulator):
+    """--mission orbital: Javeriana, 400 km, dos vueltas y aterrizaje en el mismo sitio."""
+    log = []
+    lines = list(simulator.generate_mission_lines(seed=1, log=log.append))
+    rows = [line.strip().split(",") for line in lines]
+    assert all(line.endswith("\r\n") and len(r) == 17 for line, r in zip(lines, rows))
+    assert rows[0][:2] == ["4.6286000", "-74.0646000"] and rows[-1][:2] == ["4.6286000", "-74.0646000"]
+    alts = [float(r[14]) for r in rows]
+    assert max(alts) == pytest.approx(400000, abs=5) and abs(alts[-1]) <= 1.0
+    assert log == ["Cuenta regresiva en la Javeriana", "Despegue", "Inserción en órbita: 400 km, 7,67 km/s",
+                   "Vuelta 1 completada", "Encendido de reentrada", "Vuelta 2 completada", "Aterrizaje en la Javeriana"]
+    # Unos 8 minutos a 5 tramas por segundo con las velocidades por defecto.
+    assert 2000 < len(rows) < 2800
+    # Dentro de los rangos que admite el perfil mision_orbital (y de los normales, salvo la altura).
+    assert all(0.1 <= float(r[15]) <= 2000 and -50 <= float(r[16]) <= 85 for r in rows)
+    assert all(-90 <= float(r[0]) <= 90 and -180 <= float(r[1]) <= 180 for r in rows)
+    # Pasa por el hemisferio sur (inclinación de 51,6°).
+    assert min(float(r[0]) for r in rows) < -50
+
+
+def test_orbital_profile_only_relaxes_known_quality_keys():
+    import json
+
+    defaults = json.loads((REPO / "config" / "defaults.json").read_text(encoding="utf-8"))
+    profile = json.loads((REPO / "config" / "profiles" / "mision_orbital.json").read_text(encoding="utf-8"))
+    assert profile["version"] == 1 and set(profile) == {"version", "quality"}
+    fields = defaults["quality"]["fields"]
+    for name, rules in profile["quality"]["fields"].items():
+        assert name in fields, name
+        for key, value in rules.items():
+            kind = lambda v: "número" if isinstance(v, (int, float)) else type(v).__name__  # noqa: E731
+            assert kind(value) == kind(fields[name][key]), (name, key)   # JSON: 400 y 0.05 son números
+    assert profile["quality"]["fields"]["alt_rel_m"]["range"][1] >= 400000

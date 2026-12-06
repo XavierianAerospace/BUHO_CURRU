@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "quality": {
+    "fields": {
+      "alt_rel_m": { "range": [-50000, 1000000], "maxRate": 100000 },
+      "lat": { "maxRate": 400 },
+      "lon": { "maxRate": 400 },
+      "press_hpa": { "maxRate": 1000 },
+      "temp_c": { "maxRate": 100 }
+    }
+  }
+}

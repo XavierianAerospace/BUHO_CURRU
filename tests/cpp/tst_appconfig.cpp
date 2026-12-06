@@ -176,6 +176,24 @@ private slots:
         QCOMPARE(withArgs.topicPort(), quint16(5004));     // los argumentos ganan a todo
     }
 
+    // Perfil del repositorio para la misión orbital simulada: carga sin avisos,
+    // admite 400 km de altura y deja intacto lo demás de las reglas.
+    void orbitalMissionProfileLoads()
+    {
+        AppConfig::LoadRequest request;
+        request.profile = "mision_orbital";
+        request.profileDirs = {QStringLiteral(BUHO_SOURCE_DIR "/config/profiles")};
+        request.environment = emptyEnvironment();
+        QStringList warnings;
+        const AppConfig config = AppConfig::load(request, &warnings);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        const QJsonArray range = config.value("quality.fields.alt_rel_m.range").toArray();
+        QCOMPARE(range.at(1).toDouble(), 1000000.0);
+        QCOMPARE(config.value("quality.fields.alt_rel_m.spikeFloor").toDouble(), 0.5);   // sin tocar
+        QCOMPARE(config.value("quality.fields.sats.range").toArray().at(1).toDouble(), 100.0);
+        QVERIFY(config.sourceOf("quality.fields.alt_rel_m.range").startsWith("perfil mision_orbital"));
+    }
+
     void missingProfileIsReported()
     {
         AppConfig::LoadRequest request;

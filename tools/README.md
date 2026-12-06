@@ -49,6 +49,14 @@ simulador genera lo mismo que el original):
 python tools/serial_simulator.py --port COM5 --radius 0.005 --climb 40
 ```
 
+Misión orbital completa «a lo SpaceX» (despegue desde la Javeriana, órbita de 400 km, dos vueltas y aterrizaje en
+el mismo sitio; unos 8 minutos). Para verla entera, abra la aplicación con `--profile mision_orbital`, que admite
+esa altura (con las reglas normales, por encima de 50 km la altura se marca inválida y no se dibuja):
+
+```powershell
+python tools/serial_simulator.py --port COM4 --mission orbital
+```
+
 Cámara del computador en las 4 tarjetas de cámara (necesita ffmpeg con libx264; `--list` muestra las cámaras):
 
 ```powershell
