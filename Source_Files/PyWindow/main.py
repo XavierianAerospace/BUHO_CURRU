@@ -233,6 +233,68 @@ def resolve_tileserver_command():
     )
 
 
+_CHILD_JOBS = []   # Job Objects vivos mientras viva este proceso
+
+
+def popen_bound_to_this_process(command_line, **kwargs):
+    """subprocess.Popen cuyo árbol muere con este proceso, también si lo matan.
+
+    En Windows el proceso arranca suspendido, entra en un Job Object con
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE y solo entonces se reanuda: ni el node.exe
+    que lanza cmd /c tileserver-gl.cmd puede escaparse. Cuando este Python termina
+    de cualquier forma, Windows cierra el Job y mata lo que quede. Hacía falta con
+    el Python de Microsoft Store, cuyos hijos salen del Job Object de la aplicación:
+    tras un cierre forzado, TileServer-GL quedaba vivo (Test_Results R-177).
+    En otros sistemas, Popen sin más."""
+    if os.name != "nt":
+        return subprocess.Popen(command_line, **kwargs)
+    import ctypes
+    from ctypes import wintypes
+
+    class BasicLimits(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class IoCounters(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_uint64) for name in (
+            "ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
+            "ReadTransferCount", "WriteTransferCount", "OtherTransferCount")]
+
+    class ExtendedLimits(ctypes.Structure):
+        _fields_ = [("BasicLimitInformation", BasicLimits), ("IoInfo", IoCounters),
+                    ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    ntdll = ctypes.WinDLL("ntdll")
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.CreateJobObjectW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p)
+    kernel32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+    kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    ntdll.NtResumeProcess.argtypes = (wintypes.HANDLE,)
+
+    kwargs["creationflags"] = kwargs.get("creationflags", 0) | 0x00000004   # CREATE_SUSPENDED
+    process = subprocess.Popen(command_line, **kwargs)
+    handle = wintypes.HANDLE(int(process._handle))
+    job = kernel32.CreateJobObjectW(None, None)
+    bound = False
+    if job:
+        limits = ExtendedLimits()
+        limits.BasicLimitInformation.LimitFlags = 0x00002000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if (kernel32.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+                and kernel32.AssignProcessToJobObject(job, handle)):
+            _CHILD_JOBS.append(job)   # el identificador se cierra al terminar este proceso
+            bound = True
+    ntdll.NtResumeProcess(handle)
+    if not bound:
+        print(f"Aviso: {command_line[0]} no se pudo atar a este proceso (error {ctypes.get_last_error()}); "
+              "si se cierra de golpe podría quedar vivo.")
+    return process
+
+
 def build_tileserver_env():
     env = os.environ.copy()
     extra_paths = []
@@ -315,7 +377,7 @@ def run_tileserver(base_dir, mbtiles_path):
         creationflags = subprocess.CREATE_NO_WINDOW
 
     with log_path.open("w", encoding="utf-8") as log_file:
-        process = subprocess.Popen(
+        process = popen_bound_to_this_process(
             command_line,
             cwd=base_dir,
             stdout=log_file,
