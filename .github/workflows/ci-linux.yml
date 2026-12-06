@@ -86,7 +86,11 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           QT_QPA_PLATFORM: offscreen
+        # install-qt-action apunta LD_LIBRARY_PATH y QT_PLUGIN_PATH al Qt 6.7.3 de la
+        # aplicación; PyQt6 trae su propio Qt 6.11 y, con ellas, cargaba el 6.7.3
+        # («undefined symbol … Qt_6_PRIVATE_API»). Aquí se vacían.
         run: |
+          unset LD_LIBRARY_PATH QT_PLUGIN_PATH QML2_IMPORT_PATH
           python -m pip install --disable-pip-version-check -r tests/python/requirements.txt
           python -m pytest tests/python --junitxml=out/build/ci-linux/test-results/pytest.xml
 
