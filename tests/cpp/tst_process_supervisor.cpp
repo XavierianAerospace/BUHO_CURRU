@@ -185,7 +185,7 @@ private slots:
     {
         ProcessSupervisor sup;
         QSignalSpy finished(&sup, &ProcessSupervisor::finished);
-        sup.start(probe("p", {"--sleep", "60000"}));
+        sup.start(probe("p", {"--stubborn", "60000"}));   // no atiende terminate(): hay que matarlo
         QTRY_COMPARE(int(sup.state("p")), int(ProcessSupervisor::Running));
         const qint64 pid = sup.processId("p");
         QElapsedTimer t;

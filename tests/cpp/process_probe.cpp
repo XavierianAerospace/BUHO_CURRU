@@ -22,6 +22,7 @@
 #include <QThread>
 #include <QTimer>
 
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 
@@ -49,6 +50,15 @@ int main(int argc, char** argv)
     const QString self = QCoreApplication::applicationFilePath();
 
     if (mode == "--sleep") {
+        QThread::msleep(value.toULong());
+        return 0;
+    }
+    // Como --sleep, pero sin atender la petición de cierre: en Windows un proceso
+    // de consola ya no la atiende; en Linux, terminate() es SIGTERM y lo terminaría.
+    if (mode == "--stubborn") {
+#ifndef Q_OS_WIN
+        std::signal(SIGTERM, SIG_IGN);
+#endif
         QThread::msleep(value.toULong());
         return 0;
     }

@@ -225,6 +225,9 @@ private slots:
         QVERIFY(ws.isValid());
         TelemetryBus bus;
         SensorManager manager(&bus);
+        // El puerto por defecto es COM3 en Windows y /dev/pts/3 en Linux: se fija para
+        // que la referencia sea la misma en los dos (CI de Linux, TC-REG-02).
+        manager.setSerialDefaults(QStringLiteral("COM3"), 115200);
         WindowManager windows;
         windows.setSensorManager(&manager);
         Widget dashboard(&windows);

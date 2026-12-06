@@ -94,14 +94,24 @@ private slots:
     // PATH (antes, cualquier ffmpeg.exe de una carpeta del PATH lo suplantaba).
     void ffmpegNextToTheAppWinsOverThePath()
     {
-        const QString bundled = QDir(QCoreApplication::applicationDirPath()).filePath("ffmpeg.exe");
+#ifdef Q_OS_WIN
+        const QString exeName = QStringLiteral("ffmpeg.exe");
+#else
+        const QString exeName = QStringLiteral("ffmpeg");
+#endif
+        const QString bundled = QDir(QCoreApplication::applicationDirPath()).filePath(exeName);
         if (QFileInfo::exists(bundled))
-            QSKIP("Ya hay un ffmpeg.exe junto al ejecutable de la prueba");
+            QSKIP("Ya hay un ffmpeg junto al ejecutable de la prueba");
         QTemporaryDir dir;
-        const QString onPath = dir.filePath("ffmpeg.exe");
-        QFile(onPath).open(QIODevice::WriteOnly);
+        const QString onPath = dir.filePath(exeName);
+        {
+            QFile f(onPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+        }
+        // Fuera de Windows, findExecutable solo acepta archivos ejecutables.
+        QFile::setPermissions(onPath, QFile::permissions(onPath) | QFileDevice::ExeOwner | QFileDevice::ExeUser);
         const QByteArray oldPath = qgetenv("PATH");
-        qputenv("PATH", QDir::toNativeSeparators(dir.path()).toLocal8Bit() + ";" + oldPath);
+        qputenv("PATH", QDir::toNativeSeparators(dir.path()).toLocal8Bit() + QDir::listSeparator().toLatin1() + oldPath);
         // Limpieza aunque falle una comprobación (un QCOMPARE sale de la función):
         // un ffmpeg.exe vacío junto al ejecutable rompería el video de este árbol.
         const auto cleanup = qScopeGuard([&] {
@@ -114,6 +124,7 @@ private slots:
             QFile f(bundled);
             QVERIFY(f.open(QIODevice::WriteOnly));
         }
+        QFile::setPermissions(bundled, QFile::permissions(bundled) | QFileDevice::ExeOwner | QFileDevice::ExeUser);
         QCOMPARE(VideoManager(0, QString()).findFfmpegExecutable(), bundled);   // junto a la aplicación, antes
         const QString configured = dir.filePath("elegido.exe");
         QFile(configured).open(QIODevice::WriteOnly);

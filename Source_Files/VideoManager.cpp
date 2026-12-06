@@ -126,8 +126,15 @@ QString VideoManager::findFfmpegExecutable() const {
 
     // SEG-06: el que va junto a la aplicación antes que el del PATH (antes era
     // al revés: cualquier ffmpeg.exe de una carpeta del PATH lo suplantaba).
+    // En Windows ffmpeg.exe; en otros sistemas, ffmpeg (antes se buscaba ffmpeg.exe
+    // también en Linux, donde nunca existe: visto en la CI de Linux).
+#ifdef Q_OS_WIN
+    const QString exeName = QStringLiteral("ffmpeg.exe");
+#else
+    const QString exeName = QStringLiteral("ffmpeg");
+#endif
     const QString appDir = QCoreApplication::applicationDirPath();
-    for (const QString& bundled : {QDir(appDir).filePath("ffmpeg.exe"), QDir(appDir).filePath("ffmpeg/bin/ffmpeg.exe")}) {
+    for (const QString& bundled : {QDir(appDir).filePath(exeName), QDir(appDir).filePath("ffmpeg/bin/" + exeName)}) {
         if (QFileInfo::exists(bundled))
             return bundled;
     }
