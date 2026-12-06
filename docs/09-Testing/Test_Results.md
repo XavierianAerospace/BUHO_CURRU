@@ -511,6 +511,11 @@ XAE_003_Telemetry; un instalador limpio y una copia en el Escritorio.
 
 **Pendiente de validación:**
 
+- **Hecho después** (R-194): el mapa 3D del paquete.
 - Actualizar sobre una instalación 2.0.0 con el nombre anterior (`BUHO_CURRU_XAE_003`): las reglas de `upgrade.iss` están probadas en la actualización desde 0.6.0 (R-176), no con estos nombres.
 - La firma del instalador: sin certificado, Smart App Control lo bloquea en los equipos que lo tienen activado (en este equipo está apagado).
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-194 | Mapa 3D con la versión portable, en este equipo (pedido del equipo: el `.mbtiles` está en el Escritorio por su tamaño) | **Fallo encontrado y corregido**: el paquete no traía el servidor del mapa (`PyWindow`) y el visor mostraba «No se encontró el mapa offline (PyWindow/main.py)». Ahora va en `<app>/PyWindow` (unos 10 MB) y la aplicación toma el `.mbtiles` del Escritorio real del usuario (`QStandardPaths::DesktopLocation`; primero `maptiler-osm-2020-02-10-v3.11-planet.mbtiles`, si no el primero) y se lo pasa al servidor; `map.mbtiles` manda si está. El autodiagnóstico lo informa («Mapa 3D (servidor)», «Mapa 3D (.mbtiles)») y su línea de versión dice XAE_003_Telemetry. Con el paquete nuevo (`782edee`): el mapa carga con las teselas del archivo de 69,9 GB del Escritorio; al cerrar no queda ningún proceso. Necesita Python con Flask y TileServer-GL en el equipo (aquí están). No se repitió la prueba en Windows Sandbox (sin Python ni TileServer-GL allí el mapa no puede cargar) | ✅ |
 

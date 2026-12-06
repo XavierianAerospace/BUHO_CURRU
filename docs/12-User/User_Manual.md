@@ -166,8 +166,9 @@ lo quita. La lista completa está en Diagnóstico. Qué significa cada aviso y q
 
 - Calibrar el acelerómetro o el giroscopio (las opciones existen pero no hacen nada; están ocultas).
 - Mostrar el mapa o el modelo 3D dentro de la propia aplicación: van en la ventana del visor de mapa 3D y ángulo de ataque.
-- El mapa 3D necesita Python con Flask, el servidor de teselas (TileServer-GL) y el archivo del mapa, que no
-  vienen en el instalador. Sin ellos el visor se abre igual: el ángulo de ataque funciona y en el lugar del mapa
+- El mapa 3D necesita Python con Flask y el servidor de teselas (TileServer-GL), que no vienen en el
+  instalador, y el archivo del mapa (`.mbtiles`, decenas de GB): la aplicación lo busca en el **Escritorio**, así
+  que basta con dejarlo ahí (otra ubicación: clave `map.mbtiles`). Sin ellos el visor se abre igual: el ángulo de ataque funciona y en el lugar del mapa
   explica qué falta. Si el mapa ya está en marcha en otro sitio (por ejemplo, en los contenedores de
   `deployment/docker`), indique su dirección en la clave `map.url`.
 - No hay mapa 2D: no va en esta aplicación (decisión del equipo, 2026-12-05).

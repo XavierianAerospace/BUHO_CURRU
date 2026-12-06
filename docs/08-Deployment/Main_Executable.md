@@ -13,11 +13,13 @@
 | `SHA256SUMS.txt` | SHA-256 de los dos; compruébelo con `Get-FileHash <archivo> -Algorithm SHA256` |
 
 Contenido: `XAE_003_Telemetry.exe` con las bibliotecas de Qt y del compilador, `buho_data.exe` (herramienta de datos),
-`viewers\XAE_003_Visor\` (visor del mapa 3D y el ángulo de ataque, con su propio Python) y `licenses\` (avisos de terceros y el
-SBOM con el SHA-256 de cada archivo).
+`viewers\XAE_003_Visor\` (visor del mapa 3D y el ángulo de ataque, con su propio Python), `PyWindow\` (el servidor
+del mapa 3D, desde el 2026-12-06) y `licenses\` (avisos de terceros y el SBOM con el SHA-256 de cada archivo).
 
-**No incluye** ffmpeg (necesario para el video) ni el servidor del mapa 3D (Python con Flask, TileServer-GL y el
-archivo `.mbtiles`). Sin él, el visor se abre con el ángulo de ataque y explica qué falta en el lugar del mapa. Ver §6.
+**No incluye** ffmpeg (necesario para el video) ni lo que usa el servidor del mapa: Python con sus dependencias
+(`PyWindow\requirements.txt`), TileServer-GL y el archivo `.mbtiles` (decenas de GB). La aplicación toma el
+`.mbtiles` del **Escritorio** (o el de la clave `map.mbtiles`). Sin todo ello, el visor se abre con el ángulo de
+ataque y explica qué falta en el lugar del mapa; el autodiagnóstico (`--self-test`) lo indica en «Mapa 3D». Ver §6.
 
 ## 2. Requisitos
 
