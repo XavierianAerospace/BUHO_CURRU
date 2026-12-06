@@ -264,6 +264,24 @@ else()
     set_tests_properties(tst_main_shell PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
+# Ventana «Trayectoria 3D y cámaras»: métricas medidas de las cámaras, imagen
+# en imagen, coordenadas en metros y trayectoria a pantalla completa. Lo que
+# necesita OpenGL (la vista 3D) se omite offscreen.
+buho_add_qtest(tst_trajectory_window
+    SOURCES
+        cpp/tst_trajectory_window.cpp
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_trajectory_window PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+if(WIN32)
+    set_tests_properties(tst_trajectory_window PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=${BUHO_SYSTEM_FONTS}")
+else()
+    set_tests_properties(tst_trajectory_window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 # Video con contrapresión (Etapa 5, REN-05): buzón «el último frame gana»; la
 # medición con 4 flujos reales de ffmpeg es opcional (BUHO_VIDEO_BENCH=1).
 buho_add_qtest(tst_video_mailbox

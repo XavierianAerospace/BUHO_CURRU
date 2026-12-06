@@ -10,10 +10,17 @@ CameraWidget::CameraWidget(const QString& cameraName, QWidget* parent)
 
     setupUI();
     setCursor(Qt::PointingHandCursor);
+    setToolTip("Clic para ampliar esta cámara; otro clic vuelve a la vista con todas.");
+    m_clock.start();
 
     m_watchdogTimer = new QTimer(this);
     m_watchdogTimer->setInterval(3000);
     connect(m_watchdogTimer, &QTimer::timeout, this, &CameraWidget::handleTimeout);
+
+    // Los fps se recalculan una vez por segundo (no con cada frame).
+    m_statsTimer = new QTimer(this);
+    m_statsTimer->setInterval(1000);
+    connect(m_statsTimer, &QTimer::timeout, this, &CameraWidget::updateStats);
 
     handleTimeout();
 }
@@ -33,15 +40,18 @@ void CameraWidget::setupUI() {
     m_telemetryFrame->setProperty("role", "card");
     QGridLayout* teleLayout = new QGridLayout(m_telemetryFrame);
 
-    m_labelImgQuality = new QLabel("Calidad Imagen: --%", m_telemetryFrame);
-    m_labelSignalQuality = new QLabel("Calidad Señal: --%", m_telemetryFrame);
+    m_labelFps = new QLabel("Video: -- fps", m_telemetryFrame);
+    m_labelFps->setObjectName("cameraFps");
+    m_labelResolution = new QLabel("Resolución: --", m_telemetryFrame);
+    m_labelResolution->setObjectName("cameraResolution");
     m_labelStatus = new QLabel("✖ Estado: DESCONECTADO", m_telemetryFrame);
+    m_labelStatus->setObjectName("cameraStatus");
     m_labelStatus->setProperty("level", "crit");
 
     teleLayout->addWidget(new QLabel("CAM: " + m_cameraName), 0, 0);
     teleLayout->addWidget(m_labelStatus, 0, 1);
-    teleLayout->addWidget(m_labelImgQuality, 1, 0);
-    teleLayout->addWidget(m_labelSignalQuality, 1, 1);
+    teleLayout->addWidget(m_labelFps, 1, 0);
+    teleLayout->addWidget(m_labelResolution, 1, 1);
 
     mainLayout->addWidget(m_telemetryFrame);
 
@@ -49,6 +59,15 @@ void CameraWidget::setupUI() {
     m_overlayLabel->setAlignment(Qt::AlignCenter);
     m_overlayLabel->setStyleSheet("background-color: rgba(248, 81, 73, 70); color: white; font-size: 15pt; font-weight: bold; border: 2px solid #F85149;");
     m_overlayLabel->setVisible(false);
+    // El aviso cubre siempre la imagen, también cuando cambia de tamaño sin que
+    // cambie la tarjeta (al pasar a miniatura cambian los márgenes).
+    m_videoRenderer->installEventFilter(this);
+}
+
+bool CameraWidget::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_videoRenderer && event->type() == QEvent::Resize)
+        m_overlayLabel->setGeometry(m_videoRenderer->rect());
+    return QWidget::eventFilter(watched, event);
 }
 
 void CameraWidget::paintEvent(QPaintEvent* event) {
@@ -65,15 +84,18 @@ void CameraWidget::resizeEvent(QResizeEvent* event) {
     m_overlayLabel->setGeometry(m_videoRenderer->rect());
 }
 
+// El clic cuenta al soltar dentro de la tarjeta, como un botón: así un
+// arrastre que empieza en una miniatura mueve el recuadro y no cambia de cámara.
 void CameraWidget::mousePressEvent(QMouseEvent* event) {
-    Q_UNUSED(event);
-    emit clicked(this);
+    m_pressed = event->button() == Qt::LeftButton;
+    event->accept();
 }
 
-void CameraWidget::updateTelemetry(float imgQuality, float signalQuality) {
-    m_labelImgQuality->setText(QString("Calidad Imagen: %1%").arg(imgQuality, 0, 'f', 1));
-    m_labelSignalQuality->setText(QString("Calidad Señal: %1%").arg(signalQuality, 0, 'f', 1));
-
+void CameraWidget::mouseReleaseEvent(QMouseEvent* event) {
+    const bool wasPressed = m_pressed;
+    m_pressed = false;
+    if (wasPressed && event->button() == Qt::LeftButton && rect().contains(event->position().toPoint()))
+        emit clicked(this);
 }
 
 void CameraWidget::setFrame(const QImage& frame) {
@@ -84,6 +106,24 @@ void CameraWidget::setFrame(const QImage& frame) {
 
     m_videoRenderer->updateFrame(frame);
     m_watchdogTimer->start();
+
+    m_frameTimes.append(m_clock.elapsed());
+    if (frame.size() != m_lastFrameSize) {
+        m_lastFrameSize = frame.size();
+        m_labelResolution->setText(QString("Resolución: %1×%2").arg(frame.width()).arg(frame.height()));
+    }
+    if (!m_statsTimer->isActive()) {
+        updateStats();
+        m_statsTimer->start();
+    }
+}
+
+// Frames recibidos en el último segundo.
+void CameraWidget::updateStats() {
+    const qint64 now = m_clock.elapsed();
+    while (!m_frameTimes.isEmpty() && now - m_frameTimes.constFirst() > 1000)
+        m_frameTimes.removeFirst();
+    m_labelFps->setText(QString("Video: %1 fps").arg(m_frameTimes.size()));
 }
 
 void CameraWidget::setConnectionStatus(bool connected) {
@@ -120,8 +160,11 @@ void CameraWidget::handleTimeout() {
     m_labelStatus->setProperty("level", "crit");
     m_labelStatus->style()->unpolish(m_labelStatus);
     m_labelStatus->style()->polish(m_labelStatus);
-    m_labelImgQuality->setText("Calidad Imagen: --%");
-    m_labelSignalQuality->setText("Calidad Señal: --%");
+    m_statsTimer->stop();
+    m_frameTimes.clear();
+    m_lastFrameSize = QSize();
+    m_labelFps->setText("Video: -- fps");
+    m_labelResolution->setText("Resolución: --");
     update();
 }
 

@@ -2,6 +2,7 @@
 // para dibujar que conserva los extremos reales y trayectoria 3D incremental.
 #include "core/view/SeriesBuffer.h"
 #include "core/view/TrajectoryBuffer.h"
+#include "core/view/LocalTangentPlane.h"
 
 #include <QElapsedTimer>
 #include <QSet>
@@ -241,6 +242,48 @@ private slots:
         QCOMPARE(tr.trail().constLast().x, float(n - 1));
         QVERIFY(compactions <= 12);
         QCOMPARE(tr.received(), quint64(n));
+    }
+    // Trayectoria en metros (Documento 8 §5.3): el origen es (0, 0, 0) y una
+    // milésima de grado mide lo que mide sobre WGS-84 en Bogotá, a 2600 m.
+    void localTangentPlaneGivesMetresFromTheOrigin()
+    {
+        const LocalTangentPlane ltp(4.65, -74.1, 2600.0);
+        const LocalTangentPlane::Enu o = ltp.toEnu(4.65, -74.1, 2600.0);
+        QVERIFY(std::abs(o.east) < 1e-6 && std::abs(o.north) < 1e-6 && std::abs(o.up) < 1e-6);
+
+        // 0,001° de longitud a 4,65° de latitud: (N(φ) + h)·cos(φ)·Δλ = 111,00 m hacia el este.
+        const LocalTangentPlane::Enu e = ltp.toEnu(4.65, -74.099, 2600.0);
+        QVERIFY2(std::abs(e.east - 111.00) < 0.02, qPrintable(QString::number(e.east, 'f', 4)));
+        QVERIFY(std::abs(e.north) < 0.01);
+
+        // 0,001° de latitud: (M(φ) + h)·Δφ = 110,63 m hacia el norte;
+        // hacia el sur, lo mismo con signo contrario.
+        const LocalTangentPlane::Enu n = ltp.toEnu(4.651, -74.1, 2600.0);
+        const LocalTangentPlane::Enu s = ltp.toEnu(4.649, -74.1, 2600.0);
+        QVERIFY2(std::abs(n.north - 110.63) < 0.02, qPrintable(QString::number(n.north, 'f', 4)));
+        QVERIFY(std::abs(n.east) < 0.01);
+        QVERIFY(std::abs(n.north + s.north) < 0.01);
+
+        // El plano es tangente: a 10 km sobre el elipsoide la Tierra «cae» d²/2R ≈ 7,8 m.
+        const LocalTangentPlane::Enu far = ltp.toEnu(4.65, -74.1 + 10000.0 / 110950.0, 2600.0);
+        QVERIFY2(std::abs(far.up + 7.8) < 0.2, qPrintable(QString::number(far.up, 'f', 3)));
+    }
+
+    // Misma escala en Este y Norte, centrada en los datos y con un ancho mínimo.
+    void horizontalAxesShareTheSameScale()
+    {
+        const HorizontalRanges r = equalScaleRanges(-50.0, 150.0, 10.0, 30.0);
+        QCOMPARE(r.eastMax - r.eastMin, r.northMax - r.northMin);
+        QCOMPARE(r.eastMin, -50.0f);
+        QCOMPARE(r.eastMax, 150.0f);
+        QCOMPARE(r.northMin, -80.0f);   // 200 m de ancho, centrado en 20 m
+        QCOMPARE(r.northMax, 120.0f);
+
+        const HorizontalRanges still = equalScaleRanges(5.0, 5.0, -2.0, -2.0, 10.0);
+        QCOMPARE(still.eastMin, 0.0f);
+        QCOMPARE(still.eastMax, 10.0f);
+        QCOMPARE(still.northMin, -7.0f);
+        QCOMPARE(still.northMax, 3.0f);
     }
 };
 

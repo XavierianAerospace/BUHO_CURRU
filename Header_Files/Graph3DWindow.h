@@ -3,6 +3,7 @@
 
 #include "Theme.h"
 #include "core/view/TrajectoryBuffer.h"
+#include "core/view/LocalTangentPlane.h"
 #include <QTimer>
 #include "core/session/Timeline.h"
 #include "SensorManager.h"
@@ -21,6 +22,9 @@
 #include <QList>
 #include <QMenu>
 #include <QAction>
+#include <QFrame>
+
+#include <optional>
 
 // Qt Data Visualization
 #include <QtDataVisualization/Q3DScatter>
@@ -34,73 +38,49 @@
 class WindowManager;
 
 // Contenedor flotante de las miniaturas de cámara (imagen en imagen): se
-// arrastra con el ratón y el clic derecho ofrece posiciones rápidas.
+// arrastra con el ratón, también desde una miniatura (un clic sin arrastrar
+// sigue cambiando de cámara), no sale del área de la ventana y el clic derecho
+// ofrece posiciones rápidas. Con la trayectoria a pantalla completa va fijo en
+// una franja encima de ella (véase Graph3DWindow::applyLayout).
 class PiPContainer : public QFrame {
     Q_OBJECT
 public:
-    explicit PiPContainer(QWidget* parent = nullptr) : QFrame(parent) {
-        setFrameShape(QFrame::NoFrame);
-        m_layout = new QHBoxLayout(this);
-        m_layout->setContentsMargins(2, 2, 2, 2);
-        m_layout->setSpacing(2);
-        setStyleSheet("background-color: rgba(0, 0, 0, 150); border: 1px solid #555; border-radius: 4px;");
-        setToolTip("Arrastra para mover. Clic derecho para posiciones rápidas.");
-    }
+    explicit PiPContainer(QWidget* parent = nullptr);
     QHBoxLayout* layout() { return m_layout; }
+    // Las miniaturas pasan sus eventos de ratón por aquí para poder arrastrar.
+    void addThumbnail(QWidget* w);
+    void clearThumbnails();
+    // Coloca el recuadro dentro del área visible (esquina superior izquierda por defecto).
+    void place(const QPoint& topLeft);
+    // En una franja del layout (trayectoria a pantalla completa): no se arrastra.
+    void setDocked(bool docked);
+    bool isDocked() const { return m_docked; }
 
 protected:
-    void mousePressEvent(QMouseEvent* event) override {
-        if (event->button() == Qt::LeftButton) {
-            m_dragging = true;
-            m_dragStart = event->globalPosition().toPoint() - frameGeometry().topLeft();
-            event->accept();
-        } else if (event->button() == Qt::RightButton) {
-            showContextMenu(event->globalPosition().toPoint());
-        }
-    }
-    void mouseMoveEvent(QMouseEvent* event) override {
-        if (m_dragging && (event->buttons() & Qt::LeftButton)) {
-            move(event->globalPosition().toPoint() - m_dragStart);
-            event->accept();
-        }
-    }
-    void mouseReleaseEvent(QMouseEvent* event) override {
-        m_dragging = false;
-        event->accept();
-    }
-
-    void showContextMenu(const QPoint& pos) {
-        QMenu menu(this);
-        menu.setStyleSheet("background-color: #333; color: white;");
-
-        QAction* tl = menu.addAction("Arriba Izquierda");
-        QAction* tr = menu.addAction("Arriba Derecha");
-        QAction* bl = menu.addAction("Abajo Izquierda");
-        QAction* br = menu.addAction("Abajo Derecha");
-
-        connect(tl, &QAction::triggered, this, [this]() { move(10, 10); });
-        connect(tr, &QAction::triggered, this, [this]() {
-            if (parentWidget()) move(parentWidget()->width() - width() - 10, 10);
-        });
-        connect(bl, &QAction::triggered, this, [this]() {
-            if (parentWidget()) move(10, parentWidget()->height() - height() - 10);
-        });
-        connect(br, &QAction::triggered, this, [this]() {
-            if (parentWidget()) move(parentWidget()->width() - width() - 10, parentWidget()->height() - height() - 10);
-        });
-
-        menu.exec(pos);
-    }
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
+    void startPress(const QPoint& globalPos);
+    bool dragTo(const QPoint& globalPos);   // true si ya es un arrastre
+    void showContextMenu(const QPoint& globalPos);
+    QPoint clamped(const QPoint& topLeft) const;
+
     QHBoxLayout* m_layout;
+    bool m_pressed = false;
     bool m_dragging = false;
-    QPoint m_dragStart;
+    bool m_docked = false;
+    QPoint m_pressGlobal;
+    QPoint m_dragOffset;
 };
 
-// Módulo Trayectoria («Pantalla 3D»): trayectoria 3D (Q3DScatter; longitud,
-// tiempo y latitud) cargada por partes desde un TrajectoryBuffer, y las cuatro
-// cámaras con modo foco e imagen en imagen.
+// Módulo Trayectoria («Pantalla 3D»): las cuatro cámaras (rejilla 2×2, modo
+// foco e imagen en imagen) a la izquierda y la trayectoria 3D a la derecha
+// (Q3DScatter): Este y Norte en metros desde la primera posición válida de la
+// sesión, con la misma escala, y el tiempo en vertical. Se carga por partes
+// desde un TrajectoryBuffer. Doble clic en la trayectoria: a pantalla completa.
 class Graph3DWindow : public QWidget {
     Q_OBJECT
 
@@ -108,6 +88,19 @@ public:
     // Etapa 2: recibe el coordinador de la aplicación por constructor (antes
     // usaba los singletons WindowManager y VideoSubsystem).
     explicit Graph3DWindow(WindowManager* windows, QWidget* parent = nullptr);
+
+    // Para las pruebas: qué ocupa la ventana y la vista 3D.
+    enum MaximizeMode { Grid, Cam1, Cam2, Cam3, Cam4, Graph3D };
+    MaximizeMode maximizeMode() const { return m_maximizeMode; }
+    Q3DScatter* scatter() const { return scatterGraph; }
+    QWidget* trajectoryContainer() const { return container3D; }
+    QWidget* camerasContainer() const { return containerGeneral2D; }
+    PiPContainer* pictureInPicture() const { return m_pipContainer; }
+    const QList<CameraWidget*>& cameras() const { return m_cameras; }
+    std::optional<LocalTangentPlane> origin() const { return m_origin; }
+    // Lo nuevo de la trayectoria se carga como mucho 10 veces por segundo; las
+    // pruebas lo fuerzan.
+    void flushTrajectory() { refreshTrajectory(); }
 
 public slots:
     void resetData();
@@ -118,7 +111,6 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    enum MaximizeMode { Grid, Cam1, Cam2, Cam3, Cam4, Graph3D };
     MaximizeMode m_maximizeMode = Grid;
 
     WindowManager* m_wm = nullptr;
@@ -132,19 +124,20 @@ private:
     QGridLayout* m_camLayout = nullptr;
 
     // === Layout principal ===
-    QGridLayout* mainLayout;
-    QWidget* m_centralWidget;
+    QGridLayout* mainLayout = nullptr;
+    QWidget* m_centralWidget = nullptr;
 
     // === Contenedores de visualización ===
-    QWidget* containerGeneral2D;
-    QWidget* container3D;
+    QWidget* containerGeneral2D = nullptr;
+    QWidget* container3D = nullptr;
     PiPContainer* m_pipContainer = nullptr;
-    
 
     // === Gráfico 3D ===
-    Q3DScatter* scatterGraph;
-    QScatter3DSeries* mainSeries;
-    QScatter3DSeries* trailSeries;
+    Q3DScatter* scatterGraph = nullptr;
+    QScatter3DSeries* mainSeries = nullptr;
+    QScatter3DSeries* trailSeries = nullptr;
+    void createSeries();
+    void fitCamera();
     // REN-03 (Etapa 5): trayectoria acotada que se añade por partes, en lugar
     // de reconstruir la serie entera con cada muestra.
     TrajectoryBuffer m_trajectory;
@@ -153,10 +146,9 @@ private:
     QTimer* m_refreshTimer = nullptr;
     void refreshTrajectory();
     Timeline m_timeline;   // eje vertical: segundos (DAT-13); antes, número de muestra
-
-
-    // === Series y ejes para gráfica 3D ===
-    QWidget* container3DModel;
+    // Origen de las coordenadas locales: la primera posición válida de la sesión.
+    std::optional<LocalTangentPlane> m_origin;
+    double m_eastMin = 0.0, m_eastMax = 0.0, m_northMin = 0.0, m_northMax = 0.0;
 
     // === Métodos ===
     void applyLayout();

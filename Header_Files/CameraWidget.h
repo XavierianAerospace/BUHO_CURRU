@@ -10,15 +10,18 @@
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
 #include <QMouseEvent>
+#include <QElapsedTimer>
+#include <QVector>
 
 // Tarjeta de una cámara en el módulo Trayectoria: la imagen (VideoRenderer,
 // OpenGL; la textura se sube solo con un frame nuevo), el estado de la
-// conexión y un vigilante que muestra «✖ SIN VIDEO» si dejan de llegar frames.
+// conexión, los fps y la resolución medidos de los frames recibidos, y un
+// vigilante que muestra «✖ SIN VIDEO» si dejan de llegar frames. Un clic
+// (al soltar, sin arrastrar) amplía la cámara.
 class CameraWidget : public QWidget {
     Q_OBJECT
 public:
     explicit CameraWidget(const QString& cameraName, QWidget* parent = nullptr);
-    void updateTelemetry(float imgQuality, float signalQuality);
     void setFrame(const QImage& frame);
     void setConnectionStatus(bool connected);
     void setCompactMode(bool compact);
@@ -30,9 +33,12 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
     void handleTimeout();
+    void updateStats();
 
 private:
     class VideoRenderer : public QOpenGLWidget, protected QOpenGLFunctions {
@@ -56,12 +62,19 @@ private:
     QLabel* m_overlayLabel;
     QWidget* m_telemetryFrame;
 
-    QLabel* m_labelImgQuality;
-    QLabel* m_labelSignalQuality;
+    // UI-01: antes «Calidad Imagen» y «Calidad Señal», siempre «--%» porque no
+    // hay nada que las mida. Ahora, medido de los frames recibidos.
+    QLabel* m_labelFps;
+    QLabel* m_labelResolution;
     QLabel* m_labelStatus;
 
     QTimer* m_watchdogTimer;
+    QTimer* m_statsTimer;
+    QElapsedTimer m_clock;
+    QVector<qint64> m_frameTimes;   // instantes (ms) de los frames del último segundo
+    QSize m_lastFrameSize;
     bool m_connectionLost;
+    bool m_pressed = false;
 
     void setupUI();
 };
