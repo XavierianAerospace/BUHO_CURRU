@@ -56,6 +56,10 @@ QVector<Item> run(const AppConfig& config)
                                  : ok("Plugin de plataforma", platform));
     if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance()); app && app->style())
         items << ok("Estilo", app->style()->name());
+    // UI-11: la traducción de Qt (botones estándar de los diálogos en español).
+    const QString si = QCoreApplication::translate("QPlatformTheme", "&Yes");
+    items << (si != QStringLiteral("&Yes") ? ok("Traducción de Qt", QStringLiteral("español (%1)").arg(si))
+                                          : warn("Traducción de Qt", "falta translations/qtbase_es.qm: botones en inglés"));
 
     const QList<QByteArray> formats = QImageReader::supportedImageFormats();
     items << (formats.contains("gif") ? ok("Lector GIF", "disponible (pantalla de inicio)")

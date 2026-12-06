@@ -86,6 +86,7 @@ add_library(buho_app STATIC
   Source_Files/SettingsView.cpp
   Source_Files/DiagnosticsView.cpp
   Source_Files/ViewersPanel.cpp
+  Source_Files/UiLanguage.cpp
 
   Header_Files/widget.h
   Header_Files/SensorManager.h
@@ -107,6 +108,7 @@ add_library(buho_app STATIC
   Header_Files/FrameMailbox.h
   Header_Files/DeploymentCheck.h
   Header_Files/Theme.h
+  Header_Files/UiLanguage.h
   Header_Files/NotificationCenter.h
   Header_Files/AlertBanner.h
   Header_Files/AppCommands.h

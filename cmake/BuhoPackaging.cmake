@@ -74,6 +74,14 @@ install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" DESTINATION . RENAME LICENSE.txt)
 install(FILES "${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.md" DESTINATION licenses)
 # Textos de licencia de lo que despliega windeployqt, tomados de la instalación
 # de Qt y del toolchain (THIRD_PARTY_NOTICES.md §1).
+# UI-11: traducción de Qt al español (botones estándar de los diálogos). windeployqt
+# va con --no-translations, que copiaría todos los idiomas; aquí solo la española.
+get_filename_component(BUHO_QT_TRANSLATIONS "${BUHO_QT_BIN}/../translations" ABSOLUTE)
+if(EXISTS "${BUHO_QT_TRANSLATIONS}/qtbase_es.qm")
+    install(FILES "${BUHO_QT_TRANSLATIONS}/qtbase_es.qm" DESTINATION translations)
+else()
+    message(WARNING "No está ${BUHO_QT_TRANSLATIONS}/qtbase_es.qm: los botones de Qt saldrán en inglés")
+endif()
 get_filename_component(BUHO_QT_LICENSES "${BUHO_QT_BIN}/../../../Licenses" ABSOLUTE)
 get_filename_component(BUHO_TOOLCHAIN_LICENSES "${CMAKE_CXX_COMPILER}" DIRECTORY)
 get_filename_component(BUHO_TOOLCHAIN_LICENSES "${BUHO_TOOLCHAIN_LICENSES}/../licenses" ABSOLUTE)

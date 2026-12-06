@@ -13,6 +13,7 @@
 #include "infrastructure/logging/AppLog.h"
 #include "infrastructure/storage/DataPaths.h"
 #include "infrastructure/storage/SessionTools.h"
+#include "UiLanguage.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -220,6 +221,9 @@ int main(int argc, char *argv[]) {
     // (o a BUHO_DATA_DIR), no a rutas relativas al directorio de trabajo (ARQ-04).
     QCoreApplication::setApplicationName("BUHO_CURRU");
     QCoreApplication::setApplicationVersion(QStringLiteral(BUHO_VERSION));
+    // UI-11: botones y diálogos de Qt en español («Sí», «No», «Cancelar»...).
+    if (UiLanguage::installQtSpanish(a).isEmpty())
+        qWarning("No se encontró qtbase_es.qm: los botones estándar de Qt saldrán en inglés");
 
 #ifdef Q_OS_WIN
     // COM-07/10/12: visor, mapa, node y ffmpeg mueren con la aplicación.

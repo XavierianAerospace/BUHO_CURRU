@@ -10,6 +10,7 @@
 #include "FakeProbes.h"
 #include "ExternalViewers.h"
 #include "InicioWindow.h"
+#include "UiLanguage.h"
 #include "MainShell.h"
 #include "SensorManager.h"
 #include "WindowManager.h"
@@ -32,6 +33,8 @@
 #include <QtCharts/QChartView>
 #include <QtCharts/QLineSeries>
 #include <QtTest>
+#include <QLibraryInfo>
+#include <QTranslator>
 
 #include <functional>
 
@@ -613,6 +616,24 @@ private slots:
         QVERIFY(received[0].abrir2D);
         QVERIFY(!received[0].abrir3D);
         QCOMPARE(received[0].visor, QFileInfo(existing).absoluteFilePath());
+    }
+
+    // UI-11: los botones estándar de Qt («Yes», «No»...) salían en inglés en una
+    // interfaz en español. La traducción de Qt los pone en español.
+    void qtStandardButtonsAreInSpanish()
+    {
+        QCOMPARE(QCoreApplication::translate("QPlatformTheme", "&Yes"), QString("&Yes"));   // sin traducción
+        const QString loaded = UiLanguage::installQtSpanish(*QCoreApplication::instance(),
+                                                            {QLibraryInfo::path(QLibraryInfo::TranslationsPath)});
+        QVERIFY2(loaded.endsWith("qtbase_es.qm"), qPrintable(loaded));
+        QCOMPARE(QCoreApplication::translate("QPlatformTheme", "&Yes"), QString("&Sí"));
+        QCOMPARE(QCoreApplication::translate("QPlatformTheme", "Cancel"), QString("Cancelar"));
+        // Sin archivo: no falla, devuelve vacío.
+        QVERIFY(UiLanguage::installQtSpanish(*QCoreApplication::instance(), {"D:/no/existe"}).isEmpty());
+        for (QTranslator* tr : QCoreApplication::instance()->findChildren<QTranslator*>()) {
+            QCoreApplication::removeTranslator(tr);
+            delete tr;
+        }
     }
 
     // UI-09 (Windows Sandbox, 2026-12-05): en la ventana 2D clásica las gráficas

@@ -558,7 +558,7 @@ class SensorClientWindow(QWidget):
         self.view3d.addItem(self.mesh_item)
 
     def select_stl(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Seleccionar STL", "", "STL Files (*.stl);;All Files (*)")
+        path, _ = QFileDialog.getOpenFileName(self, "Seleccionar modelo STL", "", "Modelos STL (*.stl);;Todos los archivos (*)")
         if path:
             self.load_stl(path)
 
