@@ -5,7 +5,8 @@
 # mínimas. El bloqueo con hashes se genera en la Etapa 6.
 
 Flask==3.1.3
-pywebview==6.2.1
+waitress==3.0.2         # servidor WSGI (SEG-10); sin él se usa el de desarrollo de Flask
+pywebview==6.2.1        # solo para abrir el mapa en su propia ventana (sin --headless)
 
 # No son dependencias de Python, pero main.py las necesita en ejecución:
 #   - Node.js + TileServer-GL (sirve las teselas en 127.0.0.1:8080)

@@ -21,7 +21,7 @@
 | IF-PROC-V | Lanzamiento del visor | `InicioWindow` | `FRECCIA_XAE.exe` | Proceso | Control |
 | IF-HTTP-MAP | Página del mapa | Flask | pywebview/Cesium | HTTP | Interna |
 | IF-HTTP-TILE | Teselas raster | TileServer-GL | Cesium | HTTP | Interna |
-| IF-JS | Puente Python→JS | `PyWindow/main.py` | `script.js` | pywebview `evaluate_js` | Interna |
+| IF-JS | Puente Python→JS | Visor FRECCIA_XAE (`Source_Py/client_viewer.py`); `PyWindow/main.py` si se abre solo | `script.js` | `QWebEngineView.runJavaScript` (≤ 10 Hz); pywebview `evaluate_js` | Interna |
 | IF-FILE-* | Archivos CSV | `FileHelper`, visores | App ("Ver antiguos"), herramientas externas | Sistema de archivos | Salida/Entrada |
 | IF-SIG | Señales internas Qt | Varios | Varios | Señal/slot | Interna |
 
@@ -155,7 +155,9 @@ Ejemplo de la Etapa 1 con presión ausente (trama de 15 campos) y latitud fuera 
 ### IF-HTTP-TILE — TileServer-GL (127.0.0.1:8080)
 `GET /styles/basic-preview/{z}/{x}/{y}.png`, zoom 0–14 solicitado por Cesium. Entrada: MBTiles vectorial (OpenMapTiles). Versión observada en el log versionado de `main`: v5.6.0, con aviso de seguridad "Host header poisoning mitigation is NOT enabled" (mitigado por el bind a 127.0.0.1).
 
-### IF-JS — Puente pywebview
+### IF-JS — Puente hacia la página del mapa
+
+Desde el 2026-12-05 lo usa el visor FRECCIA_XAE, que muestra la página en su ventana (`BUHO_MAP_URL`) y envía la última muestra a lo sumo 10 veces por segundo; `PyWindow/main.py` lo sigue usando con pywebview cuando se abre solo.
 `window.updateTelemetryFromPython(payload)` con `payload` = JSON `{latitude, longitude, date, utc_time, seconds, satellites, hdop, roll, pitch, yaw, servo1..servo4, altitude, [pressure, temperature]}`; alternativa `window.updatePosition(lat, lon, alt)`. Errores ignorados mientras la página carga.
 
 ### IF-FILE — Archivos

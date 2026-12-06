@@ -158,6 +158,26 @@ def _parse_viewer_line(line):
     return gps, attitude
 
 
+def _exit_without_teardown(code):
+    """Termina el proceso con `code` sin el desmontaje de las bibliotecas.
+
+    Con el mapa 3D cargado, Chromium (WebEngine) falla al recibir el aviso de
+    salida del proceso (DLL_PROCESS_DETACH) mientras sus hilos siguen vivos: el
+    visor terminaba en 0xC0000409 incluso con os._exit, la aplicación lo tomaba por
+    un fallo y lo volvía a abrir al cerrarlo (R-172). Ya no queda nada por guardar
+    (los CSV se escriben línea a línea): se vacían las salidas y, en Windows, se
+    termina con TerminateProcess, que no envía ese aviso y conserva el código."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if sys.platform == "win32":
+        import ctypes
+        kernel32 = ctypes.WinDLL("kernel32")
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel32.TerminateProcess.argtypes = (ctypes.c_void_p, ctypes.c_uint)
+        kernel32.TerminateProcess(kernel32.GetCurrentProcess(), code & 0xFFFFFFFF)
+    os._exit(code)
+
+
 def _map_url():
     """Dirección del mapa 3D (el backend de Source_Files/PyWindow en modo
     --headless). La pone la aplicación al lanzar el visor; vacía si no hay mapa."""
@@ -223,8 +243,10 @@ class SensorClientWindow(QWidget):
             print(f"DEBUG: Error cargando icono: {e}")
             self.setWindowIcon(self._create_default_icon())
 
-        # Configurar atributos correctamente
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        # Sin WA_DeleteOnClose: destruir la ventana con el mapa 3D (WebEngine) y la
+        # vista OpenGL dentro del bucle de eventos daba un acceso inválido
+        # (0xC0000409). Al cerrarla termina el bucle y el proceso sale sin ese
+        # desmontaje (final de este archivo; R-172).
 
         # Señales internas
         self.signals = DataSignals()
@@ -766,4 +788,5 @@ if __name__ == "__main__":
     # Forzar la actualización del icono
     app.processEvents()
     
-    sys.exit(app.exec())
+    code = app.exec()
+    _exit_without_teardown(code)

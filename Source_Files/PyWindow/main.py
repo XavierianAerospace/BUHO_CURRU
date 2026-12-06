@@ -57,7 +57,17 @@ FLASK_STARTUP_TIMEOUT_SECONDS = 30
 
 
 def run_flask(app):
-    app.run(host=TILESERVER_HOST, port=FLASK_PORT, threaded=True, debug=False, use_reloader=False)
+    # SEG-10: servidor WSGI de producción (waitress, el mismo que el contenedor de
+    # deployment/docker) en vez del de desarrollo de Werkzeug. Sin waitress
+    # instalado se usa el de Flask, con un aviso en el registro.
+    try:
+        from waitress import serve
+    except ImportError:
+        print("Aviso: waitress no está instalado; se usa el servidor de desarrollo de Flask "
+              "(pip install -r requirements.lock.txt --require-hashes).")
+        app.run(host=TILESERVER_HOST, port=FLASK_PORT, threaded=True, debug=False, use_reloader=False)
+        return
+    serve(app, host=TILESERVER_HOST, port=FLASK_PORT, threads=8)
 
 
 def parse_args():

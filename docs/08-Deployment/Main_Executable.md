@@ -13,11 +13,11 @@
 | `SHA256SUMS.txt` | SHA-256 de los dos; compruébelo con `Get-FileHash <archivo> -Algorithm SHA256` |
 
 Contenido: `BUHO_CURRU_XAE_003.exe` con las bibliotecas de Qt y del compilador, `buho_data.exe` (herramienta de datos),
-`viewers\FRECCIA_XAE\` (visor de actitud y mapa, con su propio Python) y `licenses\` (avisos de terceros y el
+`viewers\FRECCIA_XAE\` (visor del mapa 3D y el ángulo de ataque, con su propio Python) y `licenses\` (avisos de terceros y el
 SBOM con el SHA-256 de cada archivo).
 
-**No incluye** ffmpeg (necesario para el video) ni el mapa offline (Python con Flask y pywebview,
-TileServer-GL y el archivo `.mbtiles`). Ver §6.
+**No incluye** ffmpeg (necesario para el video) ni el servidor del mapa 3D (Python con Flask, TileServer-GL y el
+archivo `.mbtiles`). Sin él, el visor se abre con el ángulo de ataque y explica qué falta en el lugar del mapa. Ver §6.
 
 ## 2. Requisitos
 

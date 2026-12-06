@@ -30,5 +30,5 @@
 | **Sidecar** | Proceso auxiliar supervisado por la aplicación principal (p. ej. servidor del mapa). |
 | **TileServer-GL** | Servidor Node.js que renderiza teselas vectoriales MBTiles a PNG. |
 | **Trama** | Línea CSV enviada por el computador de vuelo (15 o 17 campos). |
-| **Visor heredado** | `Source_Py/client_viewer.py` empaquetado como `FRECCIA_XAE.exe` (Leaflet online + modelo STL). |
+| **Visor heredado** | `Source_Py/client_viewer.py` empaquetado como `FRECCIA_XAE.exe`. Hasta el 2026-12-05: mapa Leaflet en línea, cámaras y modelo STL; desde entonces, mapa 3D Cesium (2/3) y ángulo de ataque con el modelo STL (1/3). |
 | **3σ (filtro)** | Regla que considera atípico un valor a más de 3 desviaciones estándar de la media reciente. |

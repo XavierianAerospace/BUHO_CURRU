@@ -45,3 +45,31 @@ def test_pywindow_viewer_keeps_the_chromium_sandbox():
     assert "QTWEBENGINE_DISABLE_SANDBOX" not in source
     assert "--enable-unsafe-webgl" not in source
     assert not re.search(r"^\s*from PyQt6\.QtWebEngine", source, re.MULTILINE)
+
+
+def test_map_server_uses_waitress_when_installed(monkeypatch):
+    """SEG-10: el servidor del mapa usa waitress (WSGI de producción), no el de
+    desarrollo de Werkzeug; sin waitress, el de Flask con un aviso."""
+    import sys
+    import types
+    from conftest import load_function
+
+    calls = {}
+    fake = types.ModuleType("waitress")
+    fake.serve = lambda app, **kw: calls.update(kw, app=app)
+    monkeypatch.setitem(sys.modules, "waitress", fake)
+    run_flask = load_function(PYWINDOW_VIEWER.parent / "main.py", "run_flask",
+                              {"TILESERVER_HOST": "127.0.0.1", "FLASK_PORT": 5099})
+
+    class App:
+        def run(self, **kw):
+            calls["dev"] = True
+    app = App()
+    run_flask(app)
+    assert calls["app"] is app and calls["host"] == "127.0.0.1" and calls["port"] == 5099
+    assert "dev" not in calls
+
+    monkeypatch.setitem(sys.modules, "waitress", None)   # ImportError
+    calls.clear()
+    run_flask(app)
+    assert calls == {"dev": True}

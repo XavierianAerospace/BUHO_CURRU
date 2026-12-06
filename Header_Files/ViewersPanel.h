@@ -10,11 +10,10 @@ class ProcessSupervisor;
 class QLabel;
 class QPushButton;
 
-// Módulo Visores (Etapa 4; Documento 8 §5.4): el visor FRECCIA_XAE (actitud 3D
-// con su modelo .stl y mapa 2D) y el mapa offline Cesium, procesos externos
-// supervisados (ADR-0007). Desde aquí se inician y se detienen sin volver a la
-// ventana de inicio, y se ve su estado. Integrar el mapa dentro de la
-// aplicación es la fase pendiente de ADR-0005.
+// Módulo Visores (Etapa 4; Documento 8 §5.4): el visor FRECCIA_XAE (mapa 3D
+// Cesium y ángulo de ataque con su modelo .stl) y el servidor del mapa 3D, sin
+// ventana, procesos externos supervisados (ADR-0007). Desde aquí se inician y se
+// detienen sin volver a la ventana de inicio, y se ve su estado.
 class ViewersPanel : public QWidget {
     Q_OBJECT
 

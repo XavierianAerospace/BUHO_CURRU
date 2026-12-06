@@ -26,7 +26,7 @@
 | Qt 3D (6 módulos) | **No** (0 DLL desplegadas) | `windeployqt` | Retirar de CMake (ARQ-09) |
 | FFmpeg | Sí para video: `ffmpeg.exe` (CLI, build actual) o DLL libav (modo lib) | CMakeCache: FFmpeg no encontrado → CLI | Carpeta `ffmpeg/` con build **LGPL** y licencia, o DLL libav LGPL (ADR-0011) |
 | Python 3.13 + PyQt6/WebEngine + pyqtgraph + numpy + trimesh/numpy-stl | Sí para el visor heredado | `client_viewer.py` | Transitorio: PyInstaller *onedir*; meta: eliminar (ADR-0005/0012) |
-| Python + Flask + pywebview | Sí para el mapa offline | `PyWindow/main.py` | Transitorio: sidecar *onedir*; meta: eliminar |
+| Python + Flask | Sí para el mapa 3D | `PyWindow/main.py --headless` (sin pywebview desde el 2026-12-05: el mapa lo muestra el visor) | Transitorio: sidecar *onedir*; meta: eliminar |
 | Node.js + TileServer-GL | Hoy sí (mapa) | `main.py` | **No distribuir**: usar solo en Docker/CI para pre-renderizar teselas raster |
 | MBTiles vectorial planetario (~70 GB) | Hoy sí (mapa) | README_MAPA | Sustituir por MBTiles raster regional (tamaño a medir en PoC) |
 | Recursos (`logo_xae.png`, `Inicio.gif`, `Menu.png`, `CoheteGUI.STL`) | Sí | Rutas relativas | Compilados en `.qrc` |

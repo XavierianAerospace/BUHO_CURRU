@@ -32,8 +32,7 @@ Más detalle (desinstalar, comprobar la instalación) en el [manual de instalaci
 |---|---|
 | Gráficas principales 2D (Operación) | Las 10 gráficas, los servos y los indicadores |
 | Trayectoria 3D y cámaras | La trayectoria en 3D y las 4 cámaras |
-| Visor de actitud y mapa (FRECCIA_XAE) | El visor externo con el modelo 3D del cohete y un mapa 2D |
-| Mapa offline 3D (Cesium) | El mapa offline (necesita el servidor de teselas y el archivo del mapa; ver §9) |
+| Mapa 3D y ángulo de ataque (FRECCIA_XAE) | Una ventana con el mapa 3D sin conexión en 2/3 y el ángulo de ataque (modelo 3D del cohete con su actitud) en el tercio restante |
 
 Marque lo que necesite y pulse **Iniciar adquisición**. La aplicación empieza a escuchar el puerto serie
 configurado (por defecto COM3). **Salir** cierra sin adquirir.
@@ -107,8 +106,9 @@ Visores).
 
 ### Visores
 
-Inicia y detiene el visor FRECCIA_XAE y el mapa offline, que se abren en su propia ventana. Muestra su estado
-(en marcha, reiniciando, detenido, falló) y, si no se pueden abrir, el motivo.
+Inicia y detiene el visor FRECCIA_XAE (mapa 3D y ángulo de ataque), que se abre en su propia ventana, y el
+servidor del mapa 3D, que no tiene ventana y arranca y se detiene con el visor. Muestra su estado (en marcha,
+reiniciando, detenido, falló) y, si no se pueden abrir, el motivo.
 
 ### Sesiones
 
@@ -154,6 +154,9 @@ lo quita. La lista completa está en Diagnóstico. Qué significa cada aviso y q
 ## 9. Lo que todavía no hace
 
 - Calibrar el acelerómetro o el giroscopio (las opciones existen pero no hacen nada; están ocultas).
-- Mostrar el mapa o el modelo 3D dentro de la propia aplicación: se abren en ventanas aparte.
-- El mapa offline necesita el servidor de teselas (TileServer-GL) y el archivo del mapa, que no vienen en el
-  instalador.
+- Mostrar el mapa o el modelo 3D dentro de la propia aplicación: van en la ventana del visor FRECCIA_XAE.
+- El mapa 3D necesita Python con Flask, el servidor de teselas (TileServer-GL) y el archivo del mapa, que no
+  vienen en el instalador. Sin ellos el visor se abre igual: el ángulo de ataque funciona y en el lugar del mapa
+  explica qué falta. Si el mapa ya está en marcha en otro sitio (por ejemplo, en los contenedores de
+  `deployment/docker`), indique su dirección en la clave `map.url`.
+- No hay mapa 2D: no va en esta aplicación (decisión del equipo, 2026-12-05).

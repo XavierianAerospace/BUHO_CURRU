@@ -215,7 +215,7 @@ En la rama `feature/modernizacion`, con la ventana principal activada (`ui.shell
 | Paquete RAW | Operación («Última trama») y Diagnóstico | 1 | Auto (Diagnóstico) |
 | Maximizar cámara / 3D, PiP, posiciones rápidas | Trayectoria (vista 3D con las cámaras, sin cambios) | 1 | ⚠️ OpenGL, no se prueba offscreen |
 | Cargar .stl | Visor FRECCIA_XAE, que se inicia desde Visores. El módulo Actitud nativo dibuja el horizonte y los valores, sin modelo 3D | 2 + visor | ⚠️ manual |
-| Fuentes de mapa (menú hamburguesa Leaflet) | Visor FRECCIA_XAE, igual que antes | 2 + visor | ⚠️ manual |
+| Fuentes de mapa (menú hamburguesa Leaflet) | Retirado el 2026-12-05: el mapa 2D no va en la aplicación; el visor muestra el mapa 3D sin conexión | — | ✅ R-172 |
 
 Atajos nuevos: `Ctrl+1…7` (Operación, Trayectoria, Actitud, Visores, Sesiones, Configuración, Diagnóstico), `F11` pantalla completa, `F1` lista de atajos. Los segmentos de la barra de estado que no tienen acción propia abren Diagnóstico.
 
