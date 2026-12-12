@@ -169,7 +169,7 @@ QWidget* MainShell::buildHeader()
     auto* lay = new QHBoxLayout(header);
     lay->setContentsMargins(12, 6, 12, 6);
     lay->setSpacing(12);
-    auto* title = new QLabel("BUHO_CURRU", header);
+    auto* title = new QLabel("XAE_003_Telemetry", header);
     title->setProperty("role", "title");
     m_recButton = new QToolButton(header);
     m_recButton->setAccessibleName("Grabación");

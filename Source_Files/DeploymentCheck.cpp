@@ -137,7 +137,7 @@ bool passed(const QVector<Item>& items)
 
 QString report(const QVector<Item>& items)
 {
-    QString out = QStringLiteral("Autodiagnóstico de BUHO_CURRU\n");
+    QString out = QStringLiteral("Autodiagnóstico de XAE_003_Telemetry\n");
     for (const Item& i : items)
         out += QStringLiteral("[%1] %2: %3\n").arg(statusText(i.status), i.name, i.detail);
     out += passed(items) ? QStringLiteral("Resultado: correcto\n") : QStringLiteral("Resultado: FALLO\n");

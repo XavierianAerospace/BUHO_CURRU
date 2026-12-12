@@ -11,3 +11,8 @@ void TelemetryBus::publish(const SensorData& sample)
 {
     emit samplePublished(sample);
 }
+
+void TelemetryBus::announceSession(const QString& sessionId)
+{
+    emit sessionOpened(sessionId);
+}

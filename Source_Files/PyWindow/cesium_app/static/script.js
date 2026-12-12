@@ -25,6 +25,71 @@ function requestRender() {
     }
 }
 
+// REN-07: requestRenderMode evita dibujar, pero el bucle de Cesium seguía
+// despertando la página 60 veces por segundo (13 % de un núcleo en reposo,
+// medido). El bucle continuo solo corre mientras la persona mueve el mapa; el
+// resto del tiempo basta con 10 revisiones por segundo, el ritmo de los datos.
+const IDLE_STEP_MS = 100;
+const ACTIVE_MS = 2000;       // bucle continuo tras la última interacción
+const FOLLOW_AFTER_MS = 15000; // sin tocar el mapa, se puede recentrar
+const INITIAL_RANGE_M = 1800000.0;
+let lastInteraction = -Infinity;
+let viewMovedByUser = false;
+let followRange = INITIAL_RANGE_M;   // distancia de cámara que eligió la persona
+let lastAltitude = 0;                // para situar el punto si falta la altura
+let activeTimer = null;
+
+function keepActive() {
+    lastInteraction = performance.now();
+    viewMovedByUser = true;
+    if (!viewer) {
+        return;
+    }
+    viewer.useDefaultRenderLoop = true;
+    clearTimeout(activeTimer);
+    activeTimer = setTimeout(() => { viewer.useDefaultRenderLoop = false; }, ACTIVE_MS);
+}
+
+function idleStep() {
+    if (viewer && !viewer.useDefaultRenderLoop) {
+        viewer.resize();
+        viewer.render();
+    }
+}
+
+// ¿Se ve el punto? Ni detrás de la Tierra ni fuera de la ventana.
+function isOnScreen(position) {
+    const scene = viewer.scene;
+    const occluder = new Cesium.EllipsoidalOccluder(scene.globe.ellipsoid, scene.camera.positionWC);
+    if (!occluder.isPointVisible(position)) {
+        return false;
+    }
+    const p = Cesium.SceneTransforms.worldToWindowCoordinates(scene, position);
+    // Con margen: pegado al borde, el rótulo (encima del punto) queda cortado.
+    const marginX = scene.canvas.clientWidth * 0.06;
+    const marginY = scene.canvas.clientHeight * 0.06;
+    return Boolean(p) && p.x >= marginX && p.x <= scene.canvas.clientWidth - marginX
+        && p.y >= 2 * marginY && p.y <= scene.canvas.clientHeight - marginY;
+}
+
+// El cohete salía de la vista (en órbita, por detrás de la Tierra) y el mapa se
+// quedaba mirando a Bogotá. Se recentra a la misma distancia, salvo que la
+// persona haya movido el mapa hace poco o lo esté siguiendo (doble clic en él).
+function followIfLost(position) {
+    if (isOnScreen(position)) {
+        if (viewMovedByUser) {
+            viewMovedByUser = false;
+            followRange = Math.max(Cesium.Cartesian3.distance(viewer.camera.positionWC, position), 500.0);
+        }
+        return;
+    }
+    if (viewer.trackedEntity || performance.now() - lastInteraction < FOLLOW_AFTER_MS) {
+        return;
+    }
+    viewer.camera.lookAt(position, new Cesium.HeadingPitchRange(0.0, Cesium.Math.toRadians(-60.0), followRange));
+    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);   // sin atar la cámara al punto
+}
+
 // COM-11 (Etapa 7): sin TileServer-GL el mapa era un globo azul y el error solo
 // iba a la consola. Ahora la página lo dice, con lo que hay que comprobar.
 let tileErrors = 0;
@@ -67,13 +132,19 @@ function pruneOldSamples(now) {
     }));
 }
 
+// Un dato ausente llega como null o no llega: Number(null) es 0, así que hay que
+// distinguirlo antes (el mapa mostraba «Alt 0.0 m» sin tener altura).
 function numericValue(value, fallback = 0) {
+    if (value === null || value === undefined || value === "") {
+        return fallback;
+    }
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function formatFixed(value, digits) {
-    return numericValue(value).toFixed(digits);
+function formatFixed(value, digits, unit = "") {
+    const parsed = numericValue(value, NaN);
+    return Number.isFinite(parsed) ? parsed.toFixed(digits) + unit : "—";
 }
 
 function buildLabel(payload) {
@@ -81,19 +152,19 @@ function buildLabel(payload) {
         "XAE_003",
         `Lat ${formatFixed(payload.latitude, 5)}`,
         `Lon ${formatFixed(payload.longitude, 5)}`,
-        `Alt ${formatFixed(payload.altitude, 1)} m`
+        `Alt ${formatFixed(payload.altitude, 1, " m")}`
     ].join("\n");
 }
 
 function buildDescription(payload) {
     return `
-        <b>Latitude:</b> ${formatFixed(payload.latitude, 6)}<br/>
-        <b>Longitude:</b> ${formatFixed(payload.longitude, 6)}<br/>
-        <b>Altitude:</b> ${formatFixed(payload.altitude, 2)} m<br/>
-        <b>Roll:</b> ${formatFixed(payload.roll, 2)} deg<br/>
-        <b>Pitch:</b> ${formatFixed(payload.pitch, 2)} deg<br/>
-        <b>Yaw:</b> ${formatFixed(payload.yaw, 2)} deg<br/>
-        <b>Satellites:</b> ${numericValue(payload.satellites, 0)}<br/>
+        <b>Latitud:</b> ${formatFixed(payload.latitude, 6, "°")}<br/>
+        <b>Longitud:</b> ${formatFixed(payload.longitude, 6, "°")}<br/>
+        <b>Altura:</b> ${formatFixed(payload.altitude, 2, " m")}<br/>
+        <b>Roll:</b> ${formatFixed(payload.roll, 2, "°")}<br/>
+        <b>Pitch:</b> ${formatFixed(payload.pitch, 2, "°")}<br/>
+        <b>Yaw:</b> ${formatFixed(payload.yaw, 2, "°")}<br/>
+        <b>Satélites:</b> ${formatFixed(payload.satellites, 0)}<br/>
         <b>HDOP:</b> ${formatFixed(payload.hdop, 2)}
     `;
 }
@@ -149,6 +220,9 @@ function resetTracking() {
     flightPath = null;
     hasInitialFix = false;
     samplesSincePrune = 0;
+    lastAltitude = 0;
+    followRange = INITIAL_RANGE_M;
+    viewMovedByUser = false;
     ensureRocketEntity();
 
     viewer.camera.setView({
@@ -164,11 +238,13 @@ function applyTelemetry(payload) {
 
     const latitude = numericValue(payload.latitude, NaN);
     const longitude = numericValue(payload.longitude, NaN);
-    const altitude = numericValue(payload.altitude, 0);
 
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
         return;
     }
+    // Sin altura, el punto se queda a la última conocida y el rótulo dice «—».
+    const altitude = numericValue(payload.altitude, lastAltitude);
+    lastAltitude = altitude;
 
     ensureRocketEntity();
 
@@ -180,13 +256,16 @@ function applyTelemetry(payload) {
     rocketEntity.label.text = buildLabel(payload);
     rocketEntity.description = buildDescription(payload);
     viewer.clock.currentTime = now;
+    if (hasInitialFix) {
+        followIfLost(position);
+    }
     requestRender();
 
     if (!hasInitialFix) {
         hasInitialFix = true;
         viewer.flyTo(rocketEntity, {
             duration: 0.0,
-            offset: new Cesium.HeadingPitchRange(0.0, Cesium.Math.toRadians(-35.0), 1800000.0)
+            offset: new Cesium.HeadingPitchRange(0.0, Cesium.Math.toRadians(-35.0), INITIAL_RANGE_M)
         });
     }
 }
@@ -249,11 +328,21 @@ try {
         destination: Cesium.Cartesian3.fromDegrees(-74.0647, 4.6286, 1500000.0)
     });
 
+    for (const event of ["pointerdown", "pointermove", "wheel", "touchstart", "keydown"]) {
+        viewer.container.addEventListener(event, (e) => {
+            if (event !== "pointermove" || e.buttons) {
+                keepActive();
+            }
+        }, { passive: true });
+    }
+    activeTimer = setTimeout(() => { viewer.useDefaultRenderLoop = false; }, ACTIVE_MS);
+    setInterval(idleStep, IDLE_STEP_MS);
+
     console.log("Cesium map ready.");
 } catch (error) {
     console.error("Cesium startup failed:", error);
     document.body.innerHTML =
-        '<h1 style="color:red;padding:40px;font-family:sans-serif;">Map error: ' +
+        '<h1 style="color:red;padding:40px;font-family:sans-serif;">Error del mapa: ' +
         error.message +
         "</h1>";
 }

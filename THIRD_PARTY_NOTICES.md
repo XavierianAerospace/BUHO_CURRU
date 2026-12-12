@@ -1,4 +1,4 @@
-# Avisos de terceros — BUHO_CURRU
+# Avisos de terceros — XAE_003_Telemetry (BUHO_CURRU)
 
 > **Borrador técnico, sin validación jurídica (SEG-02).** El propio proyecto se
 > distribuye bajo **GPL-3.0-or-later** (`LICENSE`, ADR-0010; Copyright (C) 2026
@@ -52,10 +52,20 @@ Los archivos de licencia que traen los paquetes Python se copian en
 `viewers/XAE_003_Visor/licenses/` al generar el visor
 (`tools/package_windows.ps1`).
 
-## 3. Lo que el paquete NO incluye
+## 3. Servidor del mapa 3D (`PyWindow/`, desde el 2026-12-06)
+
+| Componente | Versión | Licencia | Texto en el paquete |
+|---|---|---|---|
+| CesiumJS | 1.141.0 | Apache-2.0, Copyright 2011-2022 Cesium Contributors | `Source_Files/PyWindow/cesium_app/static/Cesium/LICENSE-Apache-2.0.txt` (en el paquete, la misma ruta desde la carpeta PyWindow) |
+
+El resto de `PyWindow/` es código de este proyecto. CesiumJS incluye a su vez componentes de terceros que enumera
+su `LICENSE.md`; falta añadirlo **[PENDIENTE: revisión jurídica, SEG-02]**. Los datos del mapa no van en el paquete;
+su atribución (© MapTiler © OpenMapTiles © OpenStreetMap contributors) se ve en el propio mapa.
+
+## 4. Lo que el paquete NO incluye
 
 | Componente | Motivo |
 |---|---|
 | FFmpeg | Hay compilaciones LGPL y GPL con obligaciones distintas; la aplicación usa el `ffmpeg.exe` que se le indique (`video.ffmpegPath`, `FRECCIA_FFMPEG_PATH` o el `PATH`). Para distribuirlo, elegir una compilación LGPL (ADR-0011) |
-| Mapa offline (CesiumJS 1.141.0, Flask, pywebview, TileServer-GL, MBTiles) | Necesita Node.js, TileServer-GL y un MBTiles de decenas de GB (ADR-0005). CesiumJS (Apache-2.0) no trae su `LICENSE`/`NOTICE` en el repositorio (SEG-02) |
-| Python, Node.js | No hacen falta para la aplicación; el visor congelado lleva su propio Python |
+| Flask, waitress, TileServer-GL y el `.mbtiles` del mapa 3D | Los usa el servidor del mapa; se instalan en el equipo (ADR-0005). El `.mbtiles` pesa decenas de GB |
+| Python, Node.js | Solo los necesita el servidor del mapa; la aplicación no, y el visor congelado lleva su propio Python |

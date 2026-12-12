@@ -73,6 +73,7 @@ private:
     void listenOn(const QHostAddress& address, quint16 port);
     void sendToAll(const QByteArray& message);
     void onSampleV1(const SensorData& sample);
+    void onSessionOpened(const QString& sessionId);
     void onHeartbeat();
 
     QTcpServer* m_tcpServer;
@@ -83,6 +84,7 @@ private:
     Format m_format = Format::LegacyCsv;
     QTimer* m_heartbeat = nullptr;
     QString m_session;          // sesión actual (UUID); cambia al reiniciar o al reproducir
+    QString m_diskSession;      // session_id de manifest.json; vacío si no hay
     bool m_replay = false;
     quint64 m_lastSeq = 0;
     int m_samplesThisSecond = 0;

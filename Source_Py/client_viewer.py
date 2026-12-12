@@ -342,7 +342,7 @@ class SensorClientWindow(QWidget):
         self.view3d.setCameraPosition(distance=200, elevation=30, azimuth=45)
         right_col.addWidget(self.view3d, stretch=1)
         self.lbl_coords = QLabel("Lat: -, Lon: -")
-        self.lbl_att = QLabel("Roll: 0.0 Pitch: 0.0 Yaw: 0.0")
+        self.lbl_att = QLabel("Roll: - Pitch: - Yaw: -")
         right_col.addWidget(self.lbl_coords)
         right_col.addWidget(self.lbl_att)
         right_panel.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
@@ -385,7 +385,7 @@ class SensorClientWindow(QWidget):
             problem = os.environ.get("BUHO_MAP_PROBLEM", "").strip()
             self._show_map_message(
                 "Mapa 3D no disponible.\n\n" + (problem or
-                "Abra el visor desde BUHO_CURRU (opción «Mapa 3D y ángulo de ataque»): "
+                "Abra el visor desde XAE_003_Telemetry (opción «Mapa 3D y ángulo de ataque»): "
                 "la aplicación arranca el servidor del mapa y le pasa su dirección."))
 
     def _show_map_message(self, text):

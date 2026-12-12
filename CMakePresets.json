@@ -84,7 +84,8 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_PREFIX_PATH": "$penv{BUHO_CI_QT_DIR}"
+        "CMAKE_PREFIX_PATH": "$penv{BUHO_CI_QT_DIR}",
+        "BUHO_WARNINGS_AS_ERRORS": "ON"
       }
     }
   ],

@@ -203,7 +203,7 @@ Commits `afd8e4b` (reglas de calidad), `ad6075a` (manifiesto y eventos), `07451b
 - **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`, pero la CI de GitHub no se ha ejecutado (rama sin publicar) y TC-REG-02 pide también Linux. **Después:** la CI de GitHub ya pasa en Windows (R-169); Linux: CI en Ubuntu desde el 2026-12-06 (R-180).
 - **Interfaz:** los controles de reproducción y el eje de tiempo de la vista 3D (OpenGL) no se han usado con una persona ni con pantalla; la vista 3D no se prueba offscreen.
 - **Parquet:** no implementado (dependencia nueva, requiere autorización).
-- **Identificador de sesión:** la sesión del contrato v1 (puerto 5010) y la de disco aún no comparten identificador.
+- **Identificador de sesión:** la sesión del contrato v1 (puerto 5010) y la de disco no compartían identificador. **Hecho después** (R-199).
 
 ## 7. Etapa 4 — modernización de interfaces (2026-12-01)
 
@@ -237,7 +237,7 @@ Commits `bb1a199` (sistema de diseño, avisos y centro de notificaciones) y `cb1
 **Pendiente de validación:**
 
 - **Operadores:** el riesgo de la etapa (aceptación) sigue abierto. Falta la prueba de tareas con el equipo y la sesión guiada de GUI. Por eso la ventana principal sigue siendo opcional (`ui.shell`, por defecto `false`).
-- **Escalado real a 150 % y 200 %:** solo se ha medido el tamaño lógico offscreen (R-118). Falta verlo en pantallas reales con esos factores.
+- **Escalado real a 150 % y 200 %:** solo se ha medido el tamaño lógico offscreen (R-118). Falta verlo en pantallas reales con esos factores. **Hecho después** (R-200): completo al 150 %; al 200 % en 1920×1080 se recorta.
 - **Trayectoria ENU** (Documento 8 §5.3): no implementada; la vista 3D sigue con longitud, tiempo y latitud. Es la capa 3 que quedó de la Etapa 3. **Hecho después** (2026-12-06): Este y Norte en metros con la misma escala; la vertical sigue siendo el tiempo, como pidió el equipo (R-184).
 - **Cámaras como módulo propio:** siguen dentro de Trayectoria, con el modo foco y el PiP de antes.
 - **Modelo 3D de actitud dentro de la aplicación:** Qt Quick 3D no está instalado y su descarga necesita autorización. El modelo `.stl` sigue en el visor FRECCIA_XAE, que se inicia desde el módulo Visores. **Hecho después**: el equipo decidió (2026-12-05) que el modelo 3D va en el visor, junto al mapa 3D (R-172); ya no hace falta Qt Quick 3D para esto.
@@ -328,7 +328,7 @@ Commits `0477e32` (paquetes, autodiagnóstico y Docker), `625d594` (longitud de 
 **Pendiente de validación:**
 
 - **Equipo limpio de verdad (TC-DIST-02):** Windows Sandbox necesita activarse con elevación y no se usó; la prueba aísla el PATH, pero Qt, Python y FFmpeg siguen instalados en el equipo. **Hecho después** (R-167): correcto en Windows Sandbox, sin Qt, Python ni FFmpeg.
-- **Uso real del paquete instalado:** el autodiagnóstico no abre ventanas; abrir la interfaz instalada y adquirir con el simulador (TC-DIST-03), cierre forzado (TC-DIST-04), reinstalación y actualización (TC-DIST-06) no se probaron. **Después:** la interfaz instalada se abrió con un usuario normal en Windows Sandbox (R-171) y el paquete completo (aplicación, visor y servidor del mapa) en este equipo (R-172); cierre forzado (R-177) y actualización desde 0.6.0 y reinstalación (R-176) hechos después; sigue pendiente adquirir con el simulador.
+- **Uso real del paquete instalado:** el autodiagnóstico no abre ventanas; abrir la interfaz instalada y adquirir con el simulador (TC-DIST-03), cierre forzado (TC-DIST-04), reinstalación y actualización (TC-DIST-06) no se probaron. **Después:** la interfaz instalada se abrió con un usuario normal en Windows Sandbox (R-171) y el paquete completo (aplicación, visor y servidor del mapa) en este equipo (R-172); cierre forzado (R-177) y actualización desde 0.6.0 y reinstalación (R-176) hechos después; adquirir con el simulador, **Hecho después** (R-196).
 - **Docker:** `docker compose up` con las imágenes fijadas por digest (TC-DIST-09); el *healthcheck* de TileServer-GL supone `wget` y `/health` en la imagen. Los servicios sim, bridge, tiles-job y builder del Documento 14 quedan sin crear. **Después:** arrancado con las imágenes fijadas y el *healthcheck* corregido (R-164); siguen sin crear sim, bridge, tiles-job y builder.
 - **Auditoría de dependencias (TC-DIST-10):** `pip-audit` y `trivy` no se ejecutaron (requieren descargas no autorizadas). **Hecho después** (pip-audit R-161, trivy R-165).
 - **Licencia (ADR-0010):** bloquea publicar. El workflow `release-windows` sube los paquetes como artefactos y no crea un release; no se ha ejecutado (la rama no se ha publicado). **Hecho después**: licencia decidida (R-162); lo que falta está en §12.
@@ -431,7 +431,7 @@ fusionar. Equipo: Windows 11, Intel Iris Xe (OpenGL 4.6), pantalla 1920×1080 al
 **Pendiente de validación:**
 
 - El ángulo de ataque sin GPU (máquinas virtuales, escritorio remoto, Windows Sandbox): con OpenGL por software Qt y PyOpenGL usan bibliotecas distintas.
-- El paquete instalado no trae el servidor del mapa (Python con Flask, TileServer-GL, `.mbtiles`): en un equipo de campo hay que instalarlo o indicar `map.url`.
+- El paquete lleva el servidor del mapa desde R-194, pero no Python con Flask, TileServer-GL ni el `.mbtiles`: en un equipo de campo hay que instalarlos o indicar `map.url`.
 - Probar el visor con el computador de vuelo: la convención de ángulos (COD-02) y el ritmo real de la telemetría.
 
 ## 14. Actualización, cierre forzado, idioma, pantallas pequeñas y Linux (2026-12-06)
@@ -450,8 +450,8 @@ de GitHub.
 
 **Pendiente de validación:**
 
-- Adquirir con el simulador en el paquete instalado (TC-DIST-03): en Windows Sandbox no hay puerto serie.
-- Los avisos como errores en Linux (la CI de Linux compila sin `-Werror` todavía).
+- Adquirir con el simulador en el paquete instalado (TC-DIST-03): en Windows Sandbox no hay puerto serie. **Hecho después** en este equipo, con la versión portable (R-196).
+- Los avisos como errores en Linux (la CI de Linux compilaba sin `-Werror`). **Hecho después** (R-201).
 
 ## 15. Ventana «Trayectoria 3D y cámaras» (2026-12-06)
 
@@ -527,3 +527,25 @@ dos vueltas a la Tierra y regreso a Bogotá, «a lo SpaceX».
 | ID | Prueba | Resultado | Estado |
 |---|---|---|---|
 | R-195 | `tools/serial_simulator.py --mission orbital` (y la copia del Escritorio, que la usa por defecto) | Despegue desde la Javeriana (4,6286 N, 74,0646 O), ascenso de 9 min a 400 km con 51,6° de inclinación, dos vueltas completas y reentrada con aterrizaje vertical en el mismo punto; sin la rotación de la Tierra, para volver a Bogotá. 2345 tramas, unos 8 minutos (despegue y regreso ×5, órbita ×60). Con las reglas normales, la altura de 1876 tramas sale inválida (más de 50 km) y no se dibujaría: el perfil `config/profiles/mision_orbital.json` amplía solo la altura (hasta 1000 km) y los ritmos de cambio; con él, 0 tramas inválidas al procesarlas con el lector real (`buho_data convert --rules`) y 40 dudosas (los saltos de la longitud en ±180°), que se dibujan. La presión simulada no baja de 0,1 hPa (el límite inferior de las reglas se marcaba inválido). Acceso «XAE_003_Telemetry (misión orbital)» en el Escritorio con `--profile mision_orbital`. No se vio de punta a punta por com0com: la copia de la aplicación del usuario tenía COM5 abierto y el otro par (CNCA0↔CNCB0) no lo abre la aplicación | ✅ |
+
+## 19. Revisión completa (2026-12-12)
+
+Pedido del equipo: revisar todo lo que falta. Se usó la aplicación de principio a fin en este equipo (Windows 11,
+1920×1080 al 125 %, Qt 6.7.3) con la misión orbital por com0com (COM4 → COM5), el mapa con el `.mbtiles` del planeta y
+las tres ventanas, y se miró el registro de una sesión real del 2026-12-06 (5 horas, 2506 muestras).
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-196 | Misión orbital completa con la versión portable y con la compilación corregida: gráficas, trayectoria, mapa y ángulo de ataque | Despegue, dos vueltas, reentrada y aterrizaje en la Javeriana dibujados en las tres ventanas; ningún proceso vivo al cerrar. CPU (% de un núcleo, 8–10 s por medida), antes → después de apagar el bucle continuo de Cesium: en reposo con el mapa abierto, navegador 13,1 → 0,8 y visor 4,7 → 0,2; aplicación 0,9 → 1,9. En órbita a 5 Hz, la aplicación, 17,8 → 18,2 | ✅ REN-07, REN-03, TC-DIST-03 |
+| R-197 | Cámaras: 4 flujos de prueba 1280×720 a 30 fps (patrón de ffmpeg) a la vez que la misión | Las 4 tarjetas muestran 30 fps y 1280×720; la aplicación usa un 73 % de un núcleo. Sin cámaras ya no se lanza ffmpeg: se espera al primer paquete en el puerto (en la sesión real del 2026-12-06 hubo unos 16 700 arranques y un registro de 7,2 MB) | ✅ con prueba |
+| R-198 | Datos que no se ven sin explicación | En la sesión real, 1876 de 2506 alturas quedaron inválidas (misión orbital sin su perfil) y nada lo decía. Ahora, tras 10 muestras seguidas con un campo fuera de rango, hay un aviso con el valor y qué hacer, una vez por episodio. En el mapa, sin altura, «Alt —» (decía «0.0 m»); la ficha del cohete, en español; el mapa se recentra si el cohete sale de la vista y nadie lo ha movido en 15 s | ✅ con prueba, y visto en pantalla |
+| R-199 | Dos copias abiertas a la vez; sesión del contrato v1 | La segunda copia publica en un puerto libre (50224 en la prueba), se lo pasa a su visor y lo avisa; antes su visor mostraba los datos de la primera. La sesión en vivo del puerto 5010 lleva el `session_id` de la carpeta en disco; una reproducción, uno propio | ✅ SEG-09 (parcial), DAT-18 |
+| R-200 | Escalado con `QT_SCALE_FACTOR` en 1920×1080; licencia de CesiumJS | Al 150 %, las ventanas de inicio, gráficas y trayectoria se ven completas. Al 200 % (960×540 lógicos, menos que el mínimo de 1058×664) los números de los ejes se sustituyen por puntos y se recortan «DESCONECTADO» y las tarjetas de los servos. El paquete llevaba CesiumJS sin su licencia: añadidos el texto Apache-2.0, el manifiesto, el aviso y el componente del SBOM; retirados dos bundles sin uso | ✅ 150 %; ⚠️ 200 %; ✅ DEP-04 |
+| R-201 | Pruebas automáticas | `ctest` 32/32 entradas (455 comprobaciones C++, 13 omitidas); `pytest` 171/171; `check_docs.py` sin discrepancias. La CI de Linux compila con avisos como errores desde este cambio | ✅ en local; CI: ver el commit |
+
+**Pendiente de validación:**
+
+- Hardware real: computador de vuelo, desconexión física del USB y las cámaras del cohete.
+- Operadores: sesión de uso con el manual. La hace el equipo.
+- Pantallas pequeñas al 200 %: usar 150 % o menos en 1920×1080.
+- En cada equipo con mapa: instalar `waitress` (`python -m pip install waitress`); sin él se usa el servidor de desarrollo de Flask, solo en 127.0.0.1.

@@ -40,7 +40,7 @@ namespace {
 AppConfig cargarConfiguracion(QStringList& avisos, QString* autodiagnostico)
 {
     QCommandLineParser cli;
-    cli.setApplicationDescription("Estación de tierra de telemetría BUHO_CURRU");
+    cli.setApplicationDescription("XAE_003_Telemetry: estación de tierra de telemetría, aplicación 003 de XAE");
     const QCommandLineOption ayuda = cli.addHelpOption();
     const QCommandLineOption archivo("config", "Archivo de configuración del usuario.", "ruta");
     const QCommandLineOption perfil("profile", "Perfil de configuración (config/profiles/<nombre>.json).", "nombre");
@@ -105,6 +105,18 @@ Servicios iniciarServicios(QApplication& a, const AppConfig& config, WindowManag
     auto* topic = new DataTopic(bus, config.topicBind(), config.topicPort(), &a);
     // Contrato v1 (COM-03) para consumidores nuevos; el CSV del 5000 sigue igual.
     auto* topicV1 = new DataTopic(bus, config.topicBind(), config.topicV1Port(), DataTopic::Format::JsonV1, &a);
+    // Puerto ocupado (lo normal: otra copia abierta). Antes solo iba al registro y
+    // el visor de esta copia se conectaba al puerto de la otra y mostraba SUS
+    // datos. Ahora se escucha en un puerto libre y se avisa.
+    if (!topic->isListening()) {
+        delete topic;
+        topic = new DataTopic(bus, config.topicBind(), 0, &a);
+        windows->notifications()->post(Theme::Level::Warn, "Telemetría TCP",
+                                       QString("El puerto %1 está ocupado; esta copia publica en el %2")
+                                           .arg(config.topicPort()).arg(topic->serverPort()),
+                                       "¿Hay otra copia de XAE_003_Telemetry abierta? Ciérrela: solo una puede "
+                                       "usar el puerto serie, los de video y los de telemetría");
+    }
     auto* manager = new SensorManager(bus, &a);
     manager->setSerialDefaults(config.serialPort(), config.serialBaud());
     manager->setQualityRules(QualityRules::fromConfig(config));   // Etapa 3: reglas por perfil
@@ -248,7 +260,7 @@ int main(int argc, char *argv[]) {
 
     // TC-DIST-07: registro de la aplicación en <datos>/logs/buho.log (5 × 10 MB).
     AppLog registro(DataPaths::logsDir() + "/buho.log");
-    qInfo().noquote() << "BUHO_CURRU" << QCoreApplication::applicationVersion() << "iniciada; datos en"
+    qInfo().noquote() << "XAE_003_Telemetry" << QCoreApplication::applicationVersion() << "iniciada; datos en"
                       << DataPaths::dataRoot();
     QObject::connect(&a, &QCoreApplication::aboutToQuit, [] { qInfo("Cierre ordenado de la aplicación"); });
 

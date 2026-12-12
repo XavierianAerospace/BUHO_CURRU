@@ -173,6 +173,32 @@ QString VideoManager::findFfmpegExecutable() const {
     return QString();
 }
 
+// Antes ffmpeg se lanzaba siempre y salía a los 3 s sin datos: con las cámaras
+// apagadas eran unos 3300 procesos y 1,4 MB de errores por hora (medido en un uso
+// real de 5 h con 4 cámaras). Ahora se espera el primer paquete con un socket y
+// solo entonces se abre ffmpeg; si la señal se pierde, se vuelve a esperar.
+bool VideoManager::waitForTraffic() {
+    const QString address = m_bind.trimmed().isEmpty() ? QStringLiteral("127.0.0.1") : m_bind.trimmed();
+    QUdpSocket socket;
+    if (!socket.bind(QHostAddress(address), m_port)) {
+        if (!m_portBusyReported) {
+            m_portBusyReported = true;
+            qWarning().noquote() << QStringLiteral("Video: no se puede abrir el puerto UDP %1 (%2); se reintenta. "
+                                                   "¿Hay otra copia de la aplicación abierta?")
+                                        .arg(m_port).arg(socket.errorString());
+        }
+        for (int i = 0; i < 20 && m_running.load(); ++i)
+            QThread::msleep(100);
+        return false;
+    }
+    m_portBusyReported = false;
+    while (m_running.load()) {
+        if (socket.waitForReadyRead(200))
+            return true;   // al salir se cierra el socket y ffmpeg abre el puerto
+    }
+    return false;
+}
+
 void VideoManager::runFfmpegCliLoop() {
     const QString ffmpegPath = findFfmpegExecutable();
     if (ffmpegPath.isEmpty()) {
@@ -195,6 +221,8 @@ void VideoManager::runFfmpegCliLoop() {
     qInfo() << "Starting VideoManager FFmpeg CLI receiver on port" << m_port << "using" << ffmpegPath;
 
     while (m_running.load()) {
+        if (!waitForTraffic())
+            continue;
         QProcess process;
         process.setProcessChannelMode(QProcess::SeparateChannels);
 
@@ -263,6 +291,7 @@ void VideoManager::runFfmpegCliLoop() {
 
                 if (!connected) {
                     connected = true;
+                    qInfo().noquote() << QStringLiteral("Video: llega señal al puerto %1").arg(m_port);
                     emit connectionStatusChanged(true);
                 }
                 emit frameReceived(image.copy());
@@ -280,8 +309,9 @@ void VideoManager::runFfmpegCliLoop() {
         emit connectionStatusChanged(false);
 
         if (m_running.load()) {
-            qWarning() << "FFmpeg video receiver stopped on port" << m_port << ". Retrying...";
-            QThread::sleep(1);
+            qInfo().noquote() << QStringLiteral("Video: sin señal en el puerto %1; a la espera").arg(m_port);
+            if (!connected)
+                QThread::sleep(1);   // llegan datos que ffmpeg no entiende: no insistir sin pausa
         }
     }
 }

@@ -13,6 +13,7 @@
 #include "UiLanguage.h"
 #include "MainShell.h"
 #include "SensorManager.h"
+#include "NotificationCenter.h"
 #include "WindowManager.h"
 #include "SerialConfigDialog.h"
 #include "widget.h"
@@ -477,6 +478,44 @@ private slots:
             "D:/visor/FRECCIA_XAE.exe", "127.0.0.1", 5055, "D:/logs", plan.mapUrl, plan.mapProblem);
         QCOMPARE(viewer.environment.value("BUHO_MAP_PROBLEM"), plan.mapProblem);   // el visor lo muestra
         QVERIFY(!viewer.environment.contains("BUHO_MAP_URL"));
+    }
+
+    // Un campo fuera de rango de forma sostenida se avisa (una vez por episodio):
+    // no se dibuja, y sin el aviso la vista parecía averiada (uso real del
+    // 2026-12-06 con la misión orbital y las reglas normales).
+    void sustainedInvalidFieldIsReportedOnce()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        WindowManager windows;
+        windows.setSensorManager(&manager);
+        const auto frames = [&](double altitude, int n) {
+            for (int i = 0; i < n; ++i)
+                manager.processRawData("4.6286,-74.0646,2026-12-06,12:00:00,1,9,0.8,0,0,0,90,90,90,90,"
+                                       + QByteArray::number(altitude) + ",744,22\n");
+        };
+        const auto quality = [&] {
+            QList<Notification> out;
+            for (const Notification& n : windows.notifications()->all())
+                if (n.source == "Calidad de datos")
+                    out << n;
+            return out;
+        };
+        frames(400000, 5);
+        frames(100, 3);
+        QTest::qWait(50);
+        QCOMPARE(quality().size(), 0);   // un rato corto no molesta
+        frames(400000, 40);
+        QTRY_COMPARE(quality().size(), 1);
+        QTest::qWait(50);
+        QCOMPARE(quality().size(), 1);
+        QCOMPARE(quality().first().count, 1);
+        QVERIFY2(quality().first().text.startsWith("Altura fuera del rango admitido (400000.0 m)"),
+                 qPrintable(quality().first().text));
+        QVERIFY(quality().first().action.contains("mision_orbital"));
+        manager.shutdown();
     }
 
     // El .mbtiles (decenas de GB) está en el Escritorio: la app lo busca ahí y

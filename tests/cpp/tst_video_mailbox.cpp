@@ -110,6 +110,39 @@ private slots:
             QVERIFY(local.contains(QLatin1String(option)));   // las opciones de recepción de antes
     }
 
+    // Sin cámaras no se lanza ffmpeg (antes, un proceso nuevo cada pocos segundos
+    // por cámara y miles de errores en el registro). Con el primer paquete, sí.
+    // «ffmpeg» es aquí un archivo que no se puede ejecutar: cada intento de
+    // lanzarlo deja su aviso.
+    void ffmpegIsNotLaunchedUntilVideoArrives()
+    {
+        QTemporaryDir dir;
+        const QString fake = dir.filePath("ffmpeg-falso.txt");
+        QFile f(fake);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("no soy un programa");
+        f.close();
+        static std::atomic<int> launches;
+        launches = 0;
+        const QtMessageHandler previous = qInstallMessageHandler([](QtMsgType, const QMessageLogContext&, const QString& m) {
+            if (m.contains("Could not start ffmpeg"))
+                ++launches;
+        });
+        const auto restore = qScopeGuard([&] { qInstallMessageHandler(previous); });
+
+        const quint16 port = freeUdpPort();
+        VideoSubsystem video;
+        video.setFfmpegPath(fake);
+        video.start(1, port);
+        QTest::qWait(1500);
+        QCOMPARE(launches.load(), 0);
+
+        QUdpSocket camera;
+        const QByteArray packet(1316, 'G');
+        QTRY_VERIFY_WITH_TIMEOUT((camera.writeDatagram(packet, QHostAddress::LocalHost, port), launches.load() > 0), 5000);
+        video.stopAll();
+    }
+
     // SEG-06: la ruta configurada y el ffmpeg junto a la aplicación ganan al del
     // PATH (antes, cualquier ffmpeg.exe de una carpeta del PATH lo suplantaba).
     void ffmpegNextToTheAppWinsOverThePath()

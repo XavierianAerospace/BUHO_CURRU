@@ -99,7 +99,7 @@ int main(int argc, char* argv[])
 
     QCommandLineParser cli;
     cli.setApplicationDescription(QStringLiteral(
-        "Herramientas de datos de BUHO_CURRU.\n"
+        "Herramientas de datos de XAE_003_Telemetry.\n"
         "  reprocess <sesión>      reprocesa raw.log (mismas reglas: mismo samples.csv)\n"
         "  convert <archivo.csv>   convierte un CSV antiguo en una sesión v1\n"
         "  export <sesión|csv>     exporta al CSV de 17 columnas anterior a la Etapa 1"));

@@ -5,6 +5,7 @@
 #include <QTime>
 #include <QPointer>
 
+#include <array>
 #include <functional>
 #include "SensorManager.h"
 #include "Theme.h"
@@ -136,6 +137,9 @@ private:
     SessionClock* m_clock = nullptr;
     QPointer<Widget> m_widget;
     QPointer<Graph3DWindow> m_graph3D;
+    // Muestras seguidas con cada campo inválido (fuera del rango de las reglas).
+    std::array<int, static_cast<int>(SensorField::Count)> m_invalidRun{};
+    void watchInvalidFields(const SensorData& sample);
     QPointer<MainShell> m_shell;
 
     SessionWriter m_recordingWriter;

@@ -105,6 +105,26 @@ def test_sbom_inventories_components_licenses_and_files(staged, tmp_path, monkey
     assert comps["XAE_003_Telemetry.exe"]["hashes"][0]["content"] == sha(b"exe")
     assert comps["platforms/qwindows.dll"]["hashes"][0]["content"] == sha(b"qw")
     assert "licenses/sbom.cdx.json" not in comps   # no se incluye a sí mismo
+    assert "cesium" not in comps                   # este árbol de prueba no lleva el mapa
+
+
+def test_sbom_and_notices_cover_cesium(staged, tmp_path, monkeypatch):
+    """El paquete lleva CesiumJS desde que incluye PyWindow: licencia y versión a la vista."""
+    root, lockfile = staged
+    source = ROOT / "Source_Files" / "PyWindow" / "cesium_app" / "static" / "Cesium"
+    target = root / "PyWindow" / "cesium_app" / "static" / "Cesium"
+    target.mkdir(parents=True)
+    (target / "Cesium.js").write_bytes((source / "Cesium.js").read_bytes()[:4000])
+    bom = run_sbom(root, lockfile, tmp_path / "s.json", monkeypatch)
+    cesium = next(c for c in bom["components"] if c["name"] == "cesium")
+    assert cesium["version"] == "1.141.0" and cesium["licenses"] == [{"license": {"id": "Apache-2.0"}}]
+    assert "Apache License" in (source / "LICENSE-Apache-2.0.txt").read_text(encoding="utf-8")
+    assert "1.141.0" in (source / "MANIFIESTO.md").read_text(encoding="utf-8")
+    notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    included, excluded = notices.split("## 4. Lo que el paquete NO incluye")
+    assert "CesiumJS" in included and "CesiumJS" not in excluded
+    # DEP-04: un solo bundle.
+    assert not (source / "index.js").exists() and not (source / "index.cjs").exists()
 
 
 def test_sbom_is_deterministic_and_dated_by_source_date_epoch(staged, tmp_path, monkeypatch):

@@ -404,7 +404,10 @@ private slots:
         QVERIFY(rules.sha256() != QualityRules().sha256());
         worker.setQualityRules(rules);
 
+        QSignalSpy announced(&bus, &TelemetryBus::sessionOpened);
         worker.processRawData(frame17() + "\n");
+        QCOMPARE(announced.count(), 1);   // el contrato v1 usa este mismo identificador
+        QCOMPARE(announced.first().first().toString(), worker.sessionId());
         const QString dir = worker.sessionDirectory();
         const QJsonObject open = readJsonObject(dir + "/manifest.json");
         QCOMPARE(open.value("state").toString(), QString("open"));

@@ -21,9 +21,14 @@ public:
 
     // Publica una muestra aceptada (en vivo o reproducida desde archivo).
     void publish(const SensorData& sample);
+    // La adquisición abrió una sesión en disco (manifest.json, session_id): se
+    // anuncia antes de su primera muestra para que el contrato v1 use el mismo
+    // identificador. Vacío: la sesión no se pudo guardar.
+    void announceSession(const QString& sessionId);
 
 signals:
     void samplePublished(const SensorData& sample);
+    void sessionOpened(const QString& sessionId);
 };
 
 #endif // TELEMETRYBUS_H

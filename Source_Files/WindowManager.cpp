@@ -44,6 +44,39 @@ WindowManager::WindowManager(QObject* parent) : QObject(parent) {
         connect(app, &QCoreApplication::aboutToQuit, this, &WindowManager::detenerGrabacion);
 }
 
+// Un campo fuera del rango de las reglas se guarda, pero ni se grafica ni se
+// publica: si pasa de forma sostenida hay que decirlo, o la vista parece
+// averiada (visto en uso real: la misión orbital simulada con las reglas
+// normales no dibujaba la órbita y nada lo explicaba).
+void WindowManager::watchInvalidFields(const SensorData& sample) {
+    struct Watched { SensorField field; const char* name; const char* unit; };
+    static const Watched kWatched[] = {
+        {SensorField::AltDiff, "Altura", "m"},         {SensorField::Latitude, "Latitud", "°"},
+        {SensorField::Longitude, "Longitud", "°"},     {SensorField::Pressure, "Presión", "hPa"},
+        {SensorField::Temperature, "Temperatura", "°C"}, {SensorField::Hdop, "HDOP", ""},
+        {SensorField::Roll, "Roll", "°"},              {SensorField::Pitch, "Pitch", "°"},
+        {SensorField::Yaw, "Yaw", "°"}};
+    constexpr int kSustained = 10;
+    for (const Watched& w : kWatched) {
+        int& run = m_invalidRun[static_cast<int>(w.field)];
+        if (!sample.isInvalid(w.field)) {
+            run = 0;
+            continue;
+        }
+        if (++run != kSustained)
+            continue;   // una vez por episodio
+        QString action = QStringLiteral("Se guarda en la sesión. Si el valor es correcto, amplíe su rango en la configuración (quality.fields)");
+        if (w.field == SensorField::AltDiff)
+            action += QStringLiteral("; para la misión orbital simulada, abra la aplicación con --profile mision_orbital");
+        m_notifications->post(Theme::Level::Warn, "Calidad de datos",
+                              QStringLiteral("%1 fuera del rango admitido (%2 %3): no se dibuja ni se publica")
+                                  .arg(QString::fromUtf8(w.name))
+                                  .arg(sample.stored(w.field), 0, 'f', 1)
+                                  .arg(QString::fromUtf8(w.unit)).simplified().replace(" )", ")"),
+                              action);
+    }
+}
+
 WindowManager::~WindowManager() {
     m_recordingWriter.close();
 }
@@ -63,6 +96,7 @@ void WindowManager::setSensorManager(SensorManager* manager) {
         // El cronómetro avanza con las muestras en vivo (no con la reproducción).
         connect(m_sensorManager, &SensorManager::sampleProcessed,
                 m_clock, [this](const SensorData&) { m_clock->onSample(); });
+        connect(m_sensorManager, &SensorManager::sampleProcessed, this, &WindowManager::watchInvalidFields);
         // Estado de recepción real, también tras "Ver antiguos" (UI-04).
         connect(m_sensorManager, &SensorManager::receivingEnabledChanged,
                 this, &WindowManager::receptionStatusChanged);
@@ -71,6 +105,7 @@ void WindowManager::setSensorManager(SensorManager* manager) {
         // estuviera en cola (que, si no, volvería a arrancar el cronómetro).
         connect(m_sensorManager, &SensorManager::sessionCleared, this, [this] {
             m_clock->reset();
+            m_invalidRun.fill(0);
             emit dataResetRequested();
         });
         // UI-02: el estado del enlace y los fallos del almacenamiento llegan al

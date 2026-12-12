@@ -121,6 +121,9 @@ Inicia y detiene el visor XAE_003_Visor (mapa 3D y ángulo de ataque), que se ab
 servidor del mapa 3D, que no tiene ventana y arranca y se detiene con el visor. Muestra su estado (en marcha,
 reiniciando, detenido, falló) y, si no se pueden abrir, el motivo.
 
+En el mapa, si el cohete sale de la vista y nadie lo ha movido en los últimos 15 segundos, la vista vuelve a él a la
+misma distancia. Un clic en el cohete abre su ficha y con doble clic la cámara lo sigue. «—» es un dato no recibido.
+
 ### Sesiones
 
 Lista las sesiones y grabaciones guardadas, con fecha, tipo, estado, duración, muestras y tamaño.

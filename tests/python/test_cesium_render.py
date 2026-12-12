@@ -39,8 +39,12 @@ class SampledPositionProperty {
 const Cesium = {
   Ion: {}, JulianDate, SampledPositionProperty,
   TimeInterval: class { constructor(o) { Object.assign(this, o); } },
-  Cartesian3: { fromDegrees: (a, b, c) => [a, b, c] },
-  Cartesian2: class {}, HeadingPitchRange: class {},
+  Cartesian3: { fromDegrees: (a, b, c) => { created.lastPosition = [a, b, c]; return [a, b, c]; }, distance: () => 250000 },
+  Cartesian2: class {}, HeadingPitchRange: class { constructor(h, p, r) { this.range = r; } },
+  Matrix4: { IDENTITY: "identidad" },
+  // «visible» lo decide la prueba: latitud > 0 = a la vista; < 0 = tras la Tierra.
+  EllipsoidalOccluder: class { isPointVisible(p) { return p[1] > 0; } },
+  SceneTransforms: { worldToWindowCoordinates: () => created.screen },
   Color: { CYAN: { withAlpha: () => ({}) }, WHITE: {}, BLACK: { withAlpha: () => ({}) } },
   VerticalOrigin: {}, Math: { toRadians: x => x },
   UrlTemplateImageryProvider: class {
@@ -53,9 +57,16 @@ const Cesium = {
   Viewer: class {
     constructor(id, options) {
       created.options = options;
-      this.scene = { requestRender: () => { renders.count += 1; }, globe: {} };
+      this.scene = { requestRender: () => { renders.count += 1; },
+                     globe: { ellipsoid: { maximumRadius: 6371000 } }, camera: {},
+                     canvas: { clientWidth: 100, clientHeight: 100 } };
+      this.useDefaultRenderLoop = true;
+      this.container = { addEventListener: (name, fn) => { created.events[name] = fn; } };
+      this.resize = () => {};
+      this.render = () => { created.idleRenders += 1; };
       this.entities = { add: e => e, remove: () => {} };
-      this.camera = { setView: () => {} };
+      this.camera = { setView: () => {}, positionWC: [], lookAtTransform: () => {},
+                      lookAt: (p, o) => { created.recentered.push(o.range); } };
       this.clock = {};
       this.imageryLayers = { addImageryProvider: () => {} };
       this.cesiumWidget = { creditContainer: { style: {} } };
@@ -65,6 +76,13 @@ const Cesium = {
   },
 };
 created.tileListeners = [];
+created.events = {};
+created.idleRenders = 0;
+created.screen = { x: 50, y: 50 };
+created.recentered = [];
+// Reloj de la página: los temporizadores se disparan a mano.
+let ms = 0;
+const timers = { once: [], every: [] };
 const errors = [];
 const elements = {};
 const document = {
@@ -73,7 +91,9 @@ const document = {
   createElement: tag => ({ tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }),
 };
 const window = {};
-const context = { window, Cesium, console: { log() {}, error: (...a) => errors.push(a.map(String).join(" ")) }, document };
+const context = { window, performance: { now: () => ms },
+  setTimeout: fn => { timers.once.push(fn); return timers.once.length; }, clearTimeout: id => { timers.once[id - 1] = null; },
+  setInterval: (fn, every) => { timers.every.push({ fn, every }); }, Cesium, console: { log() {}, error: (...a) => errors.push(a.map(String).join(" ")) }, document };
 vm.createContext(context);
 // La trayectoria es una variable del script: se expone para la prueba.
 vm.runInContext(fs.readFileSync(process.argv[2], "utf8") + ";globalThis.__path = () => flightPath;", context);
@@ -90,6 +110,47 @@ const tile = {
   rendered: renders.count > rendersBeforeError,
   consoleErrors: errors.length,
 };
+// REN-07: en reposo se apaga el bucle continuo y quedan 10 revisiones por segundo.
+const fire = () => { const t = timers.once; timers.once = []; t.forEach(fn => fn && fn()); };
+const loop = { start: created.viewer.useDefaultRenderLoop };
+timers.every[0].fn();
+loop.idleWhileActive = created.idleRenders;
+fire();
+loop.afterStart = created.viewer.useDefaultRenderLoop;
+timers.every[0].fn();
+loop.idleRenders = created.idleRenders;
+loop.everyMs = timers.every[0].every;
+created.events.wheel({});
+loop.onWheel = created.viewer.useDefaultRenderLoop;
+fire();
+loop.afterWheel = created.viewer.useDefaultRenderLoop;
+created.events.pointermove({ buttons: 0 });
+loop.onHover = created.viewer.useDefaultRenderLoop;
+// Seguimiento: solo si se perdió de vista y nadie toca el mapa.
+const labelText = () => vm.runInContext("rocketEntity.label.text", context);
+const at = lat => window.updateTelemetryFromPython({ latitude: lat, longitude: 0, altitude: 1, roll: 1, pitch: 2, yaw: 3 });
+at(4); at(5);
+const follow = { visible: created.recentered.length };
+at(-5);
+follow.justTouched = created.recentered.length;
+ms = 16000;
+at(-5);
+at(-6);   // sigue perdido: se recentra otra vez a la MISMA distancia
+follow.lost = created.recentered.length;
+follow.ranges = created.recentered.slice();
+created.viewer.trackedEntity = {};
+at(-5);
+follow.tracked = created.recentered.length;
+created.viewer.trackedEntity = undefined;
+created.screen = { x: 98, y: 5 };   // en la esquina: el rótulo no cabe
+at(5);
+follow.corner = created.recentered.length;
+created.screen = { x: 50, y: 50 };
+created.viewer.trackedEntity = undefined;
+const description = vm.runInContext("rocketEntity.description", context);
+window.updateTelemetryFromPython({ latitude: 4, longitude: 0, altitude: null });
+const missing = { label: labelText(), card: vm.runInContext("rocketEntity.description", context),
+                  height: created.lastPosition[2] };
 const before = renders.count;
 const n = 2000;                       // 2000 s a 1 Hz
 for (let i = 0; i < n; i++) {
@@ -103,6 +164,7 @@ console.log(JSON.stringify({
   rendersPerSample: (renders.count - before) / n,
   samples: samples.length,
   oldest: Math.min(...samples),
+  loop, follow, description, missing,
   tile,
   credit: created.credit || null,
   creditDisplay: created.viewer.cesiumWidget.creditContainer.style.display || null,
@@ -121,7 +183,8 @@ def node():
 def run_harness(node, tmp_path):
     harness = tmp_path / "harness.js"
     harness.write_text(HARNESS, encoding="utf-8")
-    out = subprocess.run([node, str(harness), str(SCRIPT)], capture_output=True, text=True, timeout=60)
+    out = subprocess.run([node, str(harness), str(SCRIPT)], capture_output=True, text=True,
+                         encoding="utf-8", timeout=60)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout.strip().splitlines()[-1])
 
@@ -131,6 +194,39 @@ def test_viewer_renders_on_demand(node, tmp_path):
     assert r["requestRenderMode"] is True
     assert r["infiniteRenderTimeChange"] is True
     assert r["rendersPerSample"] == 1.0
+
+
+def test_continuous_loop_only_runs_while_the_map_is_moved(node, tmp_path):
+    """REN-07: requestRenderMode no bastaba; el bucle de Cesium gastaba un 13 % de
+    un núcleo en reposo (medido en el equipo, 2026-12-12)."""
+    loop = run_harness(node, tmp_path)["loop"]
+    assert loop == {"start": True, "idleWhileActive": 0, "afterStart": False, "idleRenders": 1, "everyMs": 100,
+                    "onWheel": True, "afterWheel": False, "onHover": False}
+
+
+def test_map_recentres_only_when_the_rocket_is_lost(node, tmp_path):
+    follow = run_harness(node, tmp_path)["follow"]
+    assert follow["visible"] == 0       # a la vista: no se toca la cámara
+    assert follow["justTouched"] == 0   # la persona movió el mapa hace menos de 15 s
+    # La distancia que eligió la persona (la medida al mover el mapa), sin acercarse cada vez.
+    assert follow["lost"] == 2 and follow["ranges"] == [250000, 250000]
+    assert follow["corner"] == 3        # en el borde del mapa también
+    assert follow["tracked"] == 2       # siguiéndolo con doble clic: manda Cesium
+
+
+def test_missing_values_are_not_shown_as_zero(node, tmp_path):
+    """Sin altura el mapa decía «Alt 0.0 m»: un dato inventado (UI-01)."""
+    missing = run_harness(node, tmp_path)["missing"]
+    assert missing["label"].endswith("Alt —")
+    assert "<b>Altura:</b> —" in missing["card"] and "<b>Roll:</b> —" in missing["card"]
+    assert missing["height"] == 1       # el punto sigue a la última altura conocida
+
+
+def test_rocket_card_is_in_spanish(node, tmp_path):
+    card = run_harness(node, tmp_path)["description"]
+    for word in ("Latitud", "Longitud", "Altura", "Satélites"):
+        assert word in card
+    assert "Latitude" not in card and "Altitude" not in card
 
 
 def test_old_samples_are_pruned(node, tmp_path):

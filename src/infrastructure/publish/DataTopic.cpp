@@ -49,6 +49,7 @@ DataTopic::DataTopic(TelemetryBus* bus, const QString& bind, quint16 port, Forma
         connect(bus, &TelemetryBus::samplePublished, this,
                 [this](const SensorData& sample) { publish(sample.serialize()); });
     } else if (bus) {
+        connect(bus, &TelemetryBus::sessionOpened, this, &DataTopic::onSessionOpened);
         connect(bus, &TelemetryBus::samplePublished, this, &DataTopic::onSampleV1);
         m_heartbeat = new QTimer(this);
         connect(m_heartbeat, &QTimer::timeout, this, &DataTopic::onHeartbeat);
@@ -88,12 +89,21 @@ void DataTopic::publish(const QString& line) {
     sendToAll((line + "\n").toUtf8());
 }
 
+// La sesión en vivo lleva el identificador de la que se guarda en disco (así un
+// consumidor del puerto 5010 encuentra su carpeta); una reproducción, uno propio.
+void DataTopic::onSessionOpened(const QString& sessionId) {
+    m_diskSession = sessionId;
+    if (!m_replay)
+        m_session.clear();   // la próxima muestra en vivo abre la sesión nueva
+}
+
 // Una sesión nueva empieza con el primer dato, tras "Reiniciar" (la secuencia
 // vuelve a empezar) o al pasar de datos en vivo a una reproducción o al revés.
 void DataTopic::onSampleV1(const SensorData& sample) {
     if (m_session.isEmpty() || sample.replayed != m_replay || sample.seq <= m_lastSeq) {
-        m_session = QUuid::createUuid().toString(QUuid::WithoutBraces);
         m_replay = sample.replayed;
+        m_session = !m_replay && !m_diskSession.isEmpty() ? m_diskSession
+                                                          : QUuid::createUuid().toString(QUuid::WithoutBraces);
         sendToAll(TelemetryV1::sessionStarted(m_session, m_replay, QDateTime::currentDateTimeUtc()));
     }
     m_lastSeq = sample.seq;

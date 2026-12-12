@@ -64,6 +64,14 @@ def components(root: Path, args):
     if (root / "opengl32sw.dll").exists():
         out.append({"type": "library", "name": "opengl32sw (Mesa llvmpipe de Qt)", "version": args.qt_version,
                     "hashes": [{"alg": "SHA-256", "content": sha256(root / "opengl32sw.dll")}]})
+    cesium = root / "PyWindow" / "cesium_app" / "static" / "Cesium" / "Cesium.js"
+    if cesium.exists():   # el servidor del mapa va en el paquete desde el 2026-12-06
+        head = cesium.open(encoding="utf-8", errors="replace").read(2000)
+        version = re.search(r"Version (\d+\.\d+(?:\.\d+)?)", head)
+        version = version.group(1) if version else "desconocida"
+        out.append({"type": "library", "name": "cesium", "version": version,
+                    "purl": f"pkg:npm/cesium@{version}", "licenses": [{"license": {"id": "Apache-2.0"}}],
+                    "hashes": [{"alg": "SHA-256", "content": sha256(cesium)}]})
     viewer = root / "viewers" / "XAE_003_Visor"
     if viewer.exists() and args.python_lock:
         for line in Path(args.python_lock).read_text(encoding="utf-8").splitlines():
@@ -100,7 +108,7 @@ def main(argv=None) -> int:
     if not args.root.is_dir():
         print(f"No existe la carpeta {args.root}", file=sys.stderr)
         return 2
-    app = {"type": "application", "name": "BUHO_CURRU", "version": args.version,
+    app = {"type": "application", "name": "XAE_003_Telemetry", "version": args.version,
            "licenses": [{"expression": "GPL-3.0-or-later"}],
            "copyright": "Copyright (C) 2026 Semillero XavierianAerospace"}
     if args.commit:

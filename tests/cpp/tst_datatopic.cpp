@@ -204,6 +204,42 @@ private slots:
         QVERIFY(restarted.value("session").toString() != session);
         client.disconnectFromHost();
     }
+
+    // La sesión en vivo del contrato v1 es la de la carpeta en disco
+    // (manifest.json, session_id); una reproducción lleva un identificador propio.
+    void jsonV1UsesTheSessionIdOnDisk()
+    {
+        TelemetryBus bus;
+        DataTopic v1(&bus, QStringLiteral("127.0.0.1"), 0, DataTopic::Format::JsonV1);
+        QTcpSocket client;
+        client.connectToHost(QHostAddress::LocalHost, v1.serverPort());
+        QVERIFY(client.waitForConnected(5000));
+        const auto nextSession = [&client] {
+            for (;;) {
+                if (!QTest::qWaitFor([&client] { return client.canReadLine(); }, 3000))
+                    return QString("sin respuesta");
+                const QJsonObject m = QJsonDocument::fromJson(client.readLine()).object();
+                if (m.value("type").toString() == "session_started")
+                    return m.value("session").toString();
+            }
+        };
+        bus.announceSession("disco-1");
+        bus.publish(sample(0));
+        QCOMPARE(nextSession(), QString("disco-1"));
+
+        SensorData old = sample(0);
+        old.replayed = true;
+        bus.publish(old);
+        const QString replay = nextSession();
+        QVERIFY(replay != "disco-1" && replay.size() == 36);
+
+        bus.publish(sample(1));                // de vuelta al vivo: la misma sesión en disco
+        QCOMPARE(nextSession(), QString("disco-1"));
+        bus.announceSession("disco-2");        // «Reiniciar»
+        bus.publish(sample(0));
+        QCOMPARE(nextSession(), QString("disco-2"));
+        client.disconnectFromHost();
+    }
 };
 
 QTEST_GUILESS_MAIN(TestDataTopic)

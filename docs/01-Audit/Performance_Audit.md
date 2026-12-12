@@ -87,5 +87,5 @@ Medido en la rama `feature/modernizacion`, offscreen, en el equipo de §1 conect
 | Actualización de widgets por muestra (§4) | 10 gráficas × (punto, leyenda, ejes) por muestra | Refresco agrupado, 40 Hz como máximo; latencia serie → gráfica p95 77–82 ms (antes 53 ms) |
 | Frames sin contrapresión (REN-05) | +396 MB con la interfaz bloqueada 5 s (4×30 fps) | +4 MB; con 4 flujos reales, 30 fps mostrados por cámara |
 | Trayectoria 3D reconstruida por muestra (REN-03) | O(n) por muestra | Carga por partes y acotada; dibujo sin medir |
-| Cesium dibujando sin parar (REN-07) | `requestRenderMode = false` | `true`, un dibujo por dato; CPU sin medir |
+| Cesium dibujando sin parar (REN-07) | `requestRenderMode = false` | `true`, un dibujo por dato, y sin bucle continuo en reposo: 13,1 % → 0,8 % de un núcleo (R-196) |
 | Soak 2 h | — | +21,9 MB, 0 muestras perdidas, CPU mediana 33 % de un núcleo sin crecer; episodios en los minutos 4–40 y 52–54 sin causa comprobada |

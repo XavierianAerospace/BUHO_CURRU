@@ -174,6 +174,8 @@ void AcquisitionWorker::openSessionIfNeeded(const QDateTime& nowUtc) {
         m_lastError = error;
         emit storageError(error);
     }
+    if (m_bus)
+        m_bus->announceSession(m_session.sessionId());
 }
 
 void AcquisitionWorker::closeSession(const char* reason) {

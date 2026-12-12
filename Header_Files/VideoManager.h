@@ -57,6 +57,10 @@ signals:
 private:
     void runReceptionLoop();
     void runFfmpegCliLoop();
+    // Espera, sin lanzar ffmpeg, a que llegue el primer paquete al puerto.
+    // false si se pidió parar o si el puerto no se pudo abrir (se avisa una vez).
+    bool waitForTraffic();
+    bool m_portBusyReported = false;
 
     quint16 m_port;
     QString m_ffmpegPath;
