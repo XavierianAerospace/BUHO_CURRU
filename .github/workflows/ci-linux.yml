@@ -47,8 +47,25 @@ jobs:
       - name: Configurar
         run: cmake --preset ci-linux
 
+      # -k 0: sigue tras el primer error, para verlos todos de una vez.
       - name: Compilar
-        run: cmake --build --preset ci-linux
+        run: |
+          set -o pipefail
+          cmake --build --preset ci-linux -- -k 0 2>&1 | tee build-linux.log
+
+      - name: Resumen de los errores de compilación
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import re
+          from pathlib import Path
+          log = Path("build-linux.log")
+          text = log.read_text(errors="replace") if log.exists() else ""
+          found = list(dict.fromkeys(l for l in text.splitlines() if re.search(r"error:|undefined reference", l)))
+          for i in range(0, min(len(found), 45), 5):
+              msg = " || ".join(l.replace(str(Path.cwd()) + "/", "")[:340] for l in found[i:i + 5])
+              print("::error title=compilación::" + msg.replace("%", "%25"))
+          EOF
 
       - name: Pruebas C++ (Qt Test + CTest)
         env:

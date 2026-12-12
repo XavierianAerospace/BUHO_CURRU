@@ -22,6 +22,8 @@
 
 namespace {
 
+// Todo lo auxiliar es de Windows: en los demás sistemas la prueba se omite.
+#ifdef Q_OS_WIN
 bool portOpen(quint16 port)
 {
     QTcpSocket socket;
@@ -42,7 +44,6 @@ QByteArray httpGet(quint16 port, const QByteArray& path)
     return response;
 }
 
-#ifdef Q_OS_WIN
 QList<qint64> descendantsOf(qint64 root)
 {
     QMultiHash<qint64, qint64> children;
