@@ -444,7 +444,7 @@ std::string isoUtc(int64_t msSinceEpoch)
     int64_t y = 0;
     unsigned mo = 0, d = 0;
     civilFromDays(days, y, mo, d);
-    char buf[40];
+    char buf[96];   // holgado para cualquier int: gcc no conoce los rangos (-Wformat-truncation)
     std::snprintf(buf, sizeof(buf), "%04d-%02u-%02uT%02d:%02d:%02d.%03dZ", int(y), mo, d,
                   sod / 3600, (sod / 60) % 60, sod % 60, ms);
     return buf;
