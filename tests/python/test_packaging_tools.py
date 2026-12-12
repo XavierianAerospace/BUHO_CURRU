@@ -108,6 +108,17 @@ def test_sbom_inventories_components_licenses_and_files(staged, tmp_path, monkey
     assert "cesium" not in comps                   # este árbol de prueba no lleva el mapa
 
 
+def test_executables_and_installer_use_the_xae_icon():
+    """Sin icono propio, el .exe, sus accesos directos y el instalador salían con el genérico de Windows."""
+    ico = (ROOT / "assets" / "logo_xae.ico").read_bytes()
+    assert ico[:4] == b"\x00\x00\x01\x00"
+    sizes = {ico[6 + 16 * i] or 256 for i in range(ico[4])}
+    assert {16, 32, 48, 256} <= sizes
+    for path in ("packaging/windows/app_version.rc.in", "packaging/windows/XAE_003_Visor_onedir.spec",
+                 "cmake/BuhoPackaging.cmake"):
+        assert "logo_xae.ico" in (ROOT / path).read_text(encoding="utf-8"), path
+
+
 def test_sbom_and_notices_cover_cesium(staged, tmp_path, monkeypatch):
     """El paquete lleva CesiumJS desde que incluye PyWindow: licencia y versión a la vista."""
     root, lockfile = staged

@@ -161,6 +161,7 @@ set(CPACK_STRIP_FILES OFF)
 # §4, SEG-12), 64 bits, con la página de la licencia (GPL-3.0-or-later).
 set(CPACK_INNOSETUP_ARCHITECTURE "x64")
 set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
+set(CPACK_INNOSETUP_ICON_FILE "${CMAKE_SOURCE_DIR}/assets/logo_xae.ico")
 # Inno Setup necesita la extensión .txt para mostrarla como texto.
 configure_file("${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_BINARY_DIR}/LICENSE.txt" COPYONLY)
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_BINARY_DIR}/LICENSE.txt")

@@ -11,7 +11,7 @@
 #
 # Resultado: <dist>/XAE_003_Visor/XAE_003_Visor.exe; el paquete lo instala en
 # viewers/XAE_003_Visor (BUHO_VIEWER_DIST_DIR), donde la aplicación lo busca.
-# Sin UPX (falsos positivos) ni icono (el .png exigiría Pillow para convertirlo).
+# Sin UPX (falsos positivos). El icono es el logo de XAE (assets/logo_xae.ico).
 import os
 
 SRC = os.path.abspath(os.path.join(SPECPATH, '..', '..', 'Source_Py'))
@@ -49,6 +49,7 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
+    icon=os.path.join(SPECPATH, '..', '..', 'assets', 'logo_xae.ico'),
     console=True,   # como Source_Py/FRECCIA_XAE.spec: su salida va al registro del supervisor
     disable_windowed_traceback=False,
     argv_emulation=False,

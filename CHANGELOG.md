@@ -39,6 +39,8 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
   en español; «—» en lo que no se ha recibido.
 - La sesión del contrato v1 (puerto 5010) usa el identificador de la sesión en disco.
 - Licencia y manifiesto de CesiumJS en el paquete y en el SBOM; un solo bundle.
+- Corregido: el `.exe`, sus accesos directos, el visor y el instalador salían con el icono genérico de Windows;
+  ahora llevan el logo de XAE.
 - CI de Linux con avisos como errores.
 
 ### Nombre: XAE_003_Telemetry (2026-12-06)
