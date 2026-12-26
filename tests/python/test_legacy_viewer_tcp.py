@@ -15,12 +15,14 @@ import socket
 import sys
 import threading
 import time
+from contextlib import ExitStack, suppress
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from conftest import REPO, TELEMETRY_LINE, Recorder, load_functions
+from telemetry_wire import coordinates, decode_message, iter_lines
 
 SOURCE = REPO / "Source_Py" / "client_viewer.py"
 LINE = TELEMETRY_LINE.encode()
@@ -56,16 +58,15 @@ class ViewerHarness:
             if self.stop.is_set():
                 raise _StopWorker
 
-        namespace = {"socket": socket, "Path": Path, "os": os, "sys": sys,
+        self.warnings = Recorder()
+        namespace = {"socket": socket, "Path": Path, "os": os, "sys": sys, "ExitStack": ExitStack,
+                     "suppress": suppress, "coordinates": coordinates, "decode_message": decode_message,
+                     "iter_lines": iter_lines, "_report_warning": self.warnings.emit,
                      "time": SimpleNamespace(sleep=fake_sleep)}
-        worker, self.data_dir_fn, self.parse, map_payload, num = load_functions(
-            SOURCE, ["_client_worker", "_viewer_data_dir", "_parse_viewer_line", "_map_payload", "_num"],
-            namespace)
-        namespace["_map_payload"] = map_payload
-        namespace["_num"] = num
-        self.map_payload = map_payload
+        worker, self.data_dir_fn = load_functions(SOURCE, ["_client_worker", "_viewer_data_dir"], namespace)
         self.viewer = SimpleNamespace(signals=SimpleNamespace(
-            status=Recorder(), gps_update=Recorder(), attitude_update=Recorder(), map_update=Recorder()))
+            status=Recorder(), gps_update=Recorder(), attitude_update=Recorder(), map_update=Recorder(),
+            session_changed=Recorder()))
         host, port = server.getsockname()
 
         def target():
@@ -193,10 +194,48 @@ def test_map_gets_position_altitude_and_attitude(harness):
     assert "altitude" in payload
 
 
-def test_map_payload_skips_empty_fields(harness):
+def test_map_payload_skips_empty_fields():
     parts = TELEMETRY_LINE.strip().split(",")
     parts[14] = ""        # altitud sin dato
-    payload = harness.map_payload(",".join(parts))
+    _, payload = decode_message(",".join(parts))
     assert "altitude" not in payload
     parts[0] = ""         # sin latitud no hay posición para el mapa
-    assert harness.map_payload(",".join(parts)) is None
+    _, payload = decode_message(",".join(parts))
+    assert coordinates(payload, "latitude", "longitude") is None
+
+
+def test_viewer_reads_v1_over_tcp_and_preserves_legacy_logs(harness):
+    frames = (REPO / "tests/fixtures/contract_v1/messages.jsonl").read_bytes().splitlines(keepends=True)
+    conn, _ = harness.server.accept()
+    with conn:
+        conn.sendall(frames[0] + frames[1] + frames[2][:9])
+        conn.sendall(frames[2][9:] + frames[3])
+        assert wait_for(lambda: len(harness.viewer.signals.attitude_update.calls) == 2)
+        send_and_wait(harness, conn, [LINE])
+    assert harness.viewer.signals.session_changed.calls == [()]
+    assert harness.viewer.signals.gps_update.calls == [EXPECTED_GPS, EXPECTED_GPS]
+    assert harness.viewer.signals.map_update.calls[0][0]["altitude"] == 0
+    assert (harness.data_dir / "visor_tcp_v1.jsonl").read_bytes().splitlines() == [line.strip() for line in frames[:4]]
+    assert harness.lines_csv.read_text(encoding="utf-8").splitlines() == ["linea_tcp", TELEMETRY_LINE.strip()]
+
+
+def test_frame_tail_cannot_be_mistaken_for_a_new_message(harness):
+    conn, _ = harness.server.accept()
+    with conn:
+        conn.sendall(b"x" * 70000 + LINE + LINE)
+        assert wait_for(lambda: len(harness.viewer.signals.gps_update.calls) == 1)
+    assert harness.received_lines() == 1
+
+
+def test_journal_failure_does_not_disconnect_viewer(tmp_path, loopback_server, monkeypatch):
+    monkeypatch.setenv("BUHO_DATA_DIR", str(tmp_path))
+    (tmp_path / "visor").write_text("archivo, no carpeta", encoding="utf-8")
+    harness = ViewerHarness(tmp_path, loopback_server)
+    try:
+        conn, _ = loopback_server.accept()
+        with conn:
+            conn.sendall(LINE + LINE)
+            assert wait_for(lambda: len(harness.viewer.signals.gps_update.calls) == 2)
+        assert len(harness.warnings.calls) == 2
+    finally:
+        harness.close()

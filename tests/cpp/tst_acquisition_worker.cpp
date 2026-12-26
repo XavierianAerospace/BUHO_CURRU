@@ -26,6 +26,7 @@
 #include <QElapsedTimer>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTemporaryFile>
 #include <QtTest>
 
 #include <cmath>
@@ -454,6 +455,51 @@ private slots:
         worker.shutdown();
         QCOMPARE(readJsonObject(dir + "/manifest.json").value("state").toString(), QString("closed"));
         QCOMPARE(readJsonLines(dir + "/events.jsonl").last().value("reason").toString(), QString("shutdown"));
+    }
+
+    void replayResumesScanningAfterACorruptPrefix()
+    {
+        QTemporaryFile file;
+        QVERIFY(file.open());
+        file.write(QByteArray(TelemetryCsv::kSamplesHeader) + '\n');
+        for (int i = 0; i < 300; ++i)
+            file.write("fila dañada\n");
+        file.write(QByteArray::fromStdString(TelemetryCsv::formatSample(sample())) + '\n');
+        const QString path = file.fileName();
+        file.close();
+        ReplaySource replay;
+        QVERIFY(replay.open(path));
+        QVERIFY(replay.skippedLines() < 300);
+        QSignalSpy finished(&replay, &ReplaySource::finished);
+        replay.start();
+        QTRY_COMPARE(finished.count(), 1);
+        QCOMPARE(finished.first().first().toLongLong(), qint64(1));
+        QCOMPARE(replay.skippedLines(), 300);
+        QVERIFY(replay.error().isEmpty());
+    }
+
+    void replayReportsFailureWhenDeferredScanFindsNoValidRows()
+    {
+        Workspace ws;
+        QVERIFY(ws.isValid());
+        QTemporaryFile file;
+        QVERIFY(file.open());
+        file.write(QByteArray(TelemetryCsv::kSamplesHeader) + '\n');
+        for (int i = 0; i < 300; ++i)
+            file.write("fila dañada\n");
+        const QString path = file.fileName();
+        file.close();
+
+        TelemetryBus bus;
+        AcquisitionWorker worker(&bus);
+        QSignalSpy failed(&worker, &AcquisitionWorker::replayFailed);
+        QSignalSpy finished(&worker, &AcquisitionWorker::replayFinished);
+        QVERIFY(worker.loadFromCsv(path));
+        QTRY_COMPARE(failed.count(), 1);
+        QVERIFY(worker.lastError().contains("filas de datos legibles"));
+        QCOMPARE(finished.count(), 0);
+        worker.endReplay();
+        QVERIFY(worker.isReceivingEnabled());
     }
 
     // E5 invertida — DAT-02/UI-04: reproducir una sesión v1 conserva la precisión

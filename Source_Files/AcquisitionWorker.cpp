@@ -53,7 +53,13 @@ AcquisitionWorker::AcquisitionWorker(TelemetryBus* bus, QObject* parent) : QObje
         if (m_replay->skippedLines() > 0)
             qWarning() << "AcquisitionWorker: filas ilegibles omitidas en" << m_replay->path() << ":"
                        << m_replay->skippedLines();
-        logEvent(QStringLiteral("replay_finished"), {{"rows", rows}, {"completed", true}});
+        const QString error = m_replay->error();
+        logEvent(QStringLiteral("replay_finished"), {{"rows", rows}, {"completed", error.isEmpty()}});
+        if (!error.isEmpty()) {
+            m_lastError = error;
+            emit replayFailed(error);
+            return;
+        }
         emit replayProgress(rows, m_replay->positionSeconds(), 100);
         emit replayFinished(rows);
     });
@@ -314,6 +320,11 @@ void AcquisitionWorker::endReplay() {
     stopReplay(false);
     m_replaying = false;
     setReceivingEnabled(m_receivingBeforeReplay);
+}
+
+void AcquisitionWorker::requestDiagnostics()
+{
+    emit diagnosticsReady(m_accepted, m_discarded, sessionDirectory(), m_lastError);
 }
 
 void AcquisitionWorker::shutdown() {

@@ -50,6 +50,14 @@ OfflineMap findOfflineMap(const AppConfig& config)
 {
     OfflineMap map;
     const QString python = config.mapPython();
+#ifdef Q_OS_WIN
+    const QString packaged = QDir(QCoreApplication::applicationDirPath())
+                                 .filePath(QStringLiteral("PyWindow/XAE_003_Map.exe"));
+    if (python.isEmpty() && config.mapScript().isEmpty() && QFileInfo(packaged).isFile()) {
+        map.executable = packaged;
+        return map;
+    }
+#endif
     if (python.isEmpty())
         map.python = QStandardPaths::findExecutable(QStringLiteral("python"));
     else if (QFileInfo(python).isFile())
@@ -133,7 +141,8 @@ quint16 freeLocalPort()
 }
 
 ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& host, quint16 topicPort,
-                                         const QString& logsDir, const QString& mapUrl, const QString& mapProblem)
+                                         const QString& logsDir, const QString& mapUrl, const QString& mapProblem,
+                                         quint16 topicV1Port)
 {
     ProcessSupervisor::Spec spec;
     spec.name = QStringLiteral("visor");
@@ -142,6 +151,10 @@ ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& 
     // trabajo de la aplicación: el visor busca su modelo STL relativo a él (ARQ-04).
     spec.arguments = {host, QString::number(topicPort)};
     spec.environment.insert(QStringLiteral("BUHO_TOPIC_PORT"), QString::number(topicPort));
+    if (topicV1Port)
+        spec.environment.insert(QStringLiteral("BUHO_VIEWER_V1_PORT"), QString::number(topicV1Port));
+    else
+        spec.environment.remove(QStringLiteral("BUHO_VIEWER_V1_PORT"));
     if (!mapUrl.isEmpty())
         spec.environment.insert(QStringLiteral("BUHO_MAP_URL"), mapUrl);
     if (!mapProblem.isEmpty())
@@ -150,6 +163,8 @@ ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& 
     spec.maxRestarts = 3;
     spec.stopGraceMs = 3000;
     spec.logFile = logsDir + QStringLiteral("/visor.log");
+    spec.reportWarnings = true;
+    spec.environment.insert(QStringLiteral("PYTHONIOENCODING"), QStringLiteral("utf-8"));
     return spec;
 }
 
@@ -160,11 +175,13 @@ ProcessSupervisor::Spec offlineMapSpec(const OfflineMap& map, const QString& hos
     const QList<quint16> free = freeLocalPorts(2);
     ProcessSupervisor::Spec spec;
     spec.name = QStringLiteral("mapa");
-    spec.program = map.python;
-    spec.arguments = {map.script};
+    spec.program = map.executable.isEmpty() ? map.python : map.executable;
+    const QString entry = map.executable.isEmpty() ? map.script : map.executable;
+    if (map.executable.isEmpty())
+        spec.arguments = {map.script};
     if (headless)
         spec.arguments << QStringLiteral("--headless");
-    spec.workingDirectory = QFileInfo(map.script).absolutePath();   // importa backend/ desde ahí
+    spec.workingDirectory = QFileInfo(entry).absolutePath();
     QProcessEnvironment& env = spec.environment;
     env.insert(QStringLiteral("FRECCIA_TCP_HOST"), host);
     env.insert(QStringLiteral("FRECCIA_TCP_PORT"), QString::number(topicPort));
@@ -173,14 +190,17 @@ ProcessSupervisor::Spec offlineMapSpec(const OfflineMap& map, const QString& hos
     // anterior que siguiera vivo no choca con el nuevo.
     env.insert(QStringLiteral("FRECCIA_FLASK_PORT"), QString::number(flaskPort ? flaskPort : free.value(0)));
     env.insert(QStringLiteral("FRECCIA_TILESERVER_PORT"), QString::number(tilePort ? tilePort : free.value(1)));
+    env.insert(QStringLiteral("FRECCIA_TILESERVER_HOST"), QStringLiteral("127.0.0.1"));
     env.insert(QStringLiteral("PYTHONUNBUFFERED"), QStringLiteral("1"));   // el registro, al momento
     env.insert(QStringLiteral("PYTHONIOENCODING"), QStringLiteral("utf-8"));
+    env.insert(QStringLiteral("BUHO_MAP_LOG_DIR"), logsDir);
     if (!mbtiles.isEmpty())
         env.insert(QStringLiteral("FRECCIA_MBTILES_PATH"), mbtiles);
     spec.restart = ProcessSupervisor::RestartPolicy::OnFailure;
     spec.maxRestarts = 2;
     spec.stopGraceMs = 5000;   // cierra la ventana y detiene TileServer-GL
     spec.logFile = logsDir + QStringLiteral("/mapa.log");
+    spec.reportWarnings = true;
     return spec;
 }
 
@@ -198,6 +218,10 @@ ViewerLaunch planViewerLaunch(const AppConfig& config, const QString& host, quin
         return plan;
     }
     const QList<quint16> ports = freeLocalPorts(2);
+    if (!ports.value(0) || !ports.value(1)) {
+        plan.mapProblem = QStringLiteral("No se encontraron puertos locales disponibles para el mapa.");
+        return plan;
+    }
     plan.startMapServer = true;
     plan.mapServer = offlineMapSpec(map, host, topicPort, findMbtiles(config), logsDir, ports.value(0), ports.value(1),
                                     /*headless=*/true);

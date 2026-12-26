@@ -1,4 +1,5 @@
 import argparse
+from http.client import HTTPConnection, HTTPException
 import json
 import os
 import shutil
@@ -10,64 +11,28 @@ import time
 from pathlib import Path
 
 
-def _topic_port():
-    """Puerto de la telemetría TCP: el mismo que la aplicación C++ (Etapa 2, COM-09).
-
-    Orden: variables FRECCIA_TCP_PORT y BUHO_TOPIC_PORT; si no, la clave
-    topic.port del archivo de configuración que comparte con la aplicación (BUHO_CONFIG, o
-    %APPDATA%\\BUHO_CURRU\\config.json; en Linux ~/.local/share/BUHO_CURRU);
-    si no, 5000, el valor de config/defaults.json. Un valor no válido se ignora.
-    """
-    for variable in ("FRECCIA_TCP_PORT", "BUHO_TOPIC_PORT"):
-        text = os.environ.get(variable, "").strip()
-        if text:
-            try:
-                port = int(text)
-            except ValueError:
-                continue
-            if 1 <= port <= 65535:
-                return port
-    explicit = os.environ.get("BUHO_CONFIG", "").strip()
-    if explicit:
-        path = Path(explicit)
-    elif sys.platform == "win32":
-        path = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "BUHO_CURRU" / "config.json"
-    else:
-        path = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "BUHO_CURRU" / "config.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        port = data.get("topic", {}).get("port") if data.get("version", 1) == 1 else None
-    except (OSError, ValueError, AttributeError):
-        port = None
-    if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535:
-        return port
-    return 5000
+from telemetry_wire import coordinates, decode_message, iter_lines, topic_port
 
 
 TILESERVER_HOST = os.environ.get("FRECCIA_TILESERVER_HOST", "127.0.0.1")
 TILESERVER_PORT = int(os.environ.get("FRECCIA_TILESERVER_PORT", "8080"))
 TILESERVER_STYLE = os.environ.get("FRECCIA_TILESERVER_STYLE", "basic-preview")
 FLASK_PORT = int(os.environ.get("FRECCIA_FLASK_PORT", "5001"))
+MAP_HOST = "127.0.0.1"
 TELEMETRY_HOST = os.environ.get("FRECCIA_TCP_HOST", "127.0.0.1")
-TELEMETRY_PORT = _topic_port()
+TELEMETRY_PORT = topic_port("FRECCIA_TCP_PORT")
 
 DEFAULT_MBTILES_NAME = "maptiler-osm-2020-02-10-v3.11-planet.mbtiles"
 TILESERVER_STARTUP_TIMEOUT_SECONDS = 120
-FLASK_STARTUP_TIMEOUT_SECONDS = 30
 
 
-def run_flask(app):
-    # SEG-10: servidor WSGI de producción (waitress, el mismo que el contenedor de
-    # deployment/docker) en vez del de desarrollo de Werkzeug. Sin waitress
-    # instalado se usa el de Flask, con un aviso en el registro.
+def create_map_server(app):
     try:
-        from waitress import serve
-    except ImportError:
-        print("Aviso: waitress no está instalado; se usa el servidor de desarrollo de Flask "
-              "(pip install -r requirements.lock.txt --require-hashes).")
-        app.run(host=TILESERVER_HOST, port=FLASK_PORT, threaded=True, debug=False, use_reloader=False)
-        return
-    serve(app, host=TILESERVER_HOST, port=FLASK_PORT, threads=8)
+        from waitress import create_server
+    except ImportError as exc:
+        raise RuntimeError("Falta Waitress. Instale las dependencias del mapa con "
+                           "python -m pip install --require-hashes -r requirements.lock.txt.") from exc
+    return create_server(app, host=MAP_HOST, port=FLASK_PORT, threads=8)
 
 
 def parse_args():
@@ -84,16 +49,6 @@ def is_port_open(host, port):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(1)
         return sock.connect_ex((host, port)) == 0
-
-
-def wait_for_port(host, port, timeout_seconds, service_name):
-    deadline = time.time() + timeout_seconds
-    while time.time() < deadline:
-        if is_port_open(host, port):
-            return
-        time.sleep(0.5)
-
-    raise TimeoutError(f"{service_name} no quedo listo en {host}:{port}.")
 
 
 def read_log_tail(log_path, max_lines=20):
@@ -316,25 +271,47 @@ def build_tileserver_env():
     env["FRECCIA_TILESERVER_HOST"] = TILESERVER_HOST
     env["FRECCIA_TILESERVER_PORT"] = str(TILESERVER_PORT)
     env["FRECCIA_TILESERVER_STYLE"] = TILESERVER_STYLE
+    # TileServer-GL prioriza estas variables frente a sus argumentos.
+    env["BIND"] = TILESERVER_HOST
+    env["PORT"] = str(TILESERVER_PORT)
     return env
 
 
 def wait_for_tileserver(process, log_path):
-    deadline = time.time() + TILESERVER_STARTUP_TIMEOUT_SECONDS
-    while time.time() < deadline:
-        if is_port_open(TILESERVER_HOST, TILESERVER_PORT):
-            return
-
-        exit_code = process.poll()
-        if exit_code is not None:
-            log_tail = read_log_tail(log_path)
-            raise RuntimeError(
-                "TileServer-GL termino antes de abrir el puerto configurado.\n"
-                f"Codigo de salida: {exit_code}\n"
-                f"Log:\n{log_tail}"
-            )
-
-        time.sleep(1)
+    deadline = time.monotonic() + TILESERVER_STARTUP_TIMEOUT_SECONDS
+    bound = False
+    with log_path.open(encoding="utf-8", errors="replace") as output:
+        while time.monotonic() < deadline:
+            exit_code = process.poll()
+            if exit_code is not None:
+                raise RuntimeError(
+                    "TileServer-GL terminó antes de estar listo.\n"
+                    f"Código de salida: {exit_code}\n"
+                    f"Registro:\n{read_log_tail(log_path)}"
+                )
+            if not bound:
+                # Solo el hijo escribe en este registro de arranque. Confirma
+                # su bind antes de confiar en el resultado HTTP de ese puerto.
+                while True:
+                    offset = output.tell()
+                    line = output.readline()
+                    if not line.endswith("\n"):
+                        output.seek(offset)
+                        break
+                    if line.startswith("Listening at http://") and line.strip().endswith(f":{TILESERVER_PORT}/"):
+                        bound = True
+                        break
+            if bound:
+                connection = HTTPConnection(TILESERVER_HOST, TILESERVER_PORT, timeout=1)
+                try:
+                    connection.request("GET", "/health")
+                    if connection.getresponse().status == 200 and process.poll() is None:
+                        return
+                except (OSError, HTTPException):
+                    pass
+                finally:
+                    connection.close()
+            time.sleep(1)
 
     raise TimeoutError(
         "TileServer-GL no quedo listo a tiempo.\n"
@@ -344,7 +321,9 @@ def wait_for_tileserver(process, log_path):
 
 def run_tileserver(base_dir, mbtiles_path):
     maps_dir = Path(base_dir) / "maps"
-    log_path = Path(base_dir) / "tileserver-gl.log"
+    log_dir = os.environ.get("BUHO_MAP_LOG_DIR")
+    log_path = (Path(log_dir) / f"tileserver-gl-{TILESERVER_PORT}.log"
+                if log_dir else Path(base_dir) / "tileserver-gl.log")
     endpoint = f"http://{TILESERVER_HOST}:{TILESERVER_PORT}"
 
     print("\n" + "=" * 60)
@@ -357,11 +336,8 @@ def run_tileserver(base_dir, mbtiles_path):
     print("=" * 60 + "\n")
 
     if is_port_open(TILESERVER_HOST, TILESERVER_PORT):
-        print(
-            f"TileServer-GL ya estaba respondiendo en {endpoint}. "
-            "Se reutilizara esa instancia.\n"
-        )
-        return None
+        raise RuntimeError(f"El puerto de TileServer-GL está ocupado en {endpoint}. "
+                           "Use otro puerto o configure map.url para un mapa externo.")
 
     command = resolve_tileserver_command()
     command_line = command + [
@@ -386,60 +362,13 @@ def run_tileserver(base_dir, mbtiles_path):
             creationflags=creationflags,
         )
 
-    wait_for_tileserver(process, log_path)
+    try:
+        wait_for_tileserver(process, log_path)
+    except BaseException:
+        stop_background_process(process, "TileServer-GL")
+        raise
     print(f"TileServer-GL iniciado en background. Log: {log_path}\n")
     return process
-
-
-def normalize_telemetry_line(raw_line):
-    line = raw_line.strip()
-    if not line:
-        return ""
-
-    if ":" in line and "," in line and line.find(":") < line.find(","):
-        line = line.split(":", 1)[1].strip()
-
-    return line
-
-
-def parse_telemetry_line(raw_line):
-    line = normalize_telemetry_line(raw_line)
-    if not line:
-        return None
-
-    parts = line.split(",")
-    if len(parts) < 15:
-        return None
-
-    try:
-        payload = {
-            "latitude": float(parts[0]),
-            "longitude": float(parts[1]),
-            "date": parts[2],
-            "utc_time": parts[3],
-            "seconds": float(parts[4]),
-            "satellites": int(float(parts[5])),
-            "hdop": float(parts[6]),
-            "roll": float(parts[7]),
-            "pitch": float(parts[8]),
-            "yaw": float(parts[9]),
-            "servo1": float(parts[10]),
-            "servo2": float(parts[11]),
-            "servo3": float(parts[12]),
-            "servo4": float(parts[13]),
-            "altitude": float(parts[14]),
-        }
-    except (TypeError, ValueError):
-        return None
-
-    if len(parts) >= 17:
-        try:
-            payload["pressure"] = float(parts[15])
-            payload["temperature"] = float(parts[16])
-        except (TypeError, ValueError):
-            pass   # campo vacío = sin dato (contrato TCP de la Etapa 1): no se envía
-
-    return payload
 
 
 _JS_ERROR_REPORTED = False
@@ -447,13 +376,10 @@ _JS_ERROR_REPORTED = False
 
 def push_telemetry_to_window(window, payload):
     payload_json = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
-    script = (
-        f"if (window.updateTelemetryFromPython) {{ "
-        f"window.updateTelemetryFromPython({payload_json}); "
-        f"}} else if (window.updatePosition) {{ "
-        f"window.updatePosition({payload['latitude']}, {payload['longitude']}, {payload['altitude']}); "
-        f"}}"
-    )
+    script = f"if (window.updateTelemetryFromPython) {{ window.updateTelemetryFromPython({payload_json}); }}"
+    if "altitude" in payload:
+        script += (f" else if (window.updatePosition) {{ "
+                   f"window.updatePosition({payload['latitude']}, {payload['longitude']}, {payload['altitude']}); }}")
 
     try:
         window.evaluate_js(script)
@@ -471,39 +397,21 @@ def tcp_worker(window):
     print(f"TCP Worker: preparando conexion a {TELEMETRY_HOST}:{TELEMETRY_PORT}...")
     time.sleep(2)
 
+    session = None
     while True:
         try:
             with socket.create_connection((TELEMETRY_HOST, TELEMETRY_PORT), timeout=5.0) as sock:
-                print(f"TCP Worker: conectado a {TELEMETRY_HOST}:{TELEMETRY_PORT}")
-                sock.settimeout(5.0)
-                buffer = ""
-
-                while True:
-                    try:
-                        chunk = sock.recv(4096)
-                    except socket.timeout:
-                        continue
-
-                    if not chunk:
-                        print("TCP Worker: conexion cerrada por el emisor. Reintentando...")
-                        break
-
-                    buffer += chunk.decode("utf-8", errors="ignore")
-
-                    while "\n" in buffer:
-                        line, buffer = buffer.split("\n", 1)
-                        payload = parse_telemetry_line(line)
-                        if payload:
-                            push_telemetry_to_window(window, payload)
-
-                if buffer.strip():
-                    payload = parse_telemetry_line(buffer)
-                    if payload:
+                print(f"Telemetría conectada a {TELEMETRY_HOST}:{TELEMETRY_PORT}")
+                for line in iter_lines(sock):
+                    kind, payload = decode_message(line)
+                    if kind == "session_started" and session != payload:
+                        session = payload
+                        window.evaluate_js("window.resetTelemetryFromPython?.();")
+                    elif kind == "telemetry" and coordinates(payload, "latitude", "longitude"):
                         push_telemetry_to_window(window, payload)
-
         except Exception as exc:
-            print(f"TCP Worker Error: {exc}. Reintentando en 2s...")
-            time.sleep(2)
+            print(f"Telemetría: {exc}. Reintentando…")
+        time.sleep(2)
 
 
 def stop_background_process(process, label):
@@ -522,49 +430,45 @@ def stop_background_process(process, label):
 
 
 def main():
-    from backend.server import create_app
-
     args = parse_args()
-    headless_mode = args.headless or os.environ.get("FRECCIA_HEADLESS") == "1"
-    base_dir = Path(__file__).resolve().parent
+    frozen = getattr(sys, "frozen", False)
+    headless_mode = frozen or args.headless or os.environ.get("FRECCIA_HEADLESS") == "1"
+    base_dir = Path(sys.executable if frozen else __file__).resolve().parent
     tileserver_process = None
+    server = None
 
     print("\n" + "=" * 60)
     print("XAE_003_Telemetry - MAPA 3D CESIUM + OPENFREEMAP")
     print("=" * 60)
 
     try:
-        mbtiles_path = resolve_mbtiles_path(base_dir)
-        tileserver_process = run_tileserver(base_dir, mbtiles_path)
+        from backend.server import create_app
 
+        mbtiles_path = resolve_mbtiles_path(base_dir)
         static_folder = base_dir / "cesium_app" / "static"
         template_folder = base_dir / "cesium_app" / "templates"
         app = create_app(str(mbtiles_path), str(static_folder), str(template_folder))
+        if app.config["MAP_USES_TILESERVER"]:
+            tileserver_process = run_tileserver(base_dir, mbtiles_path)
+        else:
+            print(f"Teselas raster MBTiles: {mbtiles_path}")
 
-        server_thread = threading.Thread(target=run_flask, args=(app,), daemon=True)
+        # Waitress abre el puerto al crearse. No aceptar conexiones mientras
+        # TileServer-GL aún está arrancando y la página no puede servirse.
+        server = create_map_server(app)
+        server_thread = threading.Thread(target=server.run, daemon=True)
         server_thread.start()
-        wait_for_port(TILESERVER_HOST, FLASK_PORT, FLASK_STARTUP_TIMEOUT_SECONDS, "Flask")
-
-        print(f"Flask iniciado en http://{TILESERVER_HOST}:{FLASK_PORT}")
-        print("\n" + "=" * 60)
-        print("ARQUITECTURA ACTIVA:")
-        print("=" * 60)
-        print("Vector MBTiles")
-        print("         ->")
-        print(f"TileServer-GL ({TILESERVER_HOST}:{TILESERVER_PORT})")
-        print("         ->")
-        print("Raster PNG Tiles")
-        print("         ->")
-        print(f"Cesium Globe ({TILESERVER_HOST}:{FLASK_PORT})")
-        print("         ->")
-        print(f"TCP Telemetria ({TELEMETRY_HOST}:{TELEMETRY_PORT})")
-        print("=" * 60 + "\n")
+        map_url = f"http://{MAP_HOST}:{server.effective_port}"
+        print(f"Mapa disponible en {map_url}", flush=True)
 
         if headless_mode:
             print("Modo headless activo. Backend listo sin abrir pywebview.\n")
             try:
-                while True:
-                    time.sleep(1)
+                while server_thread.is_alive():
+                    if tileserver_process is not None and tileserver_process.poll() is not None:
+                        raise RuntimeError("TileServer-GL se detuvo durante la sesión. Revise tileserver-gl.log.")
+                    server_thread.join(timeout=1)
+                raise RuntimeError("El servidor del mapa se detuvo durante la sesión.")
             except KeyboardInterrupt:
                 print("Cerrando backend headless...")
             return
@@ -574,7 +478,7 @@ def main():
         print("Abriendo ventana PyWindow...\n")
         window = webview.create_window(
             "XAE_003_Telemetry - MAPA 3D CESIUM",
-            f"http://{TILESERVER_HOST}:{FLASK_PORT}",
+            map_url,
             width=1400,
             height=900,
             background_color="#1e1e1e",
@@ -586,8 +490,11 @@ def main():
         webview.start(debug=False)
     except Exception as exc:
         print(f"\nERROR: {exc}")
+        print("BUHO_WARNING " + str(exc).split("\n", 1)[0], flush=True)
         sys.exit(1)
     finally:
+        if server is not None:
+            server.close()
         stop_background_process(tileserver_process, "TileServer-GL")
 
 

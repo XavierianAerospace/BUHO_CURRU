@@ -21,11 +21,14 @@
 #include <QLabel>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
+#include <QOpenGLWidget>
 #include <QSignalSpy>
 #include <QWindow>
 #include <QtTest>
 
 #include <QtDataVisualization/QCustom3DItem>
+#include <QtDataVisualization/Q3DCamera>
+#include <QtDataVisualization/Q3DScene>
 #include <QtDataVisualization/QScatter3DSeries>
 #include <QtDataVisualization/QScatterDataProxy>
 #include <QtDataVisualization/QValue3DAxis>
@@ -36,6 +39,11 @@
 using namespace buho_test;
 
 namespace {
+
+bool hiddenOpenGlTest()
+{
+    return qEnvironmentVariable("BUHO_TEST_HIDE_OPENGL") == "1";
+}
 
 QImage frame(int w = 640, int h = 360)
 {
@@ -76,13 +84,14 @@ struct Rig {
     WindowManager windows;
     std::unique_ptr<Graph3DWindow> window;
 
-    Rig()
+    explicit Rig(bool hidden = false)
     {
         serialOpenSucceeds() = true;
         manager.setSerialDefaults("COM3", 115200);
         windows.setSensorManager(&manager);
         window = std::make_unique<Graph3DWindow>(&windows);
         window->setAttribute(Qt::WA_DeleteOnClose, false);
+        window->setAttribute(Qt::WA_DontShowOnScreen, hidden || hiddenOpenGlTest());
         window->resize(1400, 800);
         window->show();
     }
@@ -100,6 +109,53 @@ class TestTrajectoryWindow : public QObject
     Q_OBJECT
 
 private slots:
+    void resizingPreservesTheUsersZoom()
+    {
+        if (!openGlAvailable())
+            QSKIP("Sin OpenGL para mostrar la trayectoria");
+        Rig rig(/*hidden=*/true);
+        auto* graph = rig.window->scatter();
+        QVERIFY(graph);
+        QTRY_VERIFY(graph->width() > 0 && graph->height() > 0);
+        auto* camera = graph->scene()->activeCamera();
+        const float original = camera->zoomLevel();
+        camera->setZoomLevel(original * 1.25f);
+        const float adjusted = camera->zoomLevel();
+        QVERIFY(adjusted > original);
+        const QSize initialSize = graph->size();
+        rig.window->resize(1450, 620);
+        QTRY_VERIFY(graph->size() != initialSize);
+        rig.window->resize(1400, 800);
+        QTRY_COMPARE(graph->size(), initialSize);
+        QVERIFY(std::abs(camera->zoomLevel() - adjusted) < 0.5f);
+    }
+
+    void cameraRendererPreservesRowsAndUpdatesTheTexture()
+    {
+        if (!openGlAvailable())
+            QSKIP("Sin un contexto OpenGL para verificar la textura");
+        CameraWidget camera("Prueba");
+        camera.setAttribute(Qt::WA_DontShowOnScreen);
+        camera.resize(360, 240);
+        camera.show();
+        auto* renderer = camera.findChild<QOpenGLWidget*>();
+        QVERIFY(renderer);
+        QTRY_VERIFY(renderer->isValid());
+        QImage image(7, 8, QImage::Format_RGB888);  // 21 bytes útiles + 3 de relleno por fila
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+                image.setPixelColor(x, y, y < image.height() / 2 ? Qt::red : Qt::blue);
+        camera.setFrame(image);
+        const QImage drawn = renderer->grabFramebuffer();
+        QVERIFY(!drawn.isNull());
+        QCOMPARE(drawn.pixelColor(drawn.width() / 2, drawn.height() / 4).red(), 255);
+        QCOMPARE(drawn.pixelColor(drawn.width() / 2, drawn.height() * 3 / 4).blue(), 255);
+        image.fill(Qt::green);
+        camera.setFrame(image);
+        const QImage updated = renderer->grabFramebuffer();
+        QCOMPARE(updated.pixelColor(updated.width() / 2, updated.height() / 2).green(), 255);
+    }
+
     // UI-01: antes «Calidad Imagen/Señal: --%» siempre, porque nada lo medía.
     // Ahora fps y resolución de los frames recibidos; sin frames, «--».
     void cameraCardShowsMeasuredFpsAndResolution()
@@ -306,7 +362,10 @@ private slots:
         if (!openGlAvailable())
             QSKIP("Sin OpenGL (offscreen): la vista 3D no se puede crear");
         Rig rig;
-        QVERIFY(QTest::qWaitForWindowExposed(rig.window.get()));
+        if (hiddenOpenGlTest())
+            QCoreApplication::processEvents();
+        else
+            QVERIFY(QTest::qWaitForWindowExposed(rig.window.get()));
         QCOMPARE(rig.window->maximizeMode(), Graph3DWindow::Grid);
         const int gridHeight = rig.window->trajectoryContainer()->height();
 
@@ -337,7 +396,10 @@ private slots:
         if (!openGlAvailable())
             QSKIP("Sin OpenGL (offscreen): la vista 3D no se puede crear");
         Rig rig;
-        QVERIFY(QTest::qWaitForWindowExposed(rig.window.get()));
+        if (hiddenOpenGlTest())
+            QCoreApplication::processEvents();
+        else
+            QVERIFY(QTest::qWaitForWindowExposed(rig.window.get()));
         CameraWidget* first = rig.window->cameras().first();
         QTest::mouseClick(first, Qt::LeftButton, {}, QPoint(20, 20));
         QTRY_COMPARE(rig.window->maximizeMode(), Graph3DWindow::Cam1);
@@ -357,7 +419,10 @@ private slots:
         if (!openGlAvailable())
             QSKIP("Sin OpenGL (offscreen): la vista 3D no se puede crear");
         Rig rig;
-        QVERIFY(QTest::qWaitForWindowExposed(rig.window.get()));
+        if (hiddenOpenGlTest())
+            QCoreApplication::processEvents();
+        else
+            QVERIFY(QTest::qWaitForWindowExposed(rig.window.get()));
         QTest::mouseClick(rig.window->cameras().at(1), Qt::LeftButton, {}, QPoint(20, 20));
         QTRY_COMPARE(rig.window->maximizeMode(), Graph3DWindow::Cam2);
         QTRY_VERIFY(rig.window->trajectoryContainer()->isVisible());

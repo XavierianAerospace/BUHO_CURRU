@@ -15,6 +15,7 @@ class QAction;
 class QButtonGroup;
 class QLabel;
 class QStackedWidget;
+class QScrollArea;
 class QToolButton;
 
 // Ventana principal (Etapa 2: «shell» con las vistas en pestañas; Etapa 4:
@@ -81,7 +82,7 @@ private:
     QStackedWidget* m_stack = nullptr;
     QButtonGroup* m_navGroup = nullptr;
     QVector<QToolButton*> m_navButtons;
-    QHash<int, QWidget*> m_pages;
+    QHash<int, QScrollArea*> m_pages;
     AlertBanner* m_banner = nullptr;
     ViewerStarter m_viewerStarter;
     std::function<int()> m_clientCounter;

@@ -47,6 +47,7 @@ public:
         int maxBackoffMs = 8000;
         int stopGraceMs = 3000;   // tras terminate(), plazo antes de matarlo
         QString logFile;          // stdout y stderr (vacío: se descartan)
+        bool reportWarnings = false;  // líneas BUHO_WARNING de los procesos propios
     };
 
     explicit ProcessSupervisor(QObject* parent = nullptr);
@@ -68,10 +69,12 @@ public:
     qint64 processId(const QString& name) const;
     int restartCount(const QString& name) const;
     QString lastError(const QString& name) const;
+    QString environmentValue(const QString& name, const QString& key) const;
     QStringList names() const { return m_entries.keys(); }
 
 signals:
     void stateChanged(const QString& name, int state, const QString& detail);
+    void warningReported(const QString& name, const QString& message);
     // Fin definitivo (sin más reinicios): salida normal, detención, fallo al
     // arrancar o reintentos agotados.
     void finished(const QString& name, int exitCode, bool failed);
@@ -90,11 +93,13 @@ private:
         int backoffMs = 1000;
         bool stopping = false;
         QString lastError;
+        QByteArray pendingOutput;
     };
 
     void launch(Entry& e);
     void onFinished(const QString& name, int exitCode, QProcess::ExitStatus status);
     void onStartFailed(const QString& name);
+    void readOutput(const QString& name, QProcess* process);
     void setState(Entry& e, State state, const QString& detail);
     void killTree(Entry& e);
     void releaseJob(Entry& e);

@@ -18,7 +18,7 @@ SRC = os.path.abspath(os.path.join(SPECPATH, '..', '..', 'Source_Py'))
 
 a = Analysis(
     [os.path.join(SRC, 'client_viewer.py')],
-    pathex=[SRC],
+    pathex=[SRC, os.path.join(SRC, '..', 'Source_Files', 'PyWindow')],
     binaries=[],
     # Solo el logo: el mapa 2D (Leaflet) ya no está en el visor (2026-12-05).
     datas=[(os.path.join(SRC, 'Map', 'assets', 'logo_xae.png'), os.path.join('Map', 'assets')),

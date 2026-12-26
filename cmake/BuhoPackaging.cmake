@@ -12,9 +12,8 @@
 # congelado (PyInstaller onedir) en viewers/XAE_003_Visor.
 #
 # No se incluyen: ffmpeg (cada build tiene su licencia; la aplicación lo busca
-# en video.ffmpegPath, FRECCIA_FFMPEG_PATH o el PATH), Python, TileServer-GL ni
-# el MBTiles del mapa (decenas de GB; se toma del Escritorio; ADR-0005). Sí va el
-# servidor del mapa (PyWindow), que los usa.
+# en video.ffmpegPath, FRECCIA_FFMPEG_PATH o el PATH), TileServer-GL ni el MBTiles.
+# Con el visor se puede incluir un servidor autónomo para el mapa (PyWindow).
 #
 # Licencia del proyecto: GPL-3.0-or-later (LICENSE; ADR-0010). El paquete
 # lleva LICENSE en la raíz y el instalador la muestra antes de instalar.
@@ -24,6 +23,7 @@ option(BUHO_DEPLOY_OPENGL_SW
     ON)
 set(BUHO_VIEWER_DIST_DIR "" CACHE PATH
     "Carpeta onedir de PyInstaller del visor XAE_003_Visor (con XAE_003_Visor.exe); vacía = no se incluye")
+set(BUHO_MAP_DIST_DIR "" CACHE PATH "Carpeta onedir del servidor autónomo XAE_003_Map")
 
 # --- Ejecutables -------------------------------------------------------------
 install(TARGETS XAE_003_Telemetry buho_data
@@ -77,11 +77,14 @@ endif()
 install(DIRECTORY "${CMAKE_SOURCE_DIR}/config/profiles/" DESTINATION config/profiles)
 
 # --- Servidor del mapa 3D (PyWindow) -------------------------------------------------
-# El visor lo arranca sin ventana (PyWindow/main.py --headless): página Cesium,
-# Flask/waitress y TileServer-GL con el .mbtiles (del Escritorio por defecto).
-# Unos 10 MB. Sin él, el paquete abría el visor con «No se encontró el mapa
-# offline (PyWindow/main.py)». Sigue necesitando Python con sus dependencias
-# (PyWindow/requirements.txt) y TileServer-GL instalados en el equipo.
+# La aplicación sirve la página Cesium con Waitress. TileServer-GL solo se
+# necesita cuando el MBTiles (del Escritorio por defecto) es vectorial.
+if(BUHO_MAP_DIST_DIR)
+    if(NOT EXISTS "${BUHO_MAP_DIST_DIR}/XAE_003_Map.exe")
+        message(FATAL_ERROR "BUHO_MAP_DIST_DIR no contiene XAE_003_Map.exe: ${BUHO_MAP_DIST_DIR}")
+    endif()
+    install(DIRECTORY "${BUHO_MAP_DIST_DIR}/" DESTINATION PyWindow)
+endif()
 install(DIRECTORY "${CMAKE_SOURCE_DIR}/Source_Files/PyWindow/" DESTINATION PyWindow
     PATTERN "__pycache__" EXCLUDE
     PATTERN "*.log" EXCLUDE
@@ -124,6 +127,9 @@ get_property(BUHO_GIT_COMMIT_FOR_PACKAGE GLOBAL PROPERTY BUHO_GIT_COMMIT)
 set(BUHO_SBOM_LOCK_ARG "")
 if(BUHO_VIEWER_DIST_DIR)
     set(BUHO_SBOM_LOCK_ARG "--python-lock \"${CMAKE_SOURCE_DIR}/Source_Py/requirements.lock.txt\"")
+endif()
+if(BUHO_MAP_DIST_DIR)
+    string(APPEND BUHO_SBOM_LOCK_ARG " --map-lock \"${CMAKE_SOURCE_DIR}/Source_Files/PyWindow/requirements-headless.lock.txt\"")
 endif()
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)

@@ -9,6 +9,7 @@
 #include <QFrame>
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
+#include <QOpenGLTextureBlitter>
 #include <QMouseEvent>
 #include <QElapsedTimer>
 #include <QVector>
@@ -46,15 +47,16 @@ private:
     class VideoRenderer : public QOpenGLWidget, protected QOpenGLFunctions {
     public:
         VideoRenderer(QWidget* parent = nullptr);
+        ~VideoRenderer() override;
         void updateFrame(const QImage& frame);
     protected:
         void initializeGL() override;
         void paintGL() override;
-        void resizeGL(int w, int h) override;
     private:
+        void cleanupGL();
         QImage m_currentFrame;
-        GLuint m_texture;
-        bool m_hasFrame;
+        QOpenGLTextureBlitter m_blitter;
+        GLuint m_texture = 0;
         bool m_frameChanged = false;   // hay que subir la textura
         QSize m_textureSize;           // tamaño de la textura ya reservada
     };

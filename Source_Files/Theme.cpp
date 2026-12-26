@@ -147,6 +147,10 @@ QLabel[role="value"] { font-size: @subtitlept; font-weight: 600; font-family: "C
 QLabel[role="title"] { font-size: @titlept; font-weight: 600; }
 QLabel[role="heading"] { font-size: @subtitlept; font-weight: 600; }
 QLabel[role="mono"] { font-family: "Cascadia Mono", "Consolas", monospace; font-size: @captionpt; background-color: @surface2; border: 1px solid @border; border-radius: 4px; padding: 4px; }
+QLabel[role="videoOverlay"] { background-color: @videoOverlay; color: @oncrit; font-size: @titlept; font-weight: bold; border: 2px solid @crit; }
+QLabel[role="videoOverlay"][compact="true"] { font-size: @captionpt; border-width: 1px; }
+QLabel[role="startupAnimation"] { background: transparent; }
+QFrame#pipContainer { background-color: rgba(0, 0, 0, 150); border: 1px solid @border; border-radius: 4px; }
 QLabel[level="ok"] { color: @ok; }
 QLabel[level="warn"] { color: @warn; }
 QLabel[level="crit"] { color: @crit; }
@@ -200,6 +204,7 @@ QGroupBox { border: 1px solid @border; border-radius: 8px; margin-top: 12px; pad
 QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: @muted; }
 )");
     const QList<QPair<QString, QString>> tokens = {
+        {"@videoOverlay", QString("rgba(%1, %2, %3, 70)").arg(p.crit.red()).arg(p.crit.green()).arg(p.crit.blue())},
         {"@surface2", hex(p.surface2)}, {"@surface", hex(p.surface)}, {"@bg", hex(p.bg)},
         {"@border", hex(p.border)}, {"@text", hex(p.text)}, {"@muted", hex(p.textMuted)},
         {"@onaccent", hex(p.onAccent)}, {"@accent", hex(p.accent)}, {"@oncrit", hex(p.onCrit)},

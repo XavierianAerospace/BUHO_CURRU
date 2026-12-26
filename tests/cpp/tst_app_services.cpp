@@ -393,11 +393,12 @@ private slots:
     void legacyViewerGetsTheRealTelemetryAddress()
     {
         const ProcessSupervisor::Spec spec =
-            ExternalViewers::legacyViewerSpec("D:/visor/FRECCIA_XAE.exe", "127.0.0.1", 5055, "D:/datos/logs");
+            ExternalViewers::legacyViewerSpec("D:/visor/FRECCIA_XAE.exe", "127.0.0.1", 5055, "D:/datos/logs", {}, {}, 5056);
         QCOMPARE(spec.name, QString("visor"));
         QCOMPARE(spec.program, QString("D:/visor/FRECCIA_XAE.exe"));
         QCOMPARE(spec.arguments, (QStringList{"127.0.0.1", "5055"}));   // client_viewer.py [host] [puerto]
         QCOMPARE(spec.environment.value("BUHO_TOPIC_PORT"), QString("5055"));
+        QCOMPARE(spec.environment.value("BUHO_VIEWER_V1_PORT"), QString("5056"));
         QVERIFY(spec.workingDirectory.isEmpty());   // busca su STL relativo al de la app
         QCOMPARE(int(spec.restart), int(ProcessSupervisor::RestartPolicy::OnFailure));
         QCOMPARE(spec.logFile, QString("D:/datos/logs/visor.log"));
@@ -712,6 +713,30 @@ private slots:
     // salían con el fondo blanco por defecto de Qt Charts y el texto del tema
     // oscuro (claro sobre blanco): el tema se aplicaba antes de setChart y el
     // fondo no llegaba al QChart. En la ventana única lo tapaba un cambio de tema.
+    void chartOnlyPrefetchesHistoryDuringManualNavigation()
+    {
+        ChartPanel panel(DashboardViewModel::charts().first(), Theme::Mode::Dark);
+        panel.resize(400, 240);
+        for (int i = 0; i <= 600; ++i)
+            panel.addPoint({0, double(i), double(i % 50), {}, 0}, 60);
+        panel.refresh();
+        QVERIFY(panel.series()->at(0).x() >= 539);
+        QCOMPARE(panel.series()->at(panel.series()->count() - 1).x(), 600.0);
+        const int activePoints = panel.series()->count();
+        panel.setAutoFollow(false);
+        panel.reframe(60);
+        QVERIFY(panel.series()->at(0).x() <= 480);
+        QVERIFY(panel.series()->count() > activePoints);
+        QCOMPARE(panel.buffer().appended(), quint64(601));
+
+        panel.clear();
+        panel.addPoint({0, 20.0, 1.0, {}, 0}, 60);
+        panel.addPoint({0, 90.0, 10.0, {}, 0}, 60);
+        panel.refresh();
+        QCOMPARE(panel.series()->count(), 2);
+        QCOMPARE(panel.series()->at(0), QPointF(20, 1));
+    }
+
     void chartPanelPaintsTheThemeBackgroundFromTheStart()
     {
         for (Theme::Mode mode : {Theme::Mode::Dark, Theme::Mode::Light}) {

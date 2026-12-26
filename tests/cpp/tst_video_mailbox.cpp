@@ -14,6 +14,7 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QFileInfo>
+#include <QMutex>
 #include <QTemporaryDir>
 #include <QScopeGuard>
 #include <QThread>
@@ -79,6 +80,24 @@ class TestVideoMailbox : public QObject
     Q_OBJECT
 
 private slots:
+    void channelStopsInLessThanASecondWithoutVideo()
+    {
+        const quint16 port = freeUdpPort();
+        QVERIFY(port);
+        VideoSubsystem video;
+        video.start(1, port);
+        const auto receiverHasBound = [port] {
+            QUdpSocket probe;
+            return !probe.bind(QHostAddress::LocalHost, port, QUdpSocket::DontShareAddress);
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(receiverHasBound(), 2000);
+        QElapsedTimer elapsed;
+        elapsed.start();
+        video.stop(1);
+        QVERIFY2(elapsed.elapsed() < 1000, qPrintable(QString("%1 ms").arg(elapsed.elapsed())));
+        QVERIFY(!receiverHasBound());
+    }
+
     // La imagen mostrada es siempre 640×360; la resolución de la cámara se lee
     // del informe de ffmpeg (líneas reales de ffmpeg 8.1.1 con -loglevel level+info).
     void sourceSizeComesFromTheFfmpegReport()
@@ -285,6 +304,23 @@ private slots:
         if (ffmpeg.isEmpty())
             QSKIP("No se encontró ffmpeg");
 
+        // QtTest 6.7 agrega en JUnit mensajes de distintos hilos al mismo
+        // contenedor. Serializar su escritura mientras funcionan los receptores.
+        static QMutex logMutex;
+        static QtMessageHandler testLogger = nullptr;
+        {
+            const QMutexLocker lock(&logMutex);
+            testLogger = qInstallMessageHandler([](QtMsgType type, const QMessageLogContext& context,
+                                                   const QString& message) {
+                const QMutexLocker lock(&logMutex);
+                testLogger(type, context, message);
+            });
+        }
+        const auto restoreLogger = qScopeGuard([] {
+            const QMutexLocker lock(&logMutex);
+            qInstallMessageHandler(testLogger);
+        });
+
         VideoSubsystem video;
         video.setFfmpegPath(ffmpeg);
         QList<quint16> ports;
@@ -299,14 +335,15 @@ private slots:
         for (quint16 port : ports) {
             auto p = std::make_unique<QProcess>();
             p->setProcessChannelMode(QProcess::ForwardedErrorChannel);
-            p->start(ffmpeg, {"-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i",
+            p->start(ffmpeg, {"-hide_banner", "-nostdin", "-loglevel", "error", "-re", "-f", "lavfi", "-i",
                               "testsrc=size=640x360:rate=30", "-c:v", "libx264", "-preset", "ultrafast",
-                              "-tune", "zerolatency", "-g", "30", "-f", "mpegts",
+                              "-tune", "zerolatency", "-g", "30", "-t", "50", "-f", "mpegts",
                               QString("udp://127.0.0.1:%1?pkt_size=1316").arg(port)});
             QVERIFY(p->waitForStarted(5000));
             senders.push_back(std::move(p));
         }
-        QTest::qWait(5000);   // arranque de los receptores
+        QTRY_VERIFY_WITH_TIMEOUT(shown[1] && shown[2] && shown[3] && shown[4], 15000);
+        QTest::qWait(1000);   // vaciar las imágenes acumuladas al arrancar
         quint64 offered0[5], dropped0[5];
         int shown0[5];
         for (int c = 1; c <= 4; ++c) {
@@ -314,17 +351,29 @@ private slots:
             dropped0[c] = video.stats(c).dropped;
             shown0[c] = shown[c];
         }
+        QElapsedTimer freeElapsed;
+        freeElapsed.start();
         QTest::qWait(20000);   // interfaz libre
+        const double freeSeconds = freeElapsed.elapsed() / 1000.0;
         QString free;
-        for (int c = 1; c <= 4; ++c)
+        double shownFps[5] = {};
+        quint64 droppedAtBlock[5] = {};
+        for (int c = 1; c <= 4; ++c) {
+            const auto stats = video.stats(c);
+            shownFps[c] = (shown[c] - shown0[c]) / freeSeconds;
+            droppedAtBlock[c] = stats.dropped;
             free += QString(" c%1 %2 fps recibidos / %3 mostrados / %4 descartados;")
                         .arg(c)
-                        .arg((video.stats(c).offered - offered0[c]) / 20.0, 0, 'f', 1)
-                        .arg((shown[c] - shown0[c]) / 20.0, 0, 'f', 1)
-                        .arg(video.stats(c).dropped - dropped0[c]);
+                        .arg((stats.offered - offered0[c]) / freeSeconds, 0, 'f', 1)
+                        .arg(shownFps[c], 0, 'f', 1)
+                        .arg(stats.dropped - dropped0[c]);
+        }
         const double before = privateMB();
         QThread::msleep(5000);   // interfaz bloqueada
         const double grown = privateMB() - before;
+        quint64 droppedDuringBlock[5] = {};
+        for (int c = 1; c <= 4; ++c)
+            droppedDuringBlock[c] = video.stats(c).dropped - droppedAtBlock[c];
         QTest::qWait(1000);
         qInfo("4 cámaras, 20 s con la interfaz libre:%s interfaz bloqueada 5 s: +%.0f MB",
               qPrintable(free), grown);
@@ -333,8 +382,12 @@ private slots:
             p->waitForFinished(3000);
         }
         video.stopAll();
-        for (int c = 1; c <= 4; ++c)
-            QVERIFY2(shown[c] > 0, "una cámara no entregó frames");
+        for (int c = 1; c <= 4; ++c) {
+            QVERIFY2(shownFps[c] >= 24.0, qPrintable(QString("Cámara %1: %2 fps entregados").arg(c).arg(shownFps[c])));
+            QVERIFY2(droppedDuringBlock[c] > 0, "una cámara dejó de producir durante el bloqueo");
+        }
+        if (before >= 0)
+            QVERIFY2(grown < 30.0, qPrintable(QString("Memoria privada durante el bloqueo: +%1 MiB").arg(grown)));
     }
 };
 

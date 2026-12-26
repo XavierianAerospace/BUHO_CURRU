@@ -6,7 +6,6 @@
 #include <QImage>
 #include <QMap>
 #include "VideoManager.h"
-#include "VideoDecoder.h"
 #include "FrameMailbox.h"
 
 // Recepción de las 4 cámaras (un hilo por canal).
@@ -44,7 +43,6 @@ private:
 
     struct VideoChannel {
         VideoManager* manager;
-        VideoDecoder* decoder;
         QThread* thread;
         FrameMailbox mailbox;   // un frame pendiente como mucho
     };

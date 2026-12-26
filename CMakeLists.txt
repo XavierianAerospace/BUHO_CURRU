@@ -18,6 +18,7 @@ find_package(Qt6 REQUIRED COMPONENTS
     SerialPort
     DataVisualization
     Network
+    OpenGL
     OpenGLWidgets
 )
 
@@ -186,6 +187,7 @@ target_link_libraries(buho_app PUBLIC
     Qt::SerialPort
     Qt::DataVisualization
     Qt::Network
+    Qt::OpenGL
     Qt::OpenGLWidgets
     OpenGL::GL
 )

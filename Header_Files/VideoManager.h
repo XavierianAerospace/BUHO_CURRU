@@ -7,11 +7,6 @@
 #include <QSize>
 #include <atomic>
 
-// Forward declarations for FFmpeg to avoid header dependency in H files
-struct AVFormatContext;
-struct AVPacket;
-struct AVCodecParameters;
-
 // Receptor UDP de una cámara, en el hilo de su canal (VideoSubsystem): lanza
 // ffmpeg.exe, que entrega RGB 640×360 a 30 fps por su salida estándar (modo
 // CLI), o lee con libav si se compiló con HAS_FFMPEG.
@@ -48,8 +43,6 @@ public slots:
     void stop();
 
 signals:
-    void packetReceived(AVPacket* packet);
-    void codecParametersDetected(AVCodecParameters* params);
     void frameReceived(const QImage& frame);
     void connectionStatusChanged(bool connected);
     void sourceSizeDetected(const QSize& size);
@@ -57,6 +50,7 @@ signals:
 private:
     void runReceptionLoop();
     void runFfmpegCliLoop();
+    void waitBeforeRetry(int ms) const;
     // Espera, sin lanzar ffmpeg, a que llegue el primer paquete al puerto.
     // false si se pidió parar o si el puerto no se pudo abrir (se avisa una vez).
     bool waitForTraffic();
@@ -65,8 +59,8 @@ private:
     quint16 m_port;
     QString m_ffmpegPath;
     QString m_bind = QStringLiteral("127.0.0.1");
-    std::atomic_bool m_running;
-    AVFormatContext* m_formatCtx;
+    std::atomic_bool m_running{true};  // stop() también puede llegar antes de start()
+    bool m_started = false;            // cada canal crea su propio receptor
 };
 
 #endif // VIDEOMANAGER_H

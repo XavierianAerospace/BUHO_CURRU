@@ -97,7 +97,7 @@ El puerto por defecto sigue siendo `COM3` (`/dev/pts/3` fuera de Windows): la co
 | Frecuencia | La de llegada de tramas válidas; también en reproducción CSV (ráfaga) y un registro en ceros al "Reiniciar" (DAT-10) |
 | Control de flujo | Ninguno: `write` + `flush` por cliente (COM-04) |
 | Errores | Cliente desconectado → eliminado |
-| Clientes conocidos | `Source_Py/client_viewer.py` (requiere ≥10 campos), `PyWindow/main.py` (≥15), `PyWindow/client_viewer.py` (≥10), `verify_topic.py` |
+| Clientes conocidos | Visor compartido y servidor del mapa en modo manual. Ambos admiten CSV heredado y usan `telemetry_wire.py` |
 
 Ejemplo real de mensaje (generado por `serialize()` con datos del simulador):
 
@@ -191,7 +191,7 @@ Las órdenes de la interfaz (`setSerial`, «Reiniciar», recepción, «Ver antig
 
 ## 5. Contrato v1
 
-> **Implementado en la rama (Etapa 2, `371cd66`).** JSON por línea sobre TCP en `topic.v1Port` (5010 por defecto), en la dirección `topic.bind` (127.0.0.1). Código: [`TelemetryV1.cpp`](../../src/core/telemetry/TelemetryV1.cpp). Esquema: [`schemas/telemetry-v1.schema.json`](schemas/telemetry-v1.schema.json). Consumidor de referencia: `tools/telemetry_subscriber.py --v1`. Pruebas de contrato en C++ y Python ([Test_Results R-78](../09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22)). El CSV del puerto 5000 no cambia y los visores actuales siguen usándolo.
+> JSON por línea sobre TCP en `topic.v1Port` (5010 por defecto), en la dirección `topic.bind` (127.0.0.1). La aplicación entrega al visor el puerto v1 real de su instancia. Si el puerto configurado está ocupado, abre uno libre. Los ejecutables antiguos y los clientes manuales conservan el puerto CSV. El visor guarda v1 en `visor_tcp_v1.jsonl` y reinicia la trayectoria del mapa con `session_started`. [Esquema del contrato v1](schemas/telemetry-v1.schema.json).
 >
 > **Etapa 3:** (1) `t_rx_utc` es `null` cuando no se conoce la hora de recepción: la reproducción de un archivo de formato anterior a la Etapa 1, sin tiempos (antes se publicaba 1970-01-01); entonces `t_rx_mono_ns` es el tiempo de reproducción, a 5 Hz. Es un cambio compatible para los consumidores que no usan `t_rx_utc` (el de referencia no lo usa); el esquema y la referencia `tests/fixtures/contract_v1/messages.jsonl` lo recogen. (2) Las reglas de calidad de la Etapa 3 (tasa, pico, sin fix) se publican como `suspect`: el vocabulario del contrato no cambia y el motivo queda en `samples.csv`. (3) «Ver antiguos» publica las filas con el reloj de la reproducción (`mode` = `replay`), no todas de golpe.
 >

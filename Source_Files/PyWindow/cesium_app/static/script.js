@@ -5,6 +5,7 @@ window.CESIUM_BASE_URL = "/static/Cesium/";
 
 const TILESERVER_BASE_URL =
     window.FRECCIA_TILESERVER_BASE_URL || "http://127.0.0.1:8080/styles/basic-preview";
+const rasterMaxZoom = window.BUHO_RASTER_MAX_ZOOM;
 
 let viewer = null;
 let rocketEntity = null;
@@ -111,9 +112,12 @@ function showMapProblem(text) {
 function onTileError(error) {
     tileErrors += 1;
     if (tileErrors === 1) {
-        showMapProblem("✖ Sin teselas del mapa: no responde " + TILESERVER_BASE_URL
-            + ". Compruebe que TileServer-GL está en marcha y que el archivo .mbtiles existe (README_MAPA).");
-        console.error("Teselas no disponibles:", error && error.message);
+        if (rasterMaxZoom == null) {
+            showMapProblem("✖ Sin teselas del mapa: no responde " + TILESERVER_BASE_URL
+                + ". Compruebe que TileServer-GL está en marcha y que el archivo .mbtiles existe (README_MAPA).");
+        }
+        console.error(rasterMaxZoom == null ? "BUHO_MAP_TILES:" : "Tesela raster no disponible:",
+            error && error.message);
     }
     requestRender();
 }
@@ -312,7 +316,7 @@ try {
     const imageryProvider = new Cesium.UrlTemplateImageryProvider({
         url: `${TILESERVER_BASE_URL}/{z}/{x}/{y}.png`,
         minimumLevel: 0,
-        maximumLevel: 14,
+        maximumLevel: rasterMaxZoom ?? 14,
         // Atribución obligatoria de los datos (ODbL de OpenStreetMap; términos
         // de OpenMapTiles/MapTiler del MBTiles por defecto). SEG-02: visible.
         credit: "© MapTiler © OpenMapTiles © OpenStreetMap contributors"
@@ -340,9 +344,6 @@ try {
 
     console.log("Cesium map ready.");
 } catch (error) {
-    console.error("Cesium startup failed:", error);
-    document.body.innerHTML =
-        '<h1 style="color:red;padding:40px;font-family:sans-serif;">Error del mapa: ' +
-        error.message +
-        "</h1>";
+    console.error("BUHO_MAP_RENDER: Cesium startup failed:", error);
+    showMapProblem("Error del mapa: " + error.message);
 }

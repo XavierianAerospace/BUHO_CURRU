@@ -255,6 +255,24 @@ private slots:
         QCOMPARE(content.count("hola\n") + content.count("hola\r\n"), 2);
     }
 
+    void processWarningsReachTheApplicationAndRemainInTheLog()
+    {
+        QTemporaryDir tmp;
+        ProcessSupervisor sup;
+        QSignalSpy warnings(&sup, &ProcessSupervisor::warningReported);
+        QSignalSpy finished(&sup, &ProcessSupervisor::finished);
+        auto spec = probe("mapa", {"--echo", "BUHO_WARNING Sin teselas"});
+        spec.logFile = tmp.filePath("mapa.log");
+        spec.reportWarnings = true;
+        QVERIFY(sup.start(spec));
+        QTRY_COMPARE(finished.count(), 1);
+        QCOMPARE(warnings.count(), 2);  // la sonda escribe la línea en ambos canales
+        QVERIFY(warnings.contains({QString("mapa"), QString("Sin teselas")}));
+        QFile log(spec.logFile);
+        QVERIFY(log.open(QIODevice::ReadOnly));
+        QCOMPARE(log.readAll().count("BUHO_WARNING Sin teselas"), 2);
+    }
+
     // TC-DIST-07: un registro que pasó del límite se rota antes de arrancar.
     void bigLogFileIsRotatedBeforeStarting()
     {

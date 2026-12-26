@@ -97,7 +97,7 @@ Rama `feature/modernizacion`, commit `3e4b93a`, mismo equipo y kit. Las pruebas 
 
 - **Interfaz real:**
   - UI-03 («solo mapa»), UI-01 (indicadores), UI-04 (botones de recepción tras «Ver antiguos») y UI-10 (confirmación de reinicio) están verificados leyendo el código y con las pruebas de `SensorManager`. Falta la sesión guiada de GUI con el equipo.
-  - La conexión `WindowManager` ↔ `SensorManager` de la grabación REC no tiene prueba automatizada (`WindowManager` depende de las ventanas). Sí la tiene el escritor de grabaciones.
+  - REC está cubierto por `tst_app_services` sin ventanas y por las pruebas del escritor. Queda validar con operadores y provocar un fallo de almacenamiento durante la grabación.
 - **SEG-01 con la aplicación completa** (`Get-NetTCPConnection` con la app en marcha): la clase real está probada. La app crea el servidor al abrir una ventana de gráficas. **Hecho después** (R-173): con la aplicación completa escucha solo en 127.0.0.1:5000 y :5010.
 - **DAT-12 con el `.exe` de PyInstaller:** el código ya no usa `__file__`, pero falta compilar `FRECCIA_XAE.exe` y comprobarlo. **Hecho después** (R-157, R-172).
 - **Rendimiento con clientes TCP reales y con hardware.**
@@ -153,7 +153,7 @@ Rama `feature/modernizacion`, mismo equipo y kit. Commits `8cc66ae` (núcleo `bu
 
 **Pendiente de validación** (no se pudo comprobar en esta sesión):
 
-- **Hardware real:** desconexión y reconexión física del USB (COM-05) y adquisición a 200 Hz con el computador de vuelo. Sin un par de puertos virtuales (com0com) tampoco se probó la lectura real de datos (`SerialReader::onReadyRead`).
+- **Hardware real:** quedan pendientes la desconexión y reconexión física del USB (COM-05) y la adquisición a 200 Hz con el computador de vuelo. La prueba posterior con com0com verificó `SerialReader::onReadyRead` para tramas fragmentadas, excesivas y válidas en COM4/COM5. [Resultados de la auditoría](../09-Testing/Test_Results.md#22-auditoría-de-robustez-cobertura-y-rendimiento-2026-12-12).
 - **Interfaz:** el tiempo de cuadro en el equipo real (R-81 es offscreen) y la sesión guiada de GUI con el equipo, también con `ui.shell` y la vista 3D.
 - **Visores con ventana:** el mapa offline con su ventana pywebview y el visor heredado (WebEngine) tras los cambios de SEG-04 no se abrieron: no se abren ventanas en el equipo del usuario sin una sesión guiada. Están probados por código, con `--headless` el mapa y con pruebas de texto el visor. **Después:** el visor con WebEngine y el mapa 3D se abrieron en este equipo y en Windows Sandbox (R-171, R-172); el mapa ya no usa pywebview cuando lo muestra el visor.
 - **Python de Microsoft Store:** sus hijos (TileServer-GL) salen del Job Object. Al detener el mapa se terminan (R-73), pero si la aplicación se cerrara de forma anómala podrían quedar vivos. Con un Python de python.org no pasa (`map.python`). **Hecho después** (R-177): el servidor del mapa ata TileServer-GL a un Job Object propio; tras un cierre forzado no queda nada en 2 s.
@@ -200,7 +200,7 @@ Commits `afd8e4b` (reglas de calidad), `ad6075a` (manifiesto y eventos), `07451b
 **Pendiente de validación** (además de lo pendiente de la Etapa 2, §5):
 
 - **Reglas con datos reales:** los valores por defecto (rangos, tasas, escala mínima de Hampel, 4 satélites) no se han contrastado con sesiones reales de vuelo ni de banco. Con el simulador, que genera valores aleatorios en cada trama, muchas muestras salen con `rate_exceeded`.
-- **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`, pero la CI de GitHub no se ha ejecutado (rama sin publicar) y TC-REG-02 pide también Linux. **Después:** la CI de GitHub ya pasa en Windows (R-169); Linux: CI en Ubuntu desde el 2026-12-06 (R-180).
+- **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`. **Hecho después** (R-208): CI aprobada en Windows y Ubuntu.
 - **Interfaz:** los controles de reproducción y el eje de tiempo de la vista 3D (OpenGL) no se han usado con una persona ni con pantalla; la vista 3D no se prueba offscreen.
 - **Parquet:** no implementado (dependencia nueva, requiere autorización).
 - **Identificador de sesión:** la sesión del contrato v1 (puerto 5010) y la de disco no compartían identificador. **Hecho después** (R-199).
@@ -244,7 +244,7 @@ Commits `bb1a199` (sistema de diseño, avisos y centro de notificaciones) y `cb1
 - **Mapa dentro de la aplicación:** sigue en su ventana (fase pendiente de ADR-0005); se inicia y se detiene desde el módulo Visores. **Hecho después**: decisión del equipo (2026-12-05), el mapa 3D va en la ventana del visor, en 2/3, con el ángulo de ataque (R-172).
 - **Docks y segundo monitor:** no implementados.
 - **i18n (UI-11):** los textos están en español, pero no pasan por `tr()` (1 llamada en `Source_Files`) ni hay archivos `.ts`. **Después:** los botones y diálogos de Qt salen en español con su traducción (R-178); `tr()` y archivos `.ts` siguen sin hacer, y no hacen falta mientras la interfaz sea solo en español.
-- **UI-02 completo:** el visor y el mapa Python no envían sus fallos al centro de notificaciones; solo se ve si su proceso cae.
+- **UI-02:** los avisos del visor y del mapa se procesan en la aplicación (R-205). Falta verificar la presentación de los avisos con operadores.
 - **Calibraciones:** ocultas tras `ui.showCalibration` hasta que exista el protocolo de comandos hacia el firmware.
 - La vista 3D (OpenGL) y el video no se prueban offscreen.
 
@@ -296,7 +296,7 @@ Antes, cada muestra pasaba por las 10 gráficas y procesar 1 s de datos costaba 
 - **Equipo real con pantalla y GPU:** todas las cifras de interfaz son offscreen. RAS-02 (p95 < 16 ms con 50 Hz y 4×30 fps a la vez) no se ha medido con las cámaras dibujándose: el video OpenGL no funciona offscreen.
 - **Vista 3D y video dibujados:** coste de la trayectoria 3D y de la subida de texturas (ahora solo con frame nuevo) sin medir.
 - **Mapa Cesium:** CPU y GPU en reposo y a 10 Hz con el mapa abierto 30 min (Documento 9 §7), sin medir.
-- **ADR-0011:** el buzón está hecho; la evaluación de libav en proceso o de Qt Multimedia (que sí está instalado: `Qt6Multimedia` y el plugin `ffmpegmediaplugin`) y el render moderno (sin `glBegin`) siguen pendientes. COM-08 (modo biblioteca, no compilado) sigue abierto.
+- **ADR-0011:** libav compila y pasa la prueba de video sintético (R-206). El renderizador usa shaders de Qt (R-214). Falta comparar con Qt Multimedia y medir el costo de presentación con las cámaras reales.
 - **REN-09** (tamaño del paquete) pasa a la Etapa 6 (distribución), donde se valida en un equipo limpio.
 - La CI de GitHub no se ha ejecutado (no se ha publicado la rama). **Hecho después** (R-169).
 
@@ -334,7 +334,7 @@ Commits `0477e32` (paquetes, autodiagnóstico y Docker), `625d594` (longitud de 
 - **Licencia (ADR-0010):** bloquea publicar. El workflow `release-windows` sube los paquetes como artefactos y no crea un release; no se ha ejecutado (la rama no se ha publicado). **Hecho después**: licencia decidida (R-162); lo que falta está en §12.
 - **Firma Authenticode:** sin certificado; el instalador mostrará la advertencia de SmartScreen. **Después:** firma opcional en el script de paquetes (R-166); falta el certificado. Sin firma no es solo un aviso: Smart App Control bloquea el instalador (R-171).
 - **Numeración de versiones:** 0.6.0 es preliminar. **Hecho después**: 2.0.0 (R-162).
-- **ffmpeg y mapa offline:** fuera del paquete (licencias y dependencias externas); siguen siendo requisitos del equipo.
+- **ffmpeg y mapas vectoriales:** el video CLI requiere ffmpeg y los mapas vectoriales requieren TileServer-GL. El paquete con visor incorpora el servidor para MBTiles raster (R-204).
 
 ## 10. Etapa 7 — documentación (2026-12-02)
 
@@ -409,7 +409,7 @@ Decisiones del equipo del 2026-12-03: licencia GPL-3.0-or-later con titular «Se
 - Firma con un certificado real de la institución (R-166).
 - En un equipo limpio con un usuario normal: abrir la interfaz instalada y comprobar los accesos directos del menú Inicio (R-167 corre como SYSTEM, sin sesión ni pantalla). **Hecho después** (R-171).
 - **Smart App Control** (R-171): sin firma, el instalador no se puede instalar en equipos que lo tengan activado. Falta comprobar con el paquete firmado (R-166) que lo deja pasar: `sandbox_verify.ps1 -Ui` lo dice en `out/sandbox/sac.txt`.
-- La vista 3D de actitud del visor (pyqtgraph) queda en negro con OpenGL por software: `GLError 1282` en `glClearColor` (R-171). Con GPU no se revisó en esta tanda.
+- La vista de actitud recupera la misma malla y los mismos ángulos en modo software al fallar OpenGL (R-212). Queda probar el paquete en Windows Sandbox.
 - La ventana 2D clásica no cabe en una pantalla de 1214×651 a 125 % (su mínimo es 1058×664 lógicos, UI-08); en la ventana única sí cabe. **Hecho después** (R-179).
 - Una imagen de TileServer-GL sin las vulnerabilidades de R-165, cuando MapTiler la publique.
 - `release-windows.yml` en GitHub (solo se lanza a mano o con una etiqueta `v*`).
@@ -430,8 +430,8 @@ fusionar. Equipo: Windows 11, Intel Iris Xe (OpenGL 4.6), pantalla 1920×1080 al
 
 **Pendiente de validación:**
 
-- El ángulo de ataque sin GPU (máquinas virtuales, escritorio remoto, Windows Sandbox): con OpenGL por software Qt y PyOpenGL usan bibliotecas distintas.
-- El paquete lleva el servidor del mapa desde R-194, pero no Python con Flask, TileServer-GL ni el `.mbtiles`: en un equipo de campo hay que instalarlos o indicar `map.url`.
+- Comprobar el modo software de la vista de actitud con Windows Sandbox y escritorio remoto (R-212).
+- El mapa raster se sirve con el proceso autónomo del paquete (R-204). Falta generar y validar un MBTiles regional con los datos escogidos por el equipo.
 - Probar el visor con el computador de vuelo: la convención de ángulos (COD-02) y el ritmo real de la telemetría.
 
 ## 14. Actualización, cierre forzado, idioma, pantallas pequeñas y Linux (2026-12-06)
@@ -474,7 +474,7 @@ principal (`ui.shell`), y con `tst_trajectory_window`.
 - Con las 4 cámaras reales: los fps y la resolución se han probado con frames sintéticos, no con ffmpeg y video de las cámaras. **Hecho después** en parte: con la cámara del computador por ffmpeg y UDP (R-187); falta con las del cohete.
 - El origen es la primera posición válida de la sesión, no un punto de lanzamiento confirmado: si esa primera posición es errónea, todo el recorrido se desplaza.
 - La vertical sigue siendo el tiempo, como estaba; usar la altura (la «U» de ENU) cambiaría lo que muestra la vista y queda a decisión del equipo. **Hecho después**: el equipo pidió la altura (R-188).
-- Al cambiar el tamaño de la vista 3D se recalcula el zoom y se pierde el de la rueda del ratón.
+- El cambio de tamaño mantiene el zoom elegido con OpenGL en Windows (R-214). Falta probar la interacción completa con un operador y pantalla.
 
 ## 16. Trayectoria en longitud, latitud y altura, el cohete y la cámara del computador (2026-12-06)
 
@@ -548,5 +548,138 @@ las tres ventanas, y se miró el registro de una sesión real del 2026-12-06 (5 
 
 - Hardware real: computador de vuelo, desconexión física del USB y las cámaras del cohete.
 - Operadores: sesión de uso con el manual. La hace el equipo.
-- Pantallas pequeñas al 200 %: usar 150 % o menos en 1920×1080.
-- En cada equipo con mapa: instalar `waitress` (`python -m pip install waitress`); sin él se usa el servidor de desarrollo de Flask, solo en 127.0.0.1.
+- Probar el desplazamiento de la interfaz con operadores al 200 % (R-213).
+- Servidor de producción con Waitress en loopback. **Hecho después** (R-203, R-204).
+
+## 20. Cierre de hallazgos de modernización (2026-12-12)
+
+| ID | Prueba | Resultado |
+|---|---|---|
+| R-203 | Servidor raster y dependencia WSGI | Un proceso real de Waitress sirvió Cesium y devolvió el PNG de una base MBTiles por HTTP. La prueba usa coordenadas XYZ y comprueba la conversión a TMS; además, comprueba que puede arrancar con un ejecutable de TileServer-GL inexistente. Sin Waitress, devuelve un error de instalación. |
+| R-204 | Autonomía del servidor de mapas en el paquete | Desde un árbol de instalación con SBOM, el servidor congelado sirvió una página y una tesela raster con solo System32 en el PATH. Se mantiene pendiente la prueba del instalador firmado con Smart App Control. |
+| R-205 | Avisos de procesos y puerto vectorial | Un proceso auxiliar escribió avisos en stdout y stderr. El supervisor los entregó a la aplicación y los conservó en el log. Se verificó el rechazo de un puerto ocupado y el arranque y cierre del servidor con el MBTiles vectorial del planeta. |
+| R-206 | libav en Windows con cuatro flujos sintéticos H.264 por UDP | Compilado con Qt 6.7.3 y FFmpeg 7.1. El receptor liberó el puerto en menos de un segundo sin video. En 20 segundos, recibió 30,0 fps por canal y entregó 29,4–29,6 fps; la memoria privada creció 4 MB al detener el hilo de interfaz durante 5 segundos. |
+| R-207 | PoC Qt Graphs 6.10.2 | Con MinGW 13.1 se compiló y ejecutó offscreen una aplicación QWidget que usa `QQuickWidget`, `Q3DScatterWidgetItem`, una serie con un punto, rango del eje X y zoom. La sobrecarga de `addItem` resulta ambigua con un temporal en este kit; se verificó con un objeto local. Falta trasladar etiquetas geográficas, selección, tema y superposición de cámaras. [Guía de migración de Qt Graphs](https://doc.qt.io/qt-6.10/qtgraphs-migration-guide.html). |
+| R-208 | CI del último commit publicado | Linux y Windows con resultado satisfactorio en `d2df3a3`. El índice actual también pasó la comprobación de artefactos excluidos. |
+| R-209 | Verificación local | Windows, Qt 6.7.3, compilación con avisos como errores, 32 entradas CTest y 174 pruebas pytest aprobadas. Se omitió la prueba de zoom en modo offscreen porque el backend no podía crear el contexto OpenGL. |
+| R-210 | Dependencias de pruebas y herramientas | Dependencias directas e indirectas de pytest bloqueadas con hashes de ruedas CPython 3.13 para Windows y Linux x86_64, incluidas PyQt6, WebEngine, Flask y Waitress. El simulador serie usa la rueda de pyserial con hash fijo. |
+
+**Pendiente de validación**
+
+- Validar en campo la escala al 200 %, la estabilidad con pantalla y GPU, y la convención de ángulos con el computador de vuelo.
+- Confirmar el origen de `AltDiff` y las reglas de calidad con el equipo de aviónica y datos reales identificados.
+- Generar el conjunto raster regional de operaciones y revisar su cobertura y atribución.
+- Ejecutar con un certificado institucional el ciclo de actualización desde el instalador con nombre anterior y la prueba de Smart App Control.
+
+## 21. Consolidación de visores y ajustes de interfaz (2026-12-12)
+
+| ID | Prueba | Resultado |
+|---|---|---|
+| R-211 | Contrato v1 en el visor y compatibilidad heredada | Se enviaron mensajes de referencia v1 por TCP, con tramas partidas y campos inválidos. Se comprobó el cambio de sesión, la conservación del CSV, el registro v1 separado y el descarte de líneas excesivas. El lanzador entrega ambos puertos efectivos. El modo de solo actitud usa el mismo visor. |
+| R-212 | Renderizado de actitud sin OpenGL | Pruebas offscreen confirman que un fallo de OpenGL activa QPainter y publica un aviso. Una segunda prueba dibuja la malla en dos orientaciones y verifica que la imagen gira. El visor sigue mostrando datos cuando falla la escritura de su registro. |
+| R-213 | Interfaz compacta | Con `QT_SCALE_FACTOR=2` y 948×480 lógicos, las ventanas conservan la navegación y el panel de gráficas mantiene su tamaño mínimo dentro de una zona desplazable. |
+| R-214 | Renderizado de cámaras y zoom | Con contexto OpenGL de Windows en ventanas ocultas, conservó el zoom al redimensionar. Las cámaras usan `QOpenGLTextureBlitter`; se verificaron la orientación, las filas RGB888 con relleno y la actualización de la textura con un segundo cuadro. [Documentación de Qt](https://doc.qt.io/qt-6/qopengltextureblitter.html). |
+| R-215 | Arranque del mapa vectorial | La comprobación HTTP se ejecuta solo tras leer en el registro del proceso hijo que abrió el puerto esperado. La confirmación de otro puerto se rechaza. Se comprobó el arranque y el cierre del árbol con el MBTiles vectorial del planeta. |
+
+## 22. Auditoría de robustez, cobertura y rendimiento (2026-12-12)
+
+### Alcance y criterio
+
+Se revisó el registro CTest de la compilación actual y los casos que pytest recolectó. La tabla explica el fallo que cada grupo intenta detectar, la conducta que verifica y la parte que queda fuera de esa evidencia. El [inventario de pruebas de esta auditoría](Test_Case_Inventory.md) enumera cada caso y sus variantes. El entorno fue Windows 11, Qt 6.7.3, MinGW 11.2 y Python 3.13. La compilación C++ usó avisos como errores.
+
+Se usaron archivos y configuraciones temporales, procesos de prueba, paquetes sintéticos en loopback y, donde se indica, dependencias reales. Una prueba que comprueba una llamada, un archivo o una simulación no certifica la experiencia completa en pantalla, el hardware de vuelo ni una instalación firmada.
+
+La compilación Release pasó 32 de 32 entradas de CTest. QtTest registró 408 casos y variantes, sin contar las funciones de inicio y fin, en 29 suites. En la ejecución base pasaron 392, y las 16 omisiones por plataforma o requisito opcional se ejercitaron en ejecuciones adicionales. Las otras tres entradas de CTest son dos comprobaciones de arquitectura y el autodiagnóstico del ejecutable. Pytest pasó 178 de 178 casos.
+
+### Cuelgues y pérdida de datos
+
+| Punto | Cómo responde el sistema | Evidencia y límite |
+|---|---|---|
+| Diagnóstico mientras adquisición está ocupada | La interfaz solicita una instantánea encolada. El trabajador devuelve recuentos, directorio y error juntos. Las consultas repetidas se agrupan mientras hay una pendiente. | La prueba mantiene ocupado el hilo y comprueba que veinte solicitudes devuelven el control de inmediato y producen una sola respuesta. Conserva el último estado visible mientras espera. |
+| Archivo de reproducción con un prefijo o tramo dañado | El lector acota el reconocimiento a 64 fragmentos. Una línea CSV de más de 64 KiB se descarta entera. Durante la reproducción, los tramos inválidos se leen por tandas y el siguiente turno del hilo puede atender pausa o cierre. El lote visual sigue limitado a 25 filas y espera confirmación. | Una prueba fuerza cesión entre lecturas, descarta una fila sobredimensionada sin interpretar su cola y recupera la siguiente fila. Otra recupera una muestra después de 300 filas inválidas. Un archivo sin filas válidas tras la exploración diferida muestra un aviso de reproducción. Los errores de lectura dejan un diagnóstico, y una exportación interrumpida no publica un archivo parcial. La cuota limita el trabajo de análisis. Un acceso a disco bloqueado por el sistema operativo puede tardar más. |
+| Interfaz bloqueada con telemetría en vivo | La adquisición, el parser, las reglas y la sesión en disco tienen su propio hilo. | La prueba de 500 ms compara el comportamiento con y sin ese hilo. Las señales de telemetría en vivo todavía pueden acumular eventos destinados a la interfaz. El buzón de video y la confirmación de reproducción no acotan esa otra cola. |
+| Operación o cierre con E/S detenida | El cierre normal guarda, detiene serie y espera el hilo. La sesión primaria se vacía cada segundo. | Las pruebas de cierre normal y forzado pasan bajo E/S funcional. El plazo actual de espera del hilo empieza después de pedir el cierre con una llamada encolada bloqueante. Un controlador o un volumen que no responde puede retrasar la orden previa; REC también hace E/S en el hilo gráfico. Quedan abiertos el cierre con un trabajador detenido y las operaciones interactivas que todavía esperan una respuesta síncrona. |
+| Puerto serie ausente, ocupado o perdido | El adaptador comunica el error. Adquisición mantiene el estado y hace reintentos con espera creciente. Se conserva la separación entre las muestras aceptadas y los bytes crudos. | Hay prueba del adaptador real para un puerto ausente y simulación de reconexión. La prueba del par virtual comprueba lectura real y encuadre por COM4/COM5 (com0com). La retirada física del USB sigue fuera de la prueba virtual. |
+| TCP lento, fragmentado o con líneas gigantes | Se limita la cola por cliente en C++, se descartan mensajes pendientes de un cliente lento y se cuentan. El lector de los visores reensambla UTF-8 por línea, descarta el resto de una línea demasiado larga y vuelve a conectar. | Sockets reales y pruebas de límite de clientes. La protección de un cliente lento no representa por sí sola toda la presión de clientes y visores durante dos horas. |
+| Escritura interrumpida, permisos y formatos anteriores | Los registros primarios se vacían periódicamente y se cierran de forma ordenada. El reproceso preserva el original. El visor avisa una vez por archivo de su bitácora y sigue recibiendo. | Terminación de un subproceso, vuelta exacta de datos y fallo simulado de escritura del visor. Quedan por medir disco lleno a mitad de sesión, retirada de volumen y un disco de red que queda sin responder. |
+| Cámara sin señal o con productor más rápido que la interfaz | Cada canal espera tráfico, deja caducar la lectura o interrumpe libav, vuelve a intentar y conserva como máximo una imagen pendiente para la interfaz. | El cierre sin señal y el uso de memoria del buzón se verifican. La prueba sintética de cuatro UDP mide recepción y entrega; la cámara física, pérdidas del enlace y renderizado combinado se validan por separado. |
+| Visor, servidor de mapa o proceso hijo detenido | El supervisor limita reinicios, aplica gracia y cierra el Job Object en Windows. El mapa vectorial espera la confirmación de su propio TileServer y su salud HTTP antes de abrir el puerto de Waitress. El visor comunica fallos y la vista de actitud cambia a QPainter. | Árboles reales, prueba de control sin Job Object y mapa vectorial en loopback. La prueba no cubre cierre de todo el árbol Unix ni la identidad del servidor local de la página del mapa en el visor. |
+
+### Cobertura por suite
+
+Cada fila describe los casos funcionales de la suite. El inventario distingue las omisiones de las aprobaciones y de las ejecuciones adicionales.
+
+| Suite | Qué fallo busca y qué exige | Qué queda fuera |
+|---|---|---|
+| `core_dependencies`, `no_singletons` | Impiden acoplar el núcleo a la interfaz o introducir los patrones de singleton buscados por las reglas. | Comprueban el árbol fuente. No miden latencia ni detectan dependencias indirectas arbitrarias. |
+| `tst_acquisition_thread` | Comprueba hilo, ráfaga sin pérdida, orden de reinicio, desconexión y cierre. Contrasta reproducción fluida con publicación masiva y aísla Diagnóstico de un trabajador ocupado. | Dobles serie y de latencia. El cierre probado presupone E/S operativa. |
+| `tst_acquisition_worker` | Distingue trama inválida de campo ausente, conserva crudos, aplica límites del enlace y prueba reloj, pausa, velocidad, contrapresión, recuperación tras datos dañados y aviso cuando la exploración no encuentra ninguna fila válida. | Se prueba el trabajador en un solo hilo y con doble serie. |
+| `tst_app_services` | Confirma REC y cronómetro sin ventanas, reinicio ordenado, configuración y puertos de visores, composición de pantallas y alcance de precarga al navegar. | Prueba de integración en memoria y sin tarea humana. |
+| `tst_appconfig` | Revisa las capas, la versión, tipos, rangos, perfiles y protección de un JSON deteriorado al guardar. | No mide la lectura o escritura en un archivo bloqueado por el sistema. |
+| `tst_dashboard_snapshot` | Fija la salida de referencia de una secuencia 2D. Detecta cambios de contenido, etiquetas y estado. | Es una referencia de datos de prueba, no una comparación visual de todas las resoluciones. |
+| `tst_dashboard_viewmodel` | Verifica diez gráficas, eje temporal, ventanas, alertas, etiquetas, límites Y y omisión de valores inválidos. | No prueba el pintado de Qt ni costo por fotograma. |
+| `tst_datacleaner` | Asegura que rampa, ángulos, servos, faltantes y picos se marquen sin reescribir datos. Verifica reinicio del historial. | Las curvas sintéticas no validan los umbrales del computador de vuelo. |
+| `tst_datatopic` | Verifica loopback, límites de clientes y cola, entrega TCP, mensajes v1 y sesión del disco. | La carga de red a largo plazo y la autenticación fuera de loopback son distintas. |
+| `tst_deployment_check`, `app_self_test` | Comprueban que un fallo necesario da error y que el ejecutable genera un informe utilizable. | El informe no prueba Smart App Control ni la firma. |
+| `tst_gui_frametime` | Mide dibujo a 50 Hz, costo frente a la duración, retardo de extremo a extremo y estabilidad en tiempo real. | La aprobación indica que se produjo la medición; cada umbral se compara por separado. El dibujo offscreen no incluye cuatro cámaras en pantalla. |
+| `tst_lineframer` | Conserva finales de línea, acumula fragmentos válidos, acepta el límite exacto y descarta una línea excesiva una sola vez. | No observa el controlador físico serie. |
+| `tst_logging` | Comprueba rotación y escritura de mensajes de la aplicación. | No simula un volumen de registros bloqueado o sin espacio. |
+| `tst_main_shell` | Recorre controles, módulos, avisos, confirmaciones, configuración, reproducción y tamaños lógicos. | Una prueba de interacción sintética no reemplaza una sesión de operadores. |
+| `tst_offline_map_smoke` | Levanta el mapa vectorial real, consulta sus servicios y verifica el cierre del árbol. | No mide WebGL, GPU ni tiempos de repintado de Cesium. |
+| `tst_parser` | Verifica tramas de 15–17 campos, prefijos, espacios, valores opcionales y rechazo de conversiones corruptas e infinitas. | Separa formato válido de calidad física de los datos. |
+| `tst_persistence` | Verifica precisión, ambos relojes, marcas y causas, manifiesto, eventos, crudo, compatibilidad y lectura acotada ante filas gigantes. | El éxito de vaciar un archivo no garantiza persistencia ante la pérdida súbita de energía. |
+| `tst_process_supervisor` | Ejercita inicio, fallo, reinicios, gracia, rotación y avisos. Usa hijos y nietos reales y un control que queda huérfano a propósito. | Los casos de árbol de procesos y Job Objects específicos son de Windows. |
+| `tst_quality_rules` | Revisa la configuración, límites, rampas a 5/50 Hz, escalones, ruido, cruce circular, falta de fix y determinismo. | Cubre señales sintéticas y perfiles publicados, no una campaña real. |
+| `tst_rangechecker` | Valida estados normales, de aviso y críticos, umbrales configurados y rechazo de rangos incoherentes. | No certifica los límites operativos de aviónica. |
+| `tst_sensordata` | Verifica precisión del transporte, round-trip, campos vacíos o inválidos y rechazo de datos ilegibles. | Prueba el formato, no RTT ni tráfico sostenido. |
+| `tst_serial_reader` | El adaptador real falla con un puerto inexistente dentro del hilo correcto. El caso opcional usa un par virtual para probar fragmentación y descarte. | No retira el USB ni usa el computador de vuelo. |
+| `tst_session_exit` | Salida normal completa y salida forzada que conserva lo que ya se había vaciado. | El proceso de prueba no bloquea el controlador ni el disco. |
+| `tst_session_tools` | Compara reprocesos, reglas, conversión, precisión, herramientas, recuperación y protección frente a sobrescritura. | Las referencias deterministas no cubren todas las variantes de archivos editados a mano. |
+| `tst_sessionclock` | Inicia cronómetro con la primera muestra, pausa al perder señal, reanuda, reinicia y verifica el formato. | Es un reloj lógico probado con eventos controlados. |
+| `tst_telemetry_v1` | Comprueba tipos de mensajes, nulos con calidad, instantes, secuencia de reproducción y compatibilidad con la referencia. | Debe contrastarse con un consumidor para verificar el encuadre TCP. |
+| `tst_theme` | Verifica contraste, estilos en puntos, guardado del tema y agrupación/reconocimiento de avisos. | Contraste y reglas de estilo no equivalen a una validación de accesibilidad con operadores. |
+| `tst_trajectory_window` | Verifica zoom, bytes de textura, velocidad y tamaño de video, clic, arrastre, estela, ejes, modelo y miniaturas. | Ocho casos OpenGL se ejecutaron además en el entorno nativo de Windows con ventanas ocultas. |
+| `tst_video_mailbox` | Comprueba resolución fuente, enlace/configuración, ausencia de trabajo sin tráfico, cierre, último cuadro y crecimiento bajo bloqueo. | Los cuatro UDP opcionales son sintéticos y no prueban el enlace de las cámaras reales. |
+| `tst_view_buffers` | Verifica memoria acotada, extremos reales, picos, cercanía, densidad, tiempo monotónico, metros, escala y STL. | El punto de origen operativo sigue dependiendo de que el primer fix sea adecuado. |
+| `test_attitude_rotation` | Revisa matriz ZYX contra una referencia y que la misma malla gire al entrar al modo software. | No verifica la correspondencia de ejes y signos del firmware real. |
+| `test_cesium_render` | Un Cesium simulado verifica reposo, estela, recenter, faltantes, error de teselas y créditos. | La prueba ejecuta JS real con una simulación de Cesium; no mide CPU o GPU del navegador. |
+| `test_config_contract` | Compara configuración con esquema y cubre orden, puerto y tipos incoherentes. | No reabre equipo, no aplica ajustes a un visor congelado. |
+| `test_contract_v1` | Contrasta los mensajes C++ con el esquema y las decisiones de aceptación/rechazo del consumidor. | No mide ritmo, almacenamiento ni comportamiento bajo alta concurrencia. |
+| `test_docs` | Detecta referencias rotas, inventarios derivados viejos y orígenes de aviso sin guía. | Los enlaces correctos no garantizan que todas las afirmaciones estén vigentes. |
+| `test_legacy_fixtures` | Conserva encabezado, forma y recuento de los archivos históricos. | No es una prueba nueva con hardware o con sesiones largas reales. |
+| `test_legacy_viewer_tcp` | Parte tramas en todos los cortes, reconecta, revisa formatos y archivos, evita duplicados y conserva la conexión con escritura fallida. | No perfila los eventos Qt del visor con 200 Hz en pantalla. |
+| `test_license` | Comprueba licencia, avisos, versión, nombre y tratamiento del parámetro de firma. | No constituye revisión jurídica ni firma con un certificado real. |
+| `test_map_child_job` | Mata el servidor de prueba y comprueba el destino de sus nietos. El control demuestra el problema sin Job Object. | Solo cubre Windows. |
+| `test_map_launch_security` | Comprueba precedencia de ejecutables, configuración local, ausencia de descarga implícita, rechazo de puerto ocupado, anuncio del puerto del hijo y limpieza si falla la apertura de Waitress. | No certifica la identidad del contenido web cargado en el visor. |
+| `test_map_server_routes` | Verifica estáticos y errores de ruta, teselas vectoriales y un MBTiles raster servido por un proceso Waitress. | El MBTiles pequeño de prueba no mide concurrencia de render ni cobertura de campo. |
+| `test_packaging_tools` | Revisa hashes, inventario, iconos, reproducibilidad, actualización y fallos de la lógica de comprobación en Sandbox. | Varias comprobaciones inspeccionan código o archivos. Un `PASS` no equivale a ejecutar un instalador firmado. |
+| `test_pywindow_telemetry` | Verifica reensamblado, reconexión, reinicio de sesión, recepciones v1 y campos CSV ausentes. | Ejecuta el servidor/cliente con un doble de ventana, sin pywebview real. |
+| `test_session_schema` | Valida sesiones, reglas, estados y archivos; comprueba error o aviso ante datos incoherentes. | No fuerza un daño real del almacenamiento. |
+| `test_tools` | Comprueba simuladores reproducibles, parámetros, fan-out de video, cliente de referencia y perfil de la misión simulada. | No usa una cámara ni el computador de vuelo en las comprobaciones de herramientas. |
+| `test_viewer_exit` | Comprueba código de salida, vaciado de salida y orden de cierre de WebEngine. | No abre el visor empacado con Chromium y hardware en esta prueba. |
+| `test_viewer_freeze` | Comprueba el hook de OpenGL por software y la configuración del empaquetado. | No mide FPS sin GPU ni simula todos los controladores. |
+| `test_viewer_resources` | Verifica precedencia de STL, ubicación junto al programa y recursos de un paquete simulado. | No certifica que cualquier STL importado sea correcto. |
+| `test_viewer_security` | Inspecciona ajustes WebEngine, el sandbox y la dependencia de Waitress en la ruta de producción. | No es una revisión de vulnerabilidades del navegador o del resto de dependencias. |
+
+### Rendimiento medido
+
+Las mediciones de redibujado se hicieron con la ventana de 1280 × 720 fuera de pantalla y datos sintéticos. La última prueba de historial cargó 361.040 muestras de 120 minutos de telemetría en 25–47 segundos según la vista. La tasa de referencia era de 50 Hz. Los percentiles de estos ensayos cortos son sensibles a la carga del equipo. El temporizador de la vista puede atender una actualización antes de la llamada a refresco instrumentada, por lo que el redibujado completo es la referencia para comparar con el objetivo de 16 ms.
+
+| Prueba | Antes | Después | Lectura |
+|---|---|---|---|
+| Ventana de 60 s con 120 min de historial | Roll tenía 1.009 puntos. Refresco p95 11,29 ms. Redibujado p95 7,0 ms. | Roll tenía 505 puntos. Refresco p95 6,15 ms. Redibujado p95 5,5 ms. | El ahorro viene de acotar los puntos al seguir datos en vivo. Se conserva la precarga lateral para navegar y para dibujar la línea si solo queda una muestra visible. |
+| Ventana «Máx» con 120 min de historial | 507 puntos de Roll. Redibujado p95 18,7 ms. Refresco p95 8,43 ms. | 505 puntos, redibujado p95 16,8 ms, refresco p95 6,82 ms. En la repetición previa se observaron 15,5 ms a 120 min y 18,8 ms a 60 min. | La cantidad dibujada se mantiene acotada. El historial resumido se recorre por cubetas y el costo de pintar fluctúa. El p95 sigue superando 16 ms en parte de las ejecuciones. |
+| Tiempo de cuadro 2D a 50 Hz, 10 s | p95 7,6 ms, p99 20,5 ms. Retraso del bucle p95 6,0 ms. | p95 7,4 ms, p99 8,3 ms. Retraso p95 16,0 ms. | El p95 de redibujado quedó bajo 16 ms en este ensayo. El retraso del bucle empeoró en esta repetición. |
+| Trama serie simulada hasta verla en la gráfica, 50 Hz | p95 86,8 ms, máximo 105,7 ms. | p95 68,9 ms, máximo 87,0 ms. La entrega al hilo de la interfaz registró p95 25,6 ms. | Cumple el objetivo p95 < 100 ms de TC-PERF-03 en este banco sintético. |
+| Memoria privada de las gráficas tras cargar 120 min | +17 MiB en «Máx», +18 MiB en 60 s. | +16 MiB en «Máx», +17 MiB en 60 s respecto al inicio. | La serie carga cada intervalo a resolución acotada. La memoria del proceso conserva historial resumido. |
+| Estabilidad de la captura sintética a 50 Hz durante 2 min | La primera medición se solapó con una compilación, lo que impide comparar su CPU y sus tiempos directamente. | Se graficaron las 6.060 muestras tras vaciar la cola. La CPU del proceso fue 29,6 % y 30,9 % de un núcleo, la memoria privada subió 3,1 y 5,7 MiB y el redibujado p95 fue 7,1 y 7,4 ms. | El retraso p95 del bucle fue 22 y 21 ms. El ensayo termina cuando confirma la entrega de todas las muestras y no sustituye la prueba de 2 h. |
+| Cuatro flujos H.264 por UDP, FFmpeg 8.1.1 a 640 × 360 | El registro JUnit del primer intento se cayó durante mensajes concurrentes de QtTest. | 30,0 fps entregados por cada canal durante 20 s, sin descartes por el buzón con la interfaz libre. Durante 5 s de bloqueo se descartaron cuadros antiguos en cada canal y la memoria privada creció 3 MiB. | Las cifras corresponden al proceso de prueba y a la entrega a la interfaz. Los emisores sintéticos tienen un plazo y el registro JUnit se serializa. [Código de JUnit en Qt 6.7.3](https://raw.githubusercontent.com/qt/qtbase/v6.7.3/src/testlib/qjunittestlogger.cpp#L232-L261). |
+
+El mapa vectorial se probó con un MBTiles planetario real en loopback. El primer intento detectó que el puerto de Waitress estaba abierto antes de que el servidor pudiera contestar solicitudes. Tras el cambio, la página respondió en 4,8 s, la salud de TileServer-GL dio HTTP 200 y el mismo servicio entregó una tesela PNG a través de la ruta de Flask. El cierre terminó Python y sus cuatro descendientes y liberó ambos puertos. Los casos Python cubren el fallo de arranque de TileServer y el cierre del hijo si falla la apertura de Waitress.
+
+**Pendiente de validación**
+
+- **Fiabilidad de adquisición y grabación:** retirada física de USB, 200 Hz con el computador de vuelo, disco lleno en mitad de REC, desaparición de un volumen y recuperación ante E/S detenida. El cierre y varias acciones interactivas aún utilizan llamadas síncronas hacia adquisición.
+- **Presión prolongada de telemetría en vivo:** medir y acotar las señales pendientes del hilo gráfico cuando la interfaz queda ocupada durante más tiempo que el bloqueo sintético. Verificar que la captura y los consumidores mantienen el orden y el volumen requeridos.
+- **Rendimiento operativo:** completar TC-PERF-02 con 50 Hz y cuatro cámaras a 30 fps durante 2 h en la misma aplicación, p95 < 16 ms y estabilidad de memoria ±5 % tras la primera hora. Medir el consumo de Cesium en un navegador real y el comportamiento del modo «Máx» con pantalla activa.
+- **Cobertura de entorno:** validar la experiencia completa con operadores, hardware de vuelo, cámaras reales e instalador firmado. La compilación y las ejecuciones de esta auditoría se hicieron en Windows; las ejecuciones Linux de otras secciones corresponden a revisiones anteriores.

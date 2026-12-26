@@ -40,7 +40,7 @@ public:
     explicit ReplaySource(QObject* parent = nullptr);
     ~ReplaySource() override;
 
-    // Abre el archivo y lee su primera fila; false con el motivo si no se puede.
+    // Abre el archivo y busca su primera fila durante un turno de lectura.
     bool open(const QString& path, QString* error = nullptr);
     void start();
     void stop();
@@ -62,6 +62,7 @@ public:
     double positionSeconds() const;     // tiempo de reproducción de la última fila publicada
     int percent() const;                // por bytes leídos del archivo
     int skippedLines() const;
+    QString error() const;
 
 signals:
     void sampleReady(const SensorData& sample);
@@ -70,7 +71,7 @@ signals:
 
 private:
     void tick();
-    bool readNext();
+    void readNext(int& chunksLeft);
 
     std::unique_ptr<TelemetryCsv::Reader> m_reader;
     QTimer* m_timer = nullptr;
@@ -78,6 +79,7 @@ private:
     QString m_path;
     SensorData m_next;
     bool m_hasNext = false;
+    bool m_atEnd = false;
     bool m_hasTimes = false;
     qint64 m_nextNs = 0;        // tiempo de reproducción de m_next
     qint64 m_firstNs = 0;

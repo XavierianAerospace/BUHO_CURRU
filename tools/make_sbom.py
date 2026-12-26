@@ -72,9 +72,14 @@ def components(root: Path, args):
         out.append({"type": "library", "name": "cesium", "version": version,
                     "purl": f"pkg:npm/cesium@{version}", "licenses": [{"license": {"id": "Apache-2.0"}}],
                     "hashes": [{"alg": "SHA-256", "content": sha256(cesium)}]})
-    viewer = root / "viewers" / "XAE_003_Visor"
-    if viewer.exists() and args.python_lock:
-        for line in Path(args.python_lock).read_text(encoding="utf-8").splitlines():
+    python_components = (
+        ("viewers/XAE_003_Visor", args.python_lock),
+        ("PyWindow", args.map_lock),
+    )
+    for location, lock in python_components:
+        if not lock or not (root / location).exists():
+            continue
+        for line in Path(lock).read_text(encoding="utf-8").splitlines():
             m = LOCK_LINE.match(line.strip())
             if not m:
                 continue
@@ -82,7 +87,7 @@ def components(root: Path, args):
             out.append({"type": "library", "name": m.group("name"), "version": m.group("version"),
                         "purl": f"pkg:pypi/{m.group('name')}@{m.group('version')}",
                         "hashes": [{"alg": "SHA-256", "content": h} for h in hashes],
-                        "properties": [{"name": "buho:location", "value": "viewers/XAE_003_Visor"}]})
+                        "properties": [{"name": "buho:location", "value": location}]})
     return out
 
 
@@ -103,6 +108,7 @@ def main(argv=None) -> int:
     ap.add_argument("--commit", default="")
     ap.add_argument("--qt-version", required=True)
     ap.add_argument("--python-lock")
+    ap.add_argument("--map-lock")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
     if not args.root.is_dir():

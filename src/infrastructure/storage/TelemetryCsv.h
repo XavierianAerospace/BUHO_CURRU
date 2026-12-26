@@ -74,6 +74,8 @@ ReadResult readFile(const QString& path);
 // largas, conversor y exportación). readFile() lo usa.
 class Reader {
 public:
+    enum class ReadStatus { Row, Yield, End };
+    static constexpr int kMaxLineBytes = 64 * 1024;
     Reader();
     ~Reader();
     Reader(const Reader&) = delete;
@@ -85,13 +87,16 @@ public:
     QString error() const { return m_error; }
     // Siguiente fila legible; false al final. Las ilegibles se saltan y se cuentan.
     bool next(SensorData& s);
+    // Lectura incremental: cada fragmento leído gasta una unidad del presupuesto.
+    // Una fila que supera kMaxLineBytes se descarta incluso si no lleva LF.
+    ReadStatus nextWithin(SensorData& s, int& chunksLeft);
     int skippedLines() const { return m_skipped; }
     // Progreso de la lectura (bytes).
     qint64 bytesRead() const;
     qint64 totalBytes() const;
 
 private:
-    bool nextLine(QString& line);
+    ReadStatus nextLine(QString& line, int& chunksLeft);
 
     struct State;
     State* m = nullptr;

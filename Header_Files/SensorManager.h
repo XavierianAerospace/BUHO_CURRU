@@ -83,6 +83,8 @@ public slots:
     // Cierre ordenado: vacía y cierra los archivos y detiene el hilo. Se llama
     // en aboutToQuit y en el destructor (idempotente).
     void shutdown();
+    // Devuelve la vista de diagnóstico por señal. Solo admite una consulta pendiente.
+    void requestDiagnostics();
 
 signals:
     void serialReconfigured(QString port, int baud, bool ok);
@@ -93,6 +95,8 @@ signals:
     void replayProgress(qint64 rows, double seconds, int percent);
     void storageError(const QString& error);
     void replayFinished(qint64 rows);
+    void replayFailed(const QString& error);
+    void diagnosticsReady(quint64 accepted, quint64 discarded, const QString& directory, const QString& error);
 
 private:
     // Ejecuta `f` en el hilo de adquisición y espera su resultado. Tras
@@ -110,6 +114,7 @@ private:
     AcquisitionWorker* m_worker = nullptr;
     bool m_started = false;
     bool m_shutdown = false;
+    bool m_diagnosticsPending = false;
 
     // Estado replicado (lo actualizan las señales del trabajador).
     bool m_receiving = true;

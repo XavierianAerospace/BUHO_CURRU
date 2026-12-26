@@ -22,6 +22,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QStackedWidget>
+#include <QScrollArea>
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolButton>
@@ -102,7 +103,6 @@ MainShell::MainShell(WindowManager* windows, ProcessSupervisor* processes, QWidg
 {
     setWindowTitle("XAE_003_Telemetry");
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
-    setMinimumSize(960, 600);
     // Antes de crear las vistas: así no montan su barra superior propia.
     m_wm->setShell(this);
 
@@ -177,6 +177,7 @@ QWidget* MainShell::buildHeader()
     connect(m_recButton, &QToolButton::clicked, this, [this] { AppCommands::toggleRecording(m_wm); });
     m_sessionLabel = new QLabel(header);
     m_sessionLabel->setProperty("role", "heading");
+    m_sessionLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     m_sessionLabel->setAccessibleName("Tiempo de sesión");
     m_alertsButton = new QToolButton(header);
     m_alertsButton->setProperty("variant", "ghost");
@@ -208,6 +209,7 @@ void MainShell::refreshHeader()
     m_recButton->style()->polish(m_recButton);
     m_sessionLabel->setText(m_wm->modoArchivo() ? QStringLiteral("Archivo: %1").arg(m_wm->archivoActual())
                                                 : QStringLiteral("Sesión %1").arg(m_wm->sessionTimerTexto()));
+    m_sessionLabel->setToolTip(m_sessionLabel->text());
     int pending = 0;
     for (const Notification& n : m_wm->notifications()->all())
         pending += (!n.acknowledged && (n.level == Theme::Level::Warn || n.level == Theme::Level::Crit)) ? 1 : 0;
@@ -263,8 +265,8 @@ QToolButton* MainShell::navButton(Module module) const
 
 QWidget* MainShell::ensurePage(Module module)
 {
-    if (QWidget* page = m_pages.value(int(module)))
-        return page;
+    if (const auto* container = m_pages.value(int(module)))
+        return container->widget();
     QWidget* page = nullptr;
     switch (module) {
     case Module::Operation:
@@ -301,15 +303,19 @@ QWidget* MainShell::ensurePage(Module module)
         page = empty;
     }
     page->setWindowFlags(Qt::Widget);
-    m_stack->addWidget(page);
-    m_pages.insert(int(module), page);
+    auto* scroll = new QScrollArea(m_stack);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(page);
+    m_stack->addWidget(scroll);
+    m_pages.insert(int(module), scroll);
     return page;
 }
 
 void MainShell::showModule(Module module)
 {
-    QWidget* page = ensurePage(module);
-    m_stack->setCurrentWidget(page);
+    ensurePage(module);
+    m_stack->setCurrentWidget(m_pages.value(int(module)));
     if (QToolButton* b = navButton(module))
         b->setChecked(true);
     setWindowTitle(QStringLiteral("XAE_003_Telemetry · %1").arg(QString::fromUtf8(kModules[int(module)].title)));
@@ -326,7 +332,8 @@ MainShell::Module MainShell::currentModule() const
 
 QWidget* MainShell::modulePage(Module module) const
 {
-    return m_pages.value(int(module));
+    const auto* container = m_pages.value(int(module));
+    return container ? container->widget() : nullptr;
 }
 
 void MainShell::showView(WindowManager::View view)
@@ -338,7 +345,7 @@ int MainShell::viewCount() const
 {
     int n = 0;
     for (Module m : {Module::Operation, Module::Trajectory}) {
-        QWidget* page = m_pages.value(int(m));
+        QWidget* page = modulePage(m);
         n += (qobject_cast<Widget*>(page) || qobject_cast<Graph3DWindow*>(page)) ? 1 : 0;
     }
     return n;

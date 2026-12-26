@@ -75,6 +75,12 @@ ProcessSupervisor* crearSupervisor(QApplication& a, WindowManager* windows)
 {
     auto* procesos = new ProcessSupervisor(&a);
     QObject::connect(&a, &QCoreApplication::aboutToQuit, procesos, &ProcessSupervisor::stopAll);
+    QObject::connect(procesos, &ProcessSupervisor::warningReported, &a,
+                     [windows](const QString& nombre, const QString& mensaje) {
+        windows->notifications()->post(Theme::Level::Warn,
+                                       nombre == QLatin1String("visor") ? QStringLiteral("Visor") : QStringLiteral("Mapa"),
+                                       mensaje, QString("Registro: %1/%2.log").arg(DataPaths::logsDir(), nombre));
+    });
     QObject::connect(procesos, &ProcessSupervisor::finished, &a,
                      [procesos, windows](const QString& nombre, int, bool fallo) {
         // El servidor del mapa existe para el visor: se detiene con él.
@@ -93,7 +99,7 @@ ProcessSupervisor* crearSupervisor(QApplication& a, WindowManager* windows)
 
 // Adquisición, publicación TCP y video. Devuelve el publicador (para el puerto real).
 struct Servicios {
-    DataTopic* topic = nullptr;     // CSV del puerto 5000 (visores Python)
+    DataTopic* topic = nullptr;     // CSV para visores y clientes anteriores
     DataTopic* topicV1 = nullptr;   // contrato v1
 };
 
@@ -102,21 +108,21 @@ Servicios iniciarServicios(QApplication& a, const AppConfig& config, WindowManag
     // El bus lleva las muestras tipadas a las vistas y al publicador TCP de los
     // visores Python (127.0.0.1:5000, SEG-01).
     auto* bus = new TelemetryBus(&a);
-    auto* topic = new DataTopic(bus, config.topicBind(), config.topicPort(), &a);
-    // Contrato v1 (COM-03) para consumidores nuevos; el CSV del 5000 sigue igual.
-    auto* topicV1 = new DataTopic(bus, config.topicBind(), config.topicV1Port(), DataTopic::Format::JsonV1, &a);
-    // Puerto ocupado (lo normal: otra copia abierta). Antes solo iba al registro y
-    // el visor de esta copia se conectaba al puerto de la otra y mostraba SUS
-    // datos. Ahora se escucha en un puerto libre y se avisa.
-    if (!topic->isListening()) {
-        delete topic;
-        topic = new DataTopic(bus, config.topicBind(), 0, &a);
+    const auto startTopic = [&](quint16 port, DataTopic::Format format) {
+        auto* publisher = new DataTopic(bus, config.topicBind(), port, format, &a);
+        if (publisher->isListening())
+            return publisher;
+        delete publisher;
+        publisher = new DataTopic(bus, config.topicBind(), 0, format, &a);
         windows->notifications()->post(Theme::Level::Warn, "Telemetría TCP",
-                                       QString("El puerto %1 está ocupado; esta copia publica en el %2")
-                                           .arg(config.topicPort()).arg(topic->serverPort()),
-                                       "¿Hay otra copia de XAE_003_Telemetry abierta? Ciérrela: solo una puede "
-                                       "usar el puerto serie, los de video y los de telemetría");
-    }
+            publisher->isListening()
+                ? QString("El puerto %1 no está disponible; esta copia publica en el %2").arg(port).arg(publisher->serverPort())
+                : QString("No se pudo abrir el publicador del puerto %1").arg(port),
+            "Compruebe si otra instancia está abierta y revise el registro.");
+        return publisher;
+    };
+    auto* topic = startTopic(config.topicPort(), DataTopic::Format::LegacyCsv);
+    auto* topicV1 = startTopic(config.topicV1Port(), DataTopic::Format::JsonV1);
     auto* manager = new SensorManager(bus, &a);
     manager->setSerialDefaults(config.serialPort(), config.serialBaud());
     manager->setQualityRules(QualityRules::fromConfig(config));   // Etapa 3: reglas por perfil
@@ -137,28 +143,35 @@ Servicios iniciarServicios(QApplication& a, const AppConfig& config, WindowManag
 // mapa sin ventana (salvo map.url) y le pasa al visor su dirección; si no hay
 // mapa, el visor se abre igual y lo explica. Devuelve el motivo si no se abrió.
 QString arrancarVisor(const QString& exe, const AppConfig& config, const QString& host, quint16 puerto,
+                      quint16 puertoV1,
                       ProcessSupervisor* procesos)
 {
     ExternalViewers::ViewerLaunch plan = ExternalViewers::planViewerLaunch(config, host, puerto, DataPaths::logsDir());
-    if (plan.startMapServer && procesos->state(QStringLiteral("mapa")) != ProcessSupervisor::Running
-        && !procesos->start(plan.mapServer)) {
-        plan.mapProblem = QStringLiteral("No se pudo arrancar el servidor del mapa: ") + procesos->lastError("mapa");
-        plan.mapUrl.clear();
+    if (plan.startMapServer) {
+        const auto state = procesos->state(QStringLiteral("mapa"));
+        if (state == ProcessSupervisor::Starting || state == ProcessSupervisor::Running
+            || state == ProcessSupervisor::Restarting) {
+            const QString port = procesos->environmentValue(QStringLiteral("mapa"), QStringLiteral("FRECCIA_FLASK_PORT"));
+            plan.mapUrl = QStringLiteral("http://127.0.0.1:%1/").arg(port);
+        } else if (!procesos->start(plan.mapServer)) {
+            plan.mapProblem = QStringLiteral("No se pudo arrancar el servidor del mapa: ") + procesos->lastError("mapa");
+            plan.mapUrl.clear();
+        }
     }
     return procesos->start(ExternalViewers::legacyViewerSpec(exe, host, puerto, DataPaths::logsDir(), plan.mapUrl,
-                                                             plan.mapProblem))
+                                                             plan.mapProblem, puertoV1))
                ? QString() : procesos->lastError(QStringLiteral("visor"));
 }
 
-QString lanzarVisor(const QString& nombre, const AppConfig& config, const DataTopic* topic, ProcessSupervisor* procesos)
+QString lanzarVisor(const QString& nombre, const AppConfig& config, const Servicios& servicios, ProcessSupervisor* procesos)
 {
     const QString host = ExternalViewers::clientHost(config.topicBind());
-    const quint16 puerto = topic->isListening() ? topic->serverPort() : config.topicPort();
+    const quint16 puerto = servicios.topic->serverPort();
     if (nombre == QLatin1String("visor")) {
         const QString exe = ExternalViewers::findLegacyViewer(config);
         if (exe.isEmpty())
             return "No se encontró el visor XAE_003_Visor (clave viewer.path o variable BUHO_VIEWER_PATH).";
-        return arrancarVisor(exe, config, host, puerto, procesos);
+        return arrancarVisor(exe, config, host, puerto, servicios.topicV1->serverPort(), procesos);
     }
     // Solo el servidor del mapa (módulo Visores): sin ventana, lo muestra el visor.
     const ExternalViewers::OfflineMap mapa = ExternalViewers::findOfflineMap(config);
@@ -171,13 +184,13 @@ QString lanzarVisor(const QString& nombre, const AppConfig& config, const DataTo
 
 // Los visores se lanzan cuando la telemetría ya escucha y reciben su dirección y
 // su puerto reales. Devuelve cuántos se arrancaron.
-int lanzarVisores(const InicioWindow::Seleccion& sel, const AppConfig& config, const DataTopic* topic,
+int lanzarVisores(const InicioWindow::Seleccion& sel, const AppConfig& config, const Servicios& servicios,
                   ProcessSupervisor* procesos)
 {
     const QString host = ExternalViewers::clientHost(config.topicBind());
-    const quint16 puerto = topic->isListening() ? topic->serverPort() : config.topicPort();
     // El servidor del mapa no cuenta: existe para el visor y se detiene con él.
-    if (!sel.visor.isEmpty() && arrancarVisor(sel.visor, config, host, puerto, procesos).isEmpty())
+    if (!sel.visor.isEmpty() && arrancarVisor(sel.visor, config, host, servicios.topic->serverPort(),
+                                             servicios.topicV1->serverPort(), procesos).isEmpty())
         return 1;
     return 0;
 }
@@ -191,8 +204,8 @@ void abrirVistas(const InicioWindow::Seleccion& sel, const AppConfig& config, Wi
         const DataTopic* topic = servicios.topic;
         const DataTopic* topicV1 = servicios.topicV1;
         shell->setTopicClientCounter([topic, topicV1] { return topic->clientCount() + topicV1->clientCount(); });
-        shell->setViewerStarter([&config, topic, procesos](const QString& nombre) {
-            return lanzarVisor(nombre, config, topic, procesos);
+        shell->setViewerStarter([&config, servicios, procesos](const QString& nombre) {
+            return lanzarVisor(nombre, config, servicios, procesos);
         });
         if (sel.abrir3D)
             shell->showView(WindowManager::View::Graphs3D);
@@ -290,7 +303,7 @@ int main(int argc, char *argv[]) {
 
     QObject::connect(&inicio, &InicioWindow::iniciar, [&](const InicioWindow::Seleccion& sel) {
         const Servicios servicios = iniciarServicios(a, config, windows);
-        const int externos = lanzarVisores(sel, config, servicios.topic, procesos);
+        const int externos = lanzarVisores(sel, config, servicios, procesos);
         if (sel.abrir2D || sel.abrir3D)
             abrirVistas(sel, config, windows, procesos, servicios);
         else

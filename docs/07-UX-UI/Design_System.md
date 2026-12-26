@@ -83,7 +83,7 @@ Los componentes no son clases nuevas: son widgets de Qt con una propiedad que la
 
 | Propiedad | Valores |
 |---|---|
-| `role` | `banner`, `card`, `heading`, `mono`, `muted`, `nav`, `pill`, `title`, `value` |
+| `role` | `banner`, `card`, `heading`, `mono`, `muted`, `nav`, `pill`, `startupAnimation`, `title`, `value`, `videoOverlay` |
 | `variant` | `danger`, `ghost`, `primary` |
 | `level` | `crit`, `off`, `ok`, `warn` |
 

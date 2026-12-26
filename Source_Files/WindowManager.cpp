@@ -128,6 +128,10 @@ void WindowManager::setSensorManager(SensorManager* manager) {
         });
         connect(m_sensorManager, &SensorManager::replayProgress, this, &WindowManager::replayProgress);
         connect(m_sensorManager, &SensorManager::replayFinished, this, &WindowManager::replayFinished);
+        connect(m_sensorManager, &SensorManager::replayFailed, this, [this](const QString& error) {
+            m_notifications->post(Theme::Level::Warn, "Reproducción", error,
+                                  "Elija otra grabación o salga del modo archivo para volver a la recepción en vivo");
+        });
         m_sensorManager->setReplaySpeed(m_replaySpeed);
     }
 }

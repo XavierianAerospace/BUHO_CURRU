@@ -1,4 +1,5 @@
 #include "VideoManager.h"
+#include "VideoDecoder.h"
 #include <QDebug>
 #include <QCoreApplication>
 #include <QDir>
@@ -17,7 +18,7 @@ extern "C" {
 #endif
 
 VideoManager::VideoManager(quint16 port, const QString& ffmpegPath, QObject* parent)
-    : QObject(parent), m_port(port), m_ffmpegPath(ffmpegPath), m_running(false), m_formatCtx(nullptr) {
+    : QObject(parent), m_port(port), m_ffmpegPath(ffmpegPath) {
 }
 
 VideoManager::~VideoManager() {
@@ -25,7 +26,9 @@ VideoManager::~VideoManager() {
 }
 
 void VideoManager::start() {
-    if (m_running.exchange(true)) return;
+    if (m_started || !m_running.load())
+        return;
+    m_started = true;
 
 #ifdef HAS_FFMPEG
     runReceptionLoop();
@@ -38,77 +41,59 @@ void VideoManager::stop() {
     m_running.store(false);
 }
 
+void VideoManager::waitBeforeRetry(int ms) const {
+    constexpr int intervalMs = 50;
+    for (int elapsed = 0; elapsed < ms && m_running.load(); elapsed += intervalMs)
+        QThread::msleep(intervalMs);
+}
+
 void VideoManager::runReceptionLoop() {
 #ifdef HAS_FFMPEG
-    qInfo() << "Starting VideoManager FFmpeg reception loop on port" << m_port;
-    QString url = QString("udp://%1:%2").arg(m_bind).arg(m_port);   // antes 0.0.0.0 fijo (SEG-03)
+    qInfo() << "Video libav: esperando señal en el puerto" << m_port;
+    const QByteArray url = cliInputUrl(m_bind, m_port).toUtf8();
 
     while (m_running.load()) {
+        AVFormatContext* context = avformat_alloc_context();
+        if (!context) {
+            qWarning() << "Video: no se pudo reservar el contexto de recepción";
+            break;
+        }
+        context->interrupt_callback = {[](void* running) {
+            return static_cast<std::atomic_bool*>(running)->load() ? 0 : 1;
+        }, &m_running};
         AVDictionary* options = nullptr;
-        av_dict_set(&options, "buffer_size", "1048576", 0); // 1M bufsize
-        av_dict_set(&options, "fifo_size", "10000", 0);
-        av_dict_set(&options, "overrun_nonfatal", "1", 0);
-        av_dict_set(&options, "stimeout", "3000000", 0); // 3s timeout
-
-        m_formatCtx = nullptr;
-        if (avformat_open_input(&m_formatCtx, url.toStdString().c_str(), nullptr, &options) < 0) {
-            av_dict_free(&options);
-            qWarning() << "Could not open video stream:" << url << ". Retrying in 2 seconds...";
-            emit connectionStatusChanged(false);
-            QThread::sleep(2);
-            continue;
-        }
-
-        if (avformat_find_stream_info(m_formatCtx, nullptr) < 0) {
-            qWarning() << "Could not find stream information for" << url << ". Retrying...";
-            avformat_close_input(&m_formatCtx);
-            av_dict_free(&options);
-            QThread::sleep(1);
-            continue;
-        }
-
-        av_dict_free(&options); // Free if not consumed or partially consumed
-
-        int videoStreamIndex = -1;
-        for (unsigned int i = 0; i < m_formatCtx->nb_streams; i++) {
-            if (m_formatCtx->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
-                videoStreamIndex = i;
-                break;
-            }
-        }
-
-        if (videoStreamIndex == -1) {
-            qWarning() << "Could not find video stream in" << url;
-            avformat_close_input(&m_formatCtx);
-            QThread::sleep(1);
-            continue;
-        }
-
-        // Notify about the codec parameters
-        emit codecParametersDetected(m_formatCtx->streams[videoStreamIndex]->codecpar);
-        emit connectionStatusChanged(true);
-
-        AVPacket* packet = av_packet_alloc();
-        while (m_running.load()) {
-            if (av_read_frame(m_formatCtx, packet) >= 0) {
-                if (packet->stream_index == videoStreamIndex) {
-                    emit packetReceived(packet);
+        av_dict_set(&options, "timeout", "3000000", 0);  // plazo UDP, en microsegundos
+        const int opened = avformat_open_input(&context, url.constData(), nullptr, &options);
+        av_dict_free(&options);
+        const int stream = opened >= 0 && avformat_find_stream_info(context, nullptr) >= 0
+            ? av_find_best_stream(context, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0) : -1;
+        // Los parámetros y los paquetes son prestados. Se consumen aquí antes
+        // de liberar el paquete o cerrar el contexto, en el mismo hilo.
+        VideoDecoder decoder;
+        AVPacket* packet = stream >= 0 && decoder.initDecoder(context->streams[stream]->codecpar)
+            ? av_packet_alloc() : nullptr;
+        if (packet) {
+            QSize sourceSize;
+            connect(&decoder, &VideoDecoder::frameDecoded, this, [this, &sourceSize](const QImage& frame) {
+                if (sourceSize != frame.size()) {
+                    if (sourceSize.isEmpty())
+                        emit connectionStatusChanged(true);
+                    sourceSize = frame.size();
+                    emit sourceSizeDetected(sourceSize);
                 }
+                emit frameReceived(frame);
+            }, Qt::DirectConnection);
+            while (m_running.load() && av_read_frame(context, packet) >= 0) {
+                if (packet->stream_index == stream)
+                    decoder.decodePacket(packet);
                 av_packet_unref(packet);
-            } else {
-                qWarning() << "Stream read error on" << url << ". Attempting reconnect...";
-                emit connectionStatusChanged(false);
-                break;
             }
-            // Small sleep to avoid CPU saturation if reading is too fast
-            QThread::msleep(1);
+            av_packet_free(&packet);
+            emit connectionStatusChanged(false);
         }
-
-        av_packet_free(&packet);
-        avformat_close_input(&m_formatCtx);
+        avformat_close_input(&context);
+        waitBeforeRetry(1000);
     }
-#else
-    qWarning() << "FFmpeg NOT enabled. VideoManager will NOT receive real video.";
 #endif
 }
 
@@ -247,7 +232,7 @@ void VideoManager::runFfmpegCliLoop() {
         if (!process.waitForStarted(3000)) {
             qWarning() << "Could not start ffmpeg for UDP video port" << m_port << ":" << process.errorString();
             emit connectionStatusChanged(false);
-            QThread::sleep(2);
+            waitBeforeRetry(2000);
             continue;
         }
 
@@ -311,7 +296,7 @@ void VideoManager::runFfmpegCliLoop() {
         if (m_running.load()) {
             qInfo().noquote() << QStringLiteral("Video: sin señal en el puerto %1; a la espera").arg(m_port);
             if (!connected)
-                QThread::sleep(1);   // llegan datos que ffmpeg no entiende: no insistir sin pausa
+                waitBeforeRetry(1000);   // llegan datos que ffmpeg no entiende: no insistir sin pausa
         }
     }
 }

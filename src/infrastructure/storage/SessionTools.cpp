@@ -323,6 +323,15 @@ Result convertLegacy(const QString& csvPath, const QualityRules& rules, const QS
         ++r.samples;
     }
     r.skipped = reader.skippedLines();
+    if (!reader.error().isEmpty()) {
+        r.error = reader.error();
+        if (writer.isOpen()) {
+            r.output = writer.directory();
+            r.warnings << QStringLiteral("Conversión incompleta: %1 filas guardadas en %2").arg(r.samples).arg(r.output);
+            writer.close();
+        }
+        return r;
+    }
     if (!writer.isOpen()) {
         r.error = QStringLiteral("El archivo no contiene filas de datos legibles");
         return r;
@@ -366,9 +375,10 @@ Result exportLegacy17(const QString& input, const QString& outFile, bool keepInv
         ++r.samples;
     }
     r.skipped = reader.skippedLines();
-    if (r.samples == 0) {
+    if (r.samples == 0 || !reader.error().isEmpty()) {
         out.cancelWriting();
-        r.error = QStringLiteral("El archivo no contiene filas de datos legibles");
+        r.error = reader.error().isEmpty() ? QStringLiteral("El archivo no contiene filas de datos legibles")
+                                           : reader.error();
         return r;
     }
     if (!out.commit()) {

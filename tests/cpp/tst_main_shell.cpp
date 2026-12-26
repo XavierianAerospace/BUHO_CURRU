@@ -29,6 +29,8 @@
 #include <QLineEdit>
 #include <QMenuBar>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QSlider>
 #include <QStatusBar>
@@ -503,6 +505,23 @@ private slots:
         QVERIFY2(min.width() <= 1280 && min.height() <= 720, qPrintable(QString("%1x%2").arg(min.width()).arg(min.height())));
     }
 
+    void modulesStayAccessibleOnACompactScreen()
+    {
+        Rig rig;
+        const QSize available(948, 480);
+        rig.shell->resize(available);
+        for (MainShell::Module module : {MainShell::Module::Operation, MainShell::Module::Attitude,
+                                         MainShell::Module::Viewers, MainShell::Module::Sessions,
+                                         MainShell::Module::Settings, MainShell::Module::Diagnostics}) {
+            rig.shell->showModule(module);
+            QTRY_COMPARE(rig.shell->size(), available);
+            QCOMPARE(rig.shell->currentModule(), module);
+            QWidget* page = rig.shell->modulePage(module);
+            QVERIFY(page && page->isVisible());
+            QVERIFY(rig.shell->navButton(module)->isVisible());
+        }
+    }
+
     // UI-08 (Windows Sandbox, 2026-12-05): la ventana 2D clásica no cabía en una
     // pantalla pequeña. 1366×768 al 125 % son 1093×614 lógicos; quitando la barra de
     // tareas (38) y la de título (31) quedan unos 1093×545 para el contenido.
@@ -521,6 +540,18 @@ private slots:
         const QSize min = dashboard.minimumSizeHint().expandedTo(dashboard.minimumSize());
         qInfo("tamaño mínimo de la ventana 2D clásica: %dx%d", min.width(), min.height());
         QVERIFY2(min.width() <= 1093 && min.height() <= 545, qPrintable(QString("%1x%2").arg(min.width()).arg(min.height())));
+        const QSize available(948, 480);
+        dashboard.resize(available);
+        dashboard.show();
+        QTRY_COMPARE(dashboard.size(), available);
+        auto* scroll = dashboard.findChild<QScrollArea*>("dashboardScroll");
+        QVERIFY(scroll);
+        // Todo el panel de gráficas e indicadores se conserva a su tamaño mínimo.
+        QVERIFY(scroll->widget()->size().expandedTo(scroll->widget()->minimumSizeHint()) == scroll->widget()->size());
+        if (scroll->verticalScrollBar()->maximum() > 0) {
+            scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+            QTRY_VERIFY(scroll->widget()->geometry().bottom() < scroll->viewport()->height());
+        }
         manager.shutdown();
     }
 };

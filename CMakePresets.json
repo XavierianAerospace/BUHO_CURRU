@@ -63,7 +63,8 @@
         "BUHO_EMBED_SOURCE_DIR": "OFF",
         "BUHO_REPRODUCIBLE": "ON",
         "BUHO_VIDEO_BACKEND": "CLI",
-        "BUHO_VIEWER_DIST_DIR": "$penv{BUHO_VIEWER_DIST_DIR}"
+        "BUHO_VIEWER_DIST_DIR": "$penv{BUHO_VIEWER_DIST_DIR}",
+        "BUHO_MAP_DIST_DIR": "$penv{BUHO_MAP_DIST_DIR}"
       }
     },
     {

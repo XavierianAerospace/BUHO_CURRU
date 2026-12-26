@@ -2,6 +2,8 @@
 
 Red de seguridad de la modernización, creada en la Etapa 0 como **pruebas de caracterización**: fijaban el comportamiento del código tal como lo midió la auditoría, defectos incluidos ([Test_Results](../docs/09-Testing/Test_Results.md), evidencias E1–E10).
 
+La auditoría del 12 de diciembre de 2026 recoge el fallo que busca cada suite y la respuesta comprobada. El inventario enlaza cada prueba y variante ejecutada con su código y resultado. [Auditoría de robustez y rendimiento](../docs/09-Testing/Test_Results.md#22-auditoría-de-robustez-cobertura-y-rendimiento-2026-12-12) · [Inventario de pruebas](../docs/09-Testing/Test_Case_Inventory.md).
+
 - Si una prueba falla sin que se buscara cambiar ese comportamiento, hay una regresión.
 - Cuando una etapa corrige un defecto, la prueba que lo fijaba se **invierte en el mismo commit**, para que la corrección quede demostrada. Así se hizo en la Etapa 1 con DAT-01…12, COM-01/02, SEG-01, COD-02 y UI-04 ([Test_Results §4](../docs/09-Testing/Test_Results.md#4-etapa-1--corrección-de-problemas-críticos-2026-11-21)).
 - La Etapa 2 añadió las comprobaciones de arquitectura, el hilo de adquisición y el enlace serie ([Test_Results §5](../docs/09-Testing/Test_Results.md#5-etapa-2--reorganización-arquitectónica-2026-11-22)).

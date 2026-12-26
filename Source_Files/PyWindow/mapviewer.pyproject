@@ -1,5 +1,6 @@
 {
     "files": ["main.py",
+              "telemetry_wire.py",
               "backend/server.py",
               "backend/mbtiles_server.py"]
 }

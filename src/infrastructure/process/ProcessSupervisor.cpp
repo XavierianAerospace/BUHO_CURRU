@@ -4,6 +4,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
 #include <QTimer>
 
@@ -189,6 +190,7 @@ void ProcessSupervisor::launch(Entry& e)
 
     auto* p = new QProcess(this);
     e.process = p;
+    e.pendingOutput.clear();
     p->setProgram(e.spec.program);
     p->setArguments(e.spec.arguments);
     p->setProcessEnvironment(e.spec.environment);
@@ -198,6 +200,12 @@ void ProcessSupervisor::launch(Entry& e)
         QDir().mkpath(QFileInfo(e.spec.logFile).absolutePath());
         // TC-DIST-07: antes crecía sin límite (se añade en cada arranque).
         LogFiles::rotateIfLarger(e.spec.logFile);
+    }
+    const QString name = e.spec.name;
+    if (e.spec.reportWarnings) {
+        p->setProcessChannelMode(QProcess::MergedChannels);
+        connect(p, &QProcess::readyReadStandardOutput, this, [this, name, p] { readOutput(name, p); });
+    } else if (!e.spec.logFile.isEmpty()) {
         p->setProcessChannelMode(QProcess::MergedChannels);
         p->setStandardOutputFile(e.spec.logFile, QIODevice::Append);
     } else {
@@ -205,7 +213,6 @@ void ProcessSupervisor::launch(Entry& e)
         p->setStandardErrorFile(QProcess::nullDevice());
     }
 
-    const QString name = e.spec.name;
     connect(p, &QProcess::started, this, [this, name, p] {
         Entry* x = find(name);
         if (!x || x->process != p)
@@ -240,11 +247,53 @@ void ProcessSupervisor::launch(Entry& e)
         Entry* x = find(name);
         if (!x || x->process != p)
             return;
+        if (x->spec.reportWarnings)
+            readOutput(name, p);
         onFinished(name, exitCode, status);
     });
 
     setState(e, Starting, e.spec.program);
     p->start();   // sin waitForStarted: no bloquea la interfaz (COM-10)
+}
+
+void ProcessSupervisor::readOutput(const QString& name, QProcess* process)
+{
+    Entry* e = find(name);
+    if (!e || e->process != process)
+        return;
+    const QByteArray bytes = process->readAllStandardOutput();
+    if (bytes.isEmpty())
+        return;
+    QFile log(e->spec.logFile);
+    if (!e->spec.logFile.isEmpty() && log.open(QIODevice::WriteOnly | QIODevice::Append))
+        log.write(bytes);
+
+    constexpr qsizetype maxLine = 1024;
+    const QByteArray prefix = "BUHO_WARNING ";
+    QStringList warnings;
+    qsizetype offset = 0;
+    while (offset < bytes.size()) {
+        const qsizetype newline = bytes.indexOf('\n', offset);
+        const qsizetype end = newline < 0 ? bytes.size() : newline;
+        e->pendingOutput.append(bytes.constData() + offset, qMin(end - offset, maxLine + 1 - e->pendingOutput.size()));
+        if (newline < 0)
+            break;
+        if (e->pendingOutput.size() <= maxLine && e->pendingOutput.startsWith(prefix)) {
+            const QString message = QString::fromUtf8(e->pendingOutput.mid(prefix.size())).simplified();
+            if (!message.isEmpty() && warnings.size() < 8 && !warnings.contains(message))
+                warnings.append(message);
+        }
+        e->pendingOutput.clear();
+        offset = end + 1;
+    }
+    for (const QString& message : warnings)
+        emit warningReported(name, message);
+}
+
+QString ProcessSupervisor::environmentValue(const QString& name, const QString& key) const
+{
+    const Entry* entry = find(name);
+    return entry ? entry->spec.environment.value(key) : QString();
 }
 
 void ProcessSupervisor::onStartFailed(const QString& name)

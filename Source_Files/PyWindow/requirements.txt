@@ -5,12 +5,11 @@
 # mínimas. El bloqueo con hashes se genera en la Etapa 6.
 
 Flask==3.1.3
-waitress==3.0.2         # servidor WSGI (SEG-10); sin él se usa el de desarrollo de Flask
+waitress==3.0.2         # servidor WSGI requerido (SEG-10)
 pywebview==6.2.1        # solo para abrir el mapa en su propia ventana (sin --headless)
 
-# No son dependencias de Python, pero main.py las necesita en ejecución:
-#   - Node.js + TileServer-GL (sirve las teselas en 127.0.0.1:8080)
-#   - un archivo .mbtiles (ver README_MAPA.md)
+# Para ejecutar el servidor desde fuentes se requiere un archivo .mbtiles.
+# Los archivos vectoriales también requieren Node.js y TileServer-GL.
 #
 # client_viewer.py de esta carpeta (visor alternativo, la app C++ no lo lanza)
 # usa además PyQt6, pyqtgraph, numpy y PyOpenGL (ya no WebEngine, Etapa 2): ver

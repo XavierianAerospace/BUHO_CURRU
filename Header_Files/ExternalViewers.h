@@ -27,6 +27,7 @@ QString findLegacyViewer(const AppConfig& config);
 
 // Cómo lanzar el mapa offline (o por qué no se puede).
 struct OfflineMap {
+    QString executable;  // servidor autónomo del paquete de Windows
     QString python;    // intérprete (map.python o "python" del PATH)
     QString script;    // main.py (map.script, junto al ejecutable o en las fuentes)
     QString problem;   // motivo si no se puede lanzar (vacío = listo)
@@ -53,7 +54,7 @@ quint16 freeLocalPort();
 // (BUHO_MAP_PROBLEM, el visor lo muestra en su lugar).
 ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& host, quint16 topicPort,
                                          const QString& logsDir, const QString& mapUrl = QString(),
-                                         const QString& mapProblem = QString());
+                                         const QString& mapProblem = QString(), quint16 topicV1Port = 0);
 // flaskPort/tilePort: 0 = elegir uno libre. headless: sin ventana pywebview (el
 // mapa lo muestra el visor).
 ProcessSupervisor::Spec offlineMapSpec(const OfflineMap& map, const QString& host, quint16 topicPort,

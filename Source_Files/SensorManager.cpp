@@ -39,6 +39,13 @@ SensorManager::SensorManager(TelemetryBus* bus, QObject* parent)
     connect(m_worker, &AcquisitionWorker::replayProgress, this, &SensorManager::replayProgress);
     connect(m_worker, &AcquisitionWorker::storageError, this, &SensorManager::storageError);
     connect(m_worker, &AcquisitionWorker::replayFinished, this, &SensorManager::replayFinished);
+    connect(m_worker, &AcquisitionWorker::replayFailed, this, &SensorManager::replayFailed);
+    connect(m_worker, &AcquisitionWorker::diagnosticsReady, this,
+            [this](quint64 accepted, quint64 discarded, const QString& directory, const QString& error) {
+        m_diagnosticsPending = false;
+        if (!m_shutdown)
+            emit diagnosticsReady(accepted, discarded, directory, error);
+    });
 
     // main.cpp crea este objeto y lo destruye al final; además se cierra en
     // cuanto la aplicación empieza a salir, con el hilo de adquisición aún vivo (DAT-03).
@@ -228,6 +235,14 @@ void SensorManager::endReplay()
         receiving = m_worker->isReceivingEnabled();
     });
     m_receiving = receiving;
+}
+
+void SensorManager::requestDiagnostics()
+{
+    if (!m_worker || m_shutdown || m_diagnosticsPending)
+        return;
+    m_diagnosticsPending = true;
+    postToWorker([this] { m_worker->requestDiagnostics(); });
 }
 
 void SensorManager::shutdown()

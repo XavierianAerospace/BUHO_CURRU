@@ -78,11 +78,12 @@ def pending_validations():
         items = []
         for line in body[p:].splitlines()[1:]:
             if line.startswith("- "):
-                # Anotado más tarde como hecho («**Hecho después**»): ya no es deuda.
-                if "**Hecho después**" not in line:
-                    items.append(line[2:].strip())
-            elif line.strip() and not line.startswith("  ") and items:
+                items.append([line])
+            elif line.startswith("  ") and items:
+                items[-1].append(line)
+            elif line.strip():
                 break
+        items = ["\n".join(item) for item in items if "**Hecho después**" not in item[0]]
         if items:
             out.append((m.group(1), items))
     return out
@@ -98,7 +99,7 @@ def render():
             closed += 1
             continue
         rows.setdefault(f["severity"], []).append(
-            f"| {f['id']} | {f['area']} | {short(f['finding'], 140)} | {st} | {short(detail) or '—'} |")
+            f"| {f['id']} | {f['area']} | {short(f['finding'], 140)} | {st} | {detail or '—'} |")
     lines = [
         "# Deuda técnica y pendientes",
         "",
@@ -117,10 +118,10 @@ def render():
         if not rows.get(sev):
             continue
         lines += [f"### {sev.capitalize()} ({len(rows[sev])})", "",
-                  "| ID | Área | Hallazgo | Estado | Qué falta |", "|---|---|---|---|---|"] + rows[sev] + [""]
+                  "| ID | Área | Hallazgo | Estado | Avance y pendiente |", "|---|---|---|---|---|"] + rows[sev] + [""]
     lines += ["## 2. Pendiente de validación, por etapa", ""]
     for title, items in pending_validations():
-        lines += [f"### {title}", ""] + [f"- {i}" for i in items] + [""]
+        lines += [f"### {title}", ""] + items + [""]
     return "\n".join(lines).rstrip("\n") + "\n"
 
 

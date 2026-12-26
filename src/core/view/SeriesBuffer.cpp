@@ -160,7 +160,7 @@ QVector<QPointF> SeriesBuffer::visible(double t0, double t1, int maxPoints) cons
     const double width = (t1 - t0) / double(columns);
 
     // Columnas de 1 s o más (p. ej. «Máx» con una sesión larga): basta con el
-    // resumen, sin recorrer cada muestra. El coste ya no crece con la duración.
+    // resumen. El coste depende de las cubetas visibles, sin recorrer cada muestra.
     const bool fromSummary = width >= m_bucketSeconds;
     if (!fromSummary) {
         std::size_t count = 0;

@@ -18,6 +18,8 @@ sys.dont_write_bytecode = True  # no generar __pycache__ junto al código de pro
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURES = REPO / "tests" / "fixtures"
+sys.path.insert(0, str(REPO / "Source_Files" / "PyWindow"))
+sys.path.insert(0, str(REPO / "Source_Py"))
 
 # Trama de telemetría de referencia (17 campos, el formato que publica DataTopic).
 TELEMETRY_LINE = (

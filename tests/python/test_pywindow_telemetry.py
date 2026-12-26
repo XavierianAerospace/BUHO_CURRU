@@ -6,7 +6,7 @@ TCP en 127.0.0.1.
 
   E9      tcp_worker acumula en búfer: una trama partida produce un único registro correcto
   COM-02  a diferencia del visor heredado, se reconecta cuando el emisor cierra
-  DAT-08  parse_telemetry_line rechaza la trama corrupta (la app C++ la convierte en 0)
+  DAT-08  el lector compartido omite los campos corruptos
 """
 import json
 import re
@@ -17,6 +17,7 @@ import types
 import pytest
 
 from conftest import REPO, TELEMETRY_LINE, import_from_path
+from telemetry_wire import coordinates, decode_message
 
 MAIN = REPO / "Source_Files" / "PyWindow" / "main.py"
 
@@ -33,9 +34,13 @@ class _StopWorker(BaseException):
 class FakeWindow:
     def __init__(self):
         self.payloads = []
+        self.resets = 0
         self.received = threading.Event()
 
     def evaluate_js(self, script):
+        if script == "window.resetTelemetryFromPython?.();":
+            self.resets += 1
+            return
         match = re.search(r"updateTelemetryFromPython\((\{.*?\})\)", script)
         self.payloads.append(json.loads(match.group(1)))
         self.received.set()
@@ -102,9 +107,20 @@ def test_worker_reconnects_after_sender_closes(worker):
     assert window.payloads[0]["latitude"] == 4.62834567
 
 
-def test_frame_with_15_fields_has_no_pressure(pywindow):
+def test_standalone_map_resets_and_receives_v1(worker):
+    window, server = worker
+    lines = (REPO / "tests/fixtures/contract_v1/messages.jsonl").read_bytes().splitlines(keepends=True)
+    conn, _ = server.accept()
+    with conn:
+        conn.sendall(b"".join(lines[:3]))
+        assert window.received.wait(5)
+    assert window.resets == 1
+    assert window.payloads[0]["altitude"] == 0
+
+
+def test_frame_with_15_fields_has_no_pressure():
     fields = TELEMETRY_LINE.strip().split(",")[:15]
-    record = pywindow.parse_telemetry_line(",".join(fields))
+    _, record = decode_message(",".join(fields))
     assert record["altitude"] == 123.45
     assert "pressure" not in record and "temperature" not in record
 
@@ -114,12 +130,13 @@ def test_frame_with_15_fields_has_no_pressure(pywindow):
     TELEMETRY_LINE.replace("4.62834567", "4.6X834567"),         # campo corrupto
     "",
 ])
-def test_short_or_corrupt_frames_are_rejected(pywindow, line):
-    assert pywindow.parse_telemetry_line(line) is None
+def test_short_or_corrupt_frames_have_no_valid_position(line):
+    _, payload = decode_message(line)
+    assert payload is None or coordinates(payload, "latitude", "longitude") is None
 
 
-def test_prefix_before_first_comma_is_stripped(pywindow):
-    record = pywindow.parse_telemetry_line("BUHO:" + TELEMETRY_LINE)
+def test_prefix_before_first_comma_is_stripped():
+    _, record = decode_message("BUHO:" + TELEMETRY_LINE)
     assert record["latitude"] == 4.62834567
     # La hora "15:00:00.000" contiene ':' pero después de la primera coma: no se toca.
     assert record["utc_time"] == "15:00:00.000"

@@ -60,7 +60,7 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 
 **Título:** Estrategia del mapa offline
 **Estado:** Propuesto (requiere PoC en Etapa 2)
-**Implementación (Etapa 7, 2026-12-02):** Parcial: sidecar actual sin Docker (elección del usuario para la PoC); teselas raster y mapa embebido pendientes.
+**Implementación:** El visor muestra Cesium y la aplicación supervisa el servidor local. El servidor lee MBTiles raster directamente y admite MBTiles vectoriales con TileServer-GL. El paquete con visor incluye Python y Waitress. La generación regional de teselas en CI sigue pendiente.
 **Contexto:** El mapa Cesium funciona manualmente con Flask + pywebview + TileServer-GL (Node) + MBTiles vectorial planetario (~70 GB). La app lanza otro visor (Leaflet online) (ARQ-03, DEP-01).
 **Problema:** Integrar el mapa offline en el ejecutable sin exigir Python/Node/70 GB al usuario.
 **Alternativas:** (a) empaquetar Python + Node + TileServer-GL + MBTiles vectorial; (b) sidecar Python supervisado con teselas raster pre-renderizadas; (c) Cesium embebido en `QWebEngineView` con teselas raster servidas por la propia app; (d) QtLocation nativo.

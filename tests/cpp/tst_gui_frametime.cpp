@@ -334,8 +334,8 @@ private slots:
     // doble del puerto serie a 50 Hz, en tiempo real, durante
     // BUHO_SOAK_MINUTES (opcional; 120 para el criterio). Cada minuto: memoria
     // privada, redibujado completo (p95 de los del minuto, uno por segundo) y
-    // retraso del bucle de eventos (p95). Muestras perdidas = enviadas −
-    // graficadas.
+    // retraso del bucle de eventos (p95). Tras detener el productor se vacía
+    // la cola y se verifica que todas las muestras llegaron a la gráfica.
     void soakAt50Hz()
     {
         const int minutes = qEnvironmentVariableIntValue("BUHO_SOAK_MINUTES");
@@ -411,6 +411,9 @@ private slots:
         stop = true;
         producer->wait();
         delete producer;
+        const qint64 sentTotal = sent.load();
+        QTRY_COMPARE_WITH_TIMEOUT(qint64(dashboard.panels().first()->buffer().appended()), sentTotal, 5000);
+        qInfo("tras vaciar la cola: %lld muestras enviadas y graficadas", sentTotal);
         manager.shutdown();
     }
 };

@@ -106,6 +106,7 @@ public slots:
 
     // Cierre ordenado: detiene reintentos y puerto, vacía y cierra los archivos.
     void shutdown();
+    void requestDiagnostics();
 
     // Anota un evento en events.jsonl de la sesión abierta (p. ej. la grabación,
     // que lleva WindowManager). Sin sesión abierta no se anota.
@@ -128,6 +129,8 @@ signals:
     void replayBatchPublished(quint64 batch);
     void replayProgress(qint64 rows, double seconds, int percent);
     void replayFinished(qint64 rows);
+    void replayFailed(const QString& error);
+    void diagnosticsReady(quint64 accepted, quint64 discarded, const QString& directory, const QString& error);
 
 private:
     void openSessionIfNeeded(const QDateTime& nowUtc);

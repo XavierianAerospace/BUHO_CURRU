@@ -193,15 +193,25 @@ void ChartPanel::refresh()
     loadVisible();
 }
 
-// La serie dibujada: el intervalo visible (y uno igual a cada lado, para
-// arrastrar sin huecos) con dos puntos por columna de píxeles como mucho.
+// Al seguir la telemetría solo se dibuja el intervalo visible. La reserva
+// lateral se usa al navegar por el historial, para arrastrar sin huecos.
 void ChartPanel::loadVisible()
 {
     const double t0 = m_axisX->min();
     const double t1 = m_axisX->max();
     const double span = std::max(t1 - t0, 0.0);
     const int columns = std::max(100, int(m_chart->plotArea().width()));
-    m_series->replace(m_buffer.visible(t0 - span, t1 + span, 3 * 2 * columns));
+    if (autoFollow()) {
+        const double edge = span / columns;   // una columna para cerrar el trazo en cada borde
+        const auto points = m_buffer.visible(t0 - edge, t1 + edge, 2 * (columns + 2));
+        if (points.size() >= 2 || m_buffer.firstT() >= t0 - edge) {
+            m_series->replace(points);
+            return;
+        }
+        // Si solo hay una muestra visible, conserva el tramo que entra desde
+        // la ventana anterior. Sin ese punto QLineSeries no dibuja la línea.
+    }
+    m_series->replace(m_buffer.visible(t0 - span, t1 + span, 6 * columns));
 }
 
 void ChartPanel::reframe(int windowSeconds)

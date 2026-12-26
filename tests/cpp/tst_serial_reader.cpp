@@ -10,6 +10,8 @@
 
 #include <QPointer>
 #include <QRegularExpression>
+#include <QScopeGuard>
+#include <QSignalSpy>
 #include <QThread>
 #include <QtTest>
 
@@ -68,6 +70,45 @@ private slots:
         thread.quit();
         QVERIFY(thread.wait(5000));
         QTRY_VERIFY(!alive);   // destruido en su hilo (QThread::finished -> deleteLater)
+    }
+
+    void virtualPairDeliversPartialAndOversizedLines()
+    {
+        const QString rx = qEnvironmentVariable("BUHO_SERIAL_TEST_RX");
+        const QString tx = qEnvironmentVariable("BUHO_SERIAL_TEST_TX");
+        if (rx.isEmpty() || tx.isEmpty())
+            QSKIP("Prueba opcional: indique un par serie virtual libre en BUHO_SERIAL_TEST_RX y BUHO_SERIAL_TEST_TX");
+        QVERIFY(rx != tx);
+
+        QSerialPort sender(tx);
+        sender.setBaudRate(115200);
+        QVERIFY2(sender.open(QIODevice::WriteOnly), qPrintable(sender.errorString()));
+        QThread thread;
+        auto* reader = new SerialReader;
+        reader->moveToThread(&thread);
+        connect(&thread, &QThread::finished, reader, &QObject::deleteLater);
+        const auto stop = qScopeGuard([&] { thread.quit(); thread.wait(5000); });
+        thread.start();
+        bool opened = false;
+        QString error;
+        QMetaObject::invokeMethod(reader, [&] {
+            opened = reader->start(rx, 115200);
+            error = reader->errorString();
+        }, Qt::BlockingQueuedConnection);
+        QVERIFY2(opened, qPrintable(error));
+        QSignalSpy lines(reader, &SerialReader::dataReceived);
+        QSignalSpy discarded(reader, &SerialReader::lineTooLong);
+        QCOMPARE(sender.write("ABC"), qint64(3));
+        QVERIFY(sender.waitForBytesWritten(2000));
+        QTest::qWait(50);
+        QCOMPARE(lines.count(), 0);
+        const QByteArray rest = "\r\n" + QByteArray(4096, 'x') + "\nDEF\n";
+        QCOMPARE(sender.write(rest), qint64(rest.size()));
+        QTRY_COMPARE_WITH_TIMEOUT(lines.count(), 2, 5000);
+        QCOMPARE(lines.at(0).at(0).toByteArray(), QByteArray("ABC\r\n"));
+        QCOMPARE(lines.at(1).at(0).toByteArray(), QByteArray("DEF\n"));
+        QCOMPARE(discarded.count(), 1);
+        QMetaObject::invokeMethod(reader, &SerialReader::stop, Qt::BlockingQueuedConnection);
     }
 };
 

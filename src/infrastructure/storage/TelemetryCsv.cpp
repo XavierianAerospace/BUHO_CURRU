@@ -514,6 +514,7 @@ struct Reader::State {
     QHash<QString, int> v1Columns;
     QString pending;        // primera fila de un archivo sin encabezado
     bool hasPending = false;
+    bool discardingLine = false;
 };
 
 Reader::Reader() : m(new State) {}
@@ -523,33 +524,58 @@ Reader::~Reader()
     delete m;
 }
 
-bool Reader::nextLine(QString& line)
+Reader::ReadStatus Reader::nextLine(QString& line, int& chunksLeft)
 {
-    while (!m->file.atEnd()) {
-        line = QString::fromUtf8(m->file.readLine());
-        while (line.endsWith(QLatin1Char('\n')) || line.endsWith(QLatin1Char('\r')))
+    while (chunksLeft > 0) {
+        --chunksLeft;
+        const QByteArray bytes = m->file.readLine(kMaxLineBytes + 2);
+        if (bytes.isEmpty()) {
+            if (m->file.error() != QFileDevice::NoError)
+                m_error = QStringLiteral("No se pudo leer %1: %2").arg(m->file.fileName(), m->file.errorString());
+            return ReadStatus::End;
+        }
+        const bool ended = bytes.endsWith('\n') || m->file.atEnd();
+        if (m->discardingLine || bytes.size() > kMaxLineBytes) {
+            if (!m->discardingLine)
+                ++m_skipped;
+            m->discardingLine = !ended;
+            continue;
+        }
+        line = QString::fromUtf8(bytes);
+        if (line.endsWith(QLatin1Char('\n')))
+            line.chop(1);
+        if (line.endsWith(QLatin1Char('\r')))
             line.chop(1);
         if (!line.trimmed().isEmpty())
-            return true;
+            return ReadStatus::Row;
     }
-    return false;
+    return ReadStatus::Yield;
 }
 
 bool Reader::open(const QString& path)
 {
+    m->file.close();
+    m->hasPending = false;
+    m->discardingLine = false;
+    m->v1Columns.clear();
+    m_format = Format::Unknown;
+    m_error.clear();
+    m_skipped = 0;
     m->file.setFileName(path);
     if (!m->file.open(QIODevice::ReadOnly)) {
         m_error = QStringLiteral("No se pudo abrir %1: %2").arg(path, m->file.errorString());
         return false;
     }
     QString header;
-    if (!nextLine(header)) {
-        m_error = QStringLiteral("El archivo no contiene datos");
-        return false;
-    }
+    int probeChunks = 64;
+    ReadStatus status = nextLine(header, probeChunks);
     // Grabaciones anteriores: primera línea "Tiempo de grabación: hh:mm:ss".
-    if (header.startsWith(QStringLiteral("Tiempo de grabaci")) && !nextLine(header)) {
-        m_error = QStringLiteral("El archivo no contiene datos");
+    if (status == ReadStatus::Row && header.startsWith(QStringLiteral("Tiempo de grabaci")))
+        status = nextLine(header, probeChunks);
+    if (status != ReadStatus::Row) {
+        if (m_error.isEmpty())
+            m_error = status == ReadStatus::Yield ? QStringLiteral("No se encontró el encabezado CSV al inicio del archivo")
+                                                 : QStringLiteral("El archivo no contiene datos");
         return false;
     }
     if (header.startsWith(QChar(0xFEFF)))
@@ -583,13 +609,25 @@ bool Reader::open(const QString& path)
 
 bool Reader::next(SensorData& s)
 {
+    auto status = ReadStatus::Yield;
+    while (status == ReadStatus::Yield) {
+        int chunks = 64;
+        status = nextWithin(s, chunks);
+    }
+    return status == ReadStatus::Row;
+}
+
+Reader::ReadStatus Reader::nextWithin(SensorData& s, int& chunksLeft)
+{
     QString line;
     for (;;) {
         if (m->hasPending) {
             line = m->pending;
             m->hasPending = false;
-        } else if (!nextLine(line)) {
-            return false;
+        } else {
+            const ReadStatus status = nextLine(line, chunksLeft);
+            if (status != ReadStatus::Row)
+                return status;
         }
         const QStringList v = splitCsv(line);
         SensorData row;
@@ -602,7 +640,7 @@ bool Reader::next(SensorData& s)
         }
         if (ok) {
             s = row;
-            return true;
+            return ReadStatus::Row;
         }
         ++m_skipped;
     }
@@ -632,7 +670,8 @@ ReadResult readFile(const QString& path)
     while (reader.next(s))
         result.rows.push_back(s);
     result.skippedLines = reader.skippedLines();
-    if (result.rows.empty())
+    result.error = reader.error();
+    if (result.error.isEmpty() && result.rows.empty())
         result.error = QStringLiteral("El archivo no contiene filas de datos legibles");
     return result;
 }

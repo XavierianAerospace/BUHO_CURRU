@@ -6,6 +6,7 @@ import threading
 import pytest
 
 from conftest import FIXTURES, REPO, import_from_path
+from telemetry_wire import decode_message
 
 TOOLS = REPO / "tools"
 
@@ -23,11 +24,6 @@ def subscriber():
 @pytest.fixture(scope="module")
 def mock_server():
     return import_from_path("buho_mock_telemetry_server", TOOLS / "mock_telemetry_server.py")
-
-
-@pytest.fixture(scope="module")
-def pywindow():
-    return import_from_path("buho_pywindow_main_tools", REPO / "Source_Files" / "PyWindow" / "main.py")
 
 
 def test_simulator_reproduces_original_trajectory(simulator):
@@ -82,9 +78,10 @@ def test_webcam_tool_reads_the_camera_list(webcam):
     assert webcam.parse_dshow_devices(out) == ["Integrated Camera"]
 
 
-def test_simulator_frames_are_accepted_by_map_parser(simulator, pywindow):
+def test_simulator_frames_are_accepted_by_map_parser(simulator):
     for line in itertools.islice(simulator.generate_lines(seed=3, fields=15), 5):
-        record = pywindow.parse_telemetry_line(line)
+        kind, record = decode_message(line)
+        assert kind == "telemetry"
         assert record is not None and "pressure" not in record
 
 

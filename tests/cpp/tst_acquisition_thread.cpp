@@ -15,6 +15,7 @@
 
 #include <QElapsedTimer>
 #include <QPointer>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QThread>
 #include <QTimer>
@@ -155,6 +156,35 @@ class TestAcquisitionThread : public QObject
 
 private slots:
     void init() { resetProbes(); }
+
+    void diagnosticsReturnsWithoutWaitingForTheWorker()
+    {
+        Workspace ws;
+        TelemetryBus bus;
+        SensorManager manager(&bus);
+        manager.start();
+        const auto reader = lastSerialReader();
+        QVERIFY(reader);
+        QSemaphore inWorker;
+        QSemaphore releaseWorker;
+        QMetaObject::invokeMethod(reader.data(), [&] {
+            inWorker.release();
+            releaseWorker.tryAcquire(1, 2000);
+        }, Qt::QueuedConnection);
+        const bool reached = inWorker.tryAcquire(1, 3000);
+        QSignalSpy ready(&manager, &SensorManager::diagnosticsReady);
+        QElapsedTimer elapsed;
+        elapsed.start();
+        for (int i = 0; i < 20; ++i)
+            manager.requestDiagnostics();
+        const qint64 requestMs = elapsed.elapsed();
+        releaseWorker.release();
+        manager.acceptedLines();  // barrera: el trabajador ya salió de la espera
+        QVERIFY(reached);
+        QVERIFY2(requestMs < 300, qPrintable(QString("%1 ms").arg(requestMs)));
+        QTRY_COMPARE(ready.count(), 1);
+        QCOMPARE(ready.first().first().toULongLong(), quint64(0));
+    }
 
     void samplesArePublishedFromTheAcquisitionThread()
     {

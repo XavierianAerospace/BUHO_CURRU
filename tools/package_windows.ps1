@@ -20,7 +20,7 @@
   paquete (el commit va en el SBOM).
 
 .PARAMETER WithViewer
-  Incluye el visor XAE_003_Visor congelado en viewers/XAE_003_Visor.
+  Incluye el visor XAE_003_Visor y el servidor autónomo del mapa en PyWindow.
 .PARAMETER FindLinks
   Carpeta con las ruedas ya descargadas (instala sin acceder a PyPI).
 .PARAMETER OutDir
@@ -75,6 +75,18 @@ function Invoke-Step([string]$title, [scriptblock]$body) {
     if ($LASTEXITCODE -ne 0) { throw "Falló: $title (código $LASTEXITCODE)" }
 }
 
+function Copy-DependencyLicenses([string]$site, [string]$destination) {
+    Get-ChildItem $site -Directory -Filter "*.dist-info" | ForEach-Object {
+        $pkg = ($_.Name -replace "-[^-]+\.dist-info$", "")
+        $lic = @(Get-ChildItem $_.FullName -Recurse -File | Where-Object { $_.Name -match "^(LICEN[CS]E|COPYING|NOTICE)" })
+        if ($lic.Count -gt 0) {
+            $dst = Join-Path $destination "licenses\$pkg"
+            New-Item -ItemType Directory -Force $dst | Out-Null
+            $lic | ForEach-Object { Copy-Item $_.FullName $dst }
+        }
+    }
+}
+
 # Árbol limpio: si no, el paquete no corresponde a ningún commit.
 $dirty = git status --porcelain
 if ($dirty) { Write-Warning "Hay cambios sin commit: el paquete no corresponderá exactamente a HEAD" }
@@ -120,6 +132,7 @@ New-Item -ItemType Directory -Force $work | Out-Null
 
 # --- 1. Visor congelado ----------------------------------------------------------
 $env:BUHO_VIEWER_DIST_DIR = ""
+$env:BUHO_MAP_DIST_DIR = ""
 if ($WithViewer) {
     $site = Join-Path $work "site-visor"
     $pipArgs = @("-m", "pip", "install", "--require-hashes", "-r", "Source_Py/requirements.lock.txt",
@@ -137,18 +150,27 @@ if ($WithViewer) {
             --distpath (Join-Path $work "viewer-dist") --workpath (Join-Path $work "viewer-build")
     }
     $viewer = Join-Path $work "viewer-dist\XAE_003_Visor"
-    # Archivos de licencia de los paquetes (dist-info) -> viewers/XAE_003_Visor/licenses/<paquete>
-    Get-ChildItem $site -Directory -Filter "*.dist-info" | ForEach-Object {
-        $pkg = ($_.Name -replace "-[^-]+\.dist-info$", "")
-        $lic = @(Get-ChildItem $_.FullName -Recurse -File | Where-Object { $_.Name -match "^(LICEN[CS]E|COPYING|NOTICE)" })
-        if ($lic.Count -gt 0) {
-            $dst = Join-Path $viewer "licenses\$pkg"
-            New-Item -ItemType Directory -Force $dst | Out-Null
-            $lic | ForEach-Object { Copy-Item $_.FullName $dst }
-        }
+    Copy-DependencyLicenses $site $viewer
+
+    $mapSite = Join-Path $work "site-mapa"
+    $mapLock = "Source_Files/PyWindow/requirements-headless.lock.txt"
+    $mapPipArgs = @("-m", "pip", "install", "--require-hashes", "-r", $mapLock,
+                    "--target", $mapSite, "--disable-pip-version-check")
+    if ($FindLinks) { $mapPipArgs += @("--no-index", "--find-links", $FindLinks) }
+    Remove-Item Env:PYTHONPATH
+    Invoke-Step "Dependencias del servidor del mapa (bloqueo con hashes)" { & $Python @mapPipArgs }
+    $env:PYTHONPATH = "$mapSite;$site"
+    Invoke-Step "Servidor del mapa congelado (PyInstaller onedir)" {
+        & $Python -s -m PyInstaller Source_Files/PyWindow/main.py --name XAE_003_Map --onedir --noconfirm `
+            --icon (Join-Path $root "assets/logo_xae.ico") --exclude-module webview --specpath $work `
+            --distpath (Join-Path $work "map-dist") `
+            --workpath (Join-Path $work "map-build")
     }
+    $map = Join-Path $work "map-dist\XAE_003_Map"
+    Copy-DependencyLicenses $mapSite $map
     Remove-Item Env:PYTHONPATH, Env:PYTHONNOUSERSITE, Env:PYTHONHASHSEED
     $env:BUHO_VIEWER_DIST_DIR = $viewer
+    $env:BUHO_MAP_DIST_DIR = $map
 
     # ISCC no abre rutas de 260 caracteres o más (MAX_PATH) y el visor tiene
     # rutas relativas de más de 100: se comprueba antes de compilar.
@@ -168,7 +190,10 @@ Invoke-Step "Compilar" { cmake --build --preset $Preset }
 if ($sign) {
     # Antes de CPack: el instalador y el ZIP copian los ejecutables ya firmados.
     $exes = @((Join-Path $build "$packageBase.exe"), (Join-Path $build "buho_data.exe"))
-    if ($WithViewer) { $exes += (Join-Path $env:BUHO_VIEWER_DIST_DIR "XAE_003_Visor.exe") }
+    if ($WithViewer) {
+        $exes += (Join-Path $env:BUHO_VIEWER_DIST_DIR "XAE_003_Visor.exe")
+        $exes += (Join-Path $env:BUHO_MAP_DIST_DIR "XAE_003_Map.exe")
+    }
     Write-Host "==> Firmar ejecutables"
     Invoke-Sign $exes
 }

@@ -1,2 +1,3 @@
 # Herramientas de prueba (tools/). Versión observada en el equipo auditado (2026-11-21).
-pyserial==3.5        # solo serial_simulator.py con --port
+# Usado por serial_simulator.py con --port.
+pyserial==3.5 --hash=sha256:c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0

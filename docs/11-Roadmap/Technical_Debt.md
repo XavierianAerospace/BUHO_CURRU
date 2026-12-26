@@ -5,58 +5,49 @@
 > la fuente y se regenera. Estado en la rama `feature/modernizacion`; en `develop` y `main` siguen abiertos
 > todos los hallazgos mientras la rama no se fusione.
 
-De 105 hallazgos, 82 están resueltos en la rama con prueba o verificación; 23 siguen abiertos, parciales o resueltos sin prueba que los cubra.
+De 105 hallazgos, 93 están resueltos en la rama con prueba o verificación; 12 siguen abiertos, parciales o resueltos sin prueba que los cubra.
 
 ## 1. Hallazgos abiertos o parciales
 
-### Alto (8)
+### Alto (6)
 
-| ID | Área | Hallazgo | Estado | Qué falta |
+| ID | Área | Hallazgo | Estado | Avance y pendiente |
 |---|---|---|---|---|
-| ARQ-03 | Arquitectura | El C++ lanza el visor heredado `Source_Py/dist/FRECCIA_XAE.exe` (Leaflet online); el mapa 3D offline Cesium (`PyWindow/main.py`) no está… | Parcial | el mapa 3D está dentro del visor (2/3 de su ventana, con el ángulo de ataque), por decisión del equipo (2026-12-05); la app arranca el servidor del mapa sin ventana y lo detiene con el visor,… |
-| COD-02 | Código | Orden de rotaciones de Euler invertido (`Rx·Ry·Rz` en vez de `Rz·Ry·Rx`): con yaw = 90° el pitch se muestra como roll. | Parcial | ZYX en ambos visores (tolerancia 1e-3). Desde la Etapa 4, módulo Actitud nativo (ADR-0012) con horizonte artificial y convención comprobada; el modelo 3D va en el visor, junto al mapa 3D, por… |
-| SEG-02 | Seguridad | Licenciamiento no resuelto: sin `LICENSE`; Qt Charts/Data Visualization y PyQt6 (GPLv3/comercial), FFmpeg (builds GPL), Cesium (Apache-2.0… | Parcial | licencia decidida, GPL-3.0-or-later (ADR-0010); `LICENSE` en la raíz y en el paquete, página de licencia en el instalador, SBOM con la licencia, `THIRD_PARTY_NOTICES.md` con los textos de Qt, GCC y… |
-| UI-02 | Interfaz | Fallos solo en `qDebug`/consola: ejecutable del mapa ausente, escritura fallida, desconexión serie, TileServer caído. | Parcial | centro de notificaciones con franja, agrupación y reconocimiento; recibe enlace serie, escritura, señal, reproducción, configuración y procesos supervisados. Los fallos internos del visor y del mapa… |
-| DEP-01 | Dependencias | Dependencias de ejecución no declaradas ni empaquetadas: Python 3.13 + PyQt6/WebEngine, pyqtgraph, numpy, trimesh/numpy-stl, Flask,… | Parcial | el paquete lleva la aplicación con sus DLL y el visor congelado con su Python. El servidor del mapa va en el paquete desde el 2026-12-06 (R-194); ffmpeg, Python con Flask, Node.js con TileServer-GL y… |
+| COD-02 | Código | Orden de rotaciones de Euler invertido (`Rx·Ry·Rz` en vez de `Rz·Ry·Rx`): con yaw = 90° el pitch se muestra como roll. | Parcial | ZYX en ambos visores (tolerancia 1e-3). Desde la Etapa 4, módulo Actitud nativo (ADR-0012) con horizonte artificial y convención comprobada; el modelo 3D va en el visor, junto al mapa 3D, por decisión del equipo (2026-12-05, R-172). Falta validar la convención con el computador de vuelo |
+| SEG-02 | Seguridad | Licenciamiento no resuelto: sin `LICENSE`; Qt Charts/Data Visualization y PyQt6 (GPLv3/comercial), FFmpeg (builds GPL), Cesium (Apache-2.0… | Parcial | licencia GPL-3.0-or-later (ADR-0010), avisos de terceros, SBOM, página de licencia del instalador y atribución visible del mapa. Falta la validación jurídica institucional |
+| UI-02 | Interfaz | Fallos solo en `qDebug`/consola: ejecutable del mapa ausente, escritura fallida, desconexión serie, TileServer caído. | Parcial | si OpenGL falla, el visor muestra la misma malla y orientación con QPainter y envía un aviso. Si no puede guardar su registro, mantiene la conexión y avisa. Falta probar la presentación durante una sesión con operadores |
+| DEP-01 | Dependencias | Dependencias de ejecución no declaradas ni empaquetadas: Python 3.13 + PyQt6/WebEngine, pyqtgraph, numpy, trimesh/numpy-stl, Flask,… | Parcial | el paquete con visor incorpora el servidor del mapa, su Python y Waitress. El usuario proporciona el MBTiles; los mapas vectoriales requieren TileServer-GL y el video CLI requiere ffmpeg. Falta verificar el instalador firmado en Smart App Control |
 | GIT-02 | Repositorio | `origin/main` carece del subsistema de video y de 23 commits; `main` local tiene un merge no publicado (`c5bd8d1`); sin tags; la misma rama… | Parcial | tags locales `baseline-2026-11-develop` y `baseline-2026-11-main`, sin publicar. La sincronización de `main` por PR queda pendiente: el usuario pidió no tocar las ramas principales hasta revisar todo |
-| DOC-01 | Documentación | README de una línea (`# Atenea_UI`). | Parcial | README con compilación, ejecución, pruebas, paquetes y estructura; desde la Etapa 7, manual de usuario, de instalación, guía de desarrollo, SAD y SDD. El criterio de aceptación exige que lo valide un… |
-| PRU-01 | Pruebas | Sin pruebas automatizadas (0 tests C++/Python), sin CTest/pytest, sin CI. | Parcial | la Etapa 0 dejó 100 pruebas (72 C++, 28 Python); tras la Etapa 6 pasan en local 362 casos C++, 2 comprobaciones de arquitectura, el autodiagnóstico del ejecutable y 119 pruebas Python. La CI pasa en… |
+| DOC-01 | Documentación | README de una línea (`# Atenea_UI`). | Parcial | README con compilación, ejecución, pruebas, paquetes y estructura; desde la Etapa 7, manual de usuario, de instalación, guía de desarrollo, SAD y SDD. El criterio de aceptación exige que lo valide un integrante nuevo instalando desde cero |
 
-### Medio (11)
+### Medio (4)
 
-| ID | Área | Hallazgo | Estado | Qué falta |
+| ID | Área | Hallazgo | Estado | Avance y pendiente |
 |---|---|---|---|---|
-| ARQ-05 | Arquitectura | Implementaciones paralelas: 3 visores Python, 2 pilas de mapa, 2 `DataCleaner`/`FileHelper`, 2 simuladores, 2 `.spec` de PyInstaller. | Parcial | retirados del árbol, sin referencias y archivados en `archive/legacy-2026-11`: los originales de las herramientas de `tools/`, `client_viewer2.py`, `ventana_extra.py`, `stl_rotator_pyglet.py`,… |
-| COD-04 | Código | Cuatro parsers distintos del mismo formato, sin verificación de conversión. | Parcial | en C++ un solo parser (`TelemetryParser`) y un contrato v1 con pruebas en C++ y Python. Los visores Python siguen leyendo el CSV con su propio parser hasta pasarse a v1 |
-| COD-07 | Código | QSS en línea duplicado y números mágicos (puertos, timeouts, tamaños, umbrales). | Parcial | puertos, rutas, umbrales y plazos en la configuración con esquema. Los estilos QSS en línea y los *design tokens* son de la Etapa 4 |
-| COM-08 | Comunicación | Modo biblioteca FFmpeg: `stimeout` no aplica a UDP (bloqueo sin timeout); punteros `AVPacket*`/`AVCodecParameters*` emitidos por señal solo… | Abierto | — |
-| SEG-04 | Seguridad | WebEngine con acceso de contenido local a URLs remotas, contenido inseguro, portapapeles y ventanas desde JS; Leaflet por CDN sin SRI; UA… | Resuelto en el código | ajustes seguros de WebEngine (solo se mantiene lo que el mapa en línea necesita), sin agente de usuario falso y Leaflet de la CDN con SRI. Desde el 2026-12-05 el visor ya no tiene el mapa 2D ni carga… |
-| SEG-07 | Seguridad | Binario ELF `build/Atenea`, `.obj` y archivos IDE/log versionados con rutas personales (`C:\Users\…`, `/home/…`, Escritorio en… | Parcial | binarios, IDE y logs fuera del índice. Siguen en el historial, que no se reescribe por regla del encargo |
-| SEG-08 | Seguridad | Dependencias sin fijar: sin `requirements`/lock, `tileserver-gl` global sin versión, ffmpeg del sistema, sin SBOM. | Parcial | bloqueos con hashes de los visores, SBOM con el hash de cada archivo y versiones fijadas en el visor congelado; `pip-audit` sin vulnerabilidades conocidas en 63 paquetes Python (2026-12-03) y en el… |
-| UI-07 | Interfaz | Navegación multiventana; funciones en menú hamburguesa; ítem deshabilitado pintado de verde como "pantalla actual"; calibraciones sin… | Parcial | ventana principal con navegación por módulos, cabecera y barra de estado; todo a ≤ 2 clics; «pantalla actual» marcada; calibraciones ocultas tras `ui.showCalibration`. Opcional (`ui.shell`) hasta la… |
-| UI-08 | Interfaz | Tamaños fijos en píxeles y fuentes en px. | Parcial | fuentes en puntos, ningún tamaño fijo de ventana, mínimo 1058×664 lógico. La ventana de inicio quedaba por debajo de su contenido y se recortaba a 125 % (regresión de la Etapa 4, corregida con… |
-| DEP-02 | Dependencias | Instrucciones contradictorias (PyQt5 y PyQt6, pyvista/vtk sin uso en el visor principal; PySide2/PySide6 en prototipos). | Parcial | `requirements.txt` por componente con versiones observadas; desde la Etapa 6, bloqueos con hashes de los dos visores (y del contenedor del mapa) que se instalan con `--require-hashes`. `tools/` y… |
-| DEP-03 | Dependencias | Qt Charts y Qt Data Visualization: el kit Qt 6.10.2 instalado en la máquina auditada no incluye Data Visualization (el proyecto no compila… | Abierto | — |
+| SEG-08 | Seguridad | Dependencias sin fijar: sin `requirements`/lock, `tileserver-gl` global sin versión, ffmpeg del sistema, sin SBOM. | Parcial | dependencias Python bloqueadas con hashes, SBOM y auditoría Python en el flujo de release. Docker exige digests y se probó con imágenes fijadas. Falta auditar el conjunto actual de binarios Qt y MinGW y el CesiumJS del paquete, y revisar los hallazgos de TileServer-GL |
+| REN-02 | Rendimiento | 10 series sin límite y `SeriesAnimations` activas en streaming. | Parcial | memoria y puntos dibujados acotados, refresco agrupado hasta 40 Hz y precarga reducida al seguir datos. Con 120 min acumulados, la vista de 60 s dio 5,5 ms p95. «Máx» dio 16,8 ms p95 en la última repetición. Queda validar TC-PERF-02 con 50 Hz y cuatro cámaras durante dos horas. |
+| UI-07 | Interfaz | Navegación multiventana; funciones en menú hamburguesa; ítem deshabilitado pintado de verde como "pantalla actual"; calibraciones sin… | Parcial | ventana principal con navegación por módulos, cabecera y barra de estado; todo a ≤ 2 clics; «pantalla actual» marcada; calibraciones ocultas tras `ui.showCalibration`. Opcional (`ui.shell`) hasta la prueba con operadores |
+| UI-08 | Interfaz | Tamaños fijos en píxeles y fuentes en px. | Parcial | las gráficas clásicas y los módulos en la ventana principal disponen de desplazamiento cuando su contenido supera el área disponible. Falta la validación con operadores y pantalla a escala 200 % |
 
-### Bajo (4)
+### Bajo (2)
 
-| ID | Área | Hallazgo | Estado | Qué falta |
+| ID | Área | Hallazgo | Estado | Avance y pendiente |
 |---|---|---|---|---|
-| COD-10 | Código | 6 warnings con `-Wall -Wextra`; QObjects con lógica en headers; `SensorData` sin inicializadores por defecto. | Parcial | `-Wall -Wextra` en todos los objetivos con 0 avisos, y `-Werror` en el preset de CI. De lo demás del hallazgo (QObjects con lógica en cabeceras), la de `PiPContainer` (Graph3DWindow.h:36-97) pasó a… |
 | COD-11 | Código | Mezcla español/inglés en identificadores, UI y logs. | Parcial | interfaz, avisos y mapa en español. Siguen en inglés parte del registro técnico y los identificadores mezclados; sin `tr()` |
-| SEG-09 | Seguridad | Se confía en cualquier proceso que escuche en 127.0.0.1:8080/5000. | Parcial | si el puerto 5000 está ocupado (otra copia abierta) la aplicación publica en uno libre, se lo pasa a su visor y avisa; antes el visor mostraba los datos de la otra copia. Sin comprobar la identidad… |
-| SEG-10 | Seguridad | Servidor de desarrollo Werkzeug en ejecución normal (127.0.0.1). | Parcial | el servidor del mapa usa waitress si está instalado (sí en Docker y con `requirements.lock.txt`); si no, el de desarrollo de Flask, con un aviso en `mapa.log`. Solo escucha en 127.0.0.1. Falta que… |
+| SEG-09 | Seguridad | Se confía en cualquier proceso que escuche en 127.0.0.1:8080/5000. | Parcial | el supervisor pasa los puertos v1 y CSV de la propia instancia. El mapa vectorial exige que su proceso TileServer-GL confirme la apertura del puerto antes de consultar su salud por HTTP. Queda validar la identidad del servidor de la página en el visor |
 
 ## 2. Pendiente de validación, por etapa
 
 ### 4. Etapa 1 — corrección de problemas críticos (2026-11-21)
 
 - **Interfaz real:**
+  - UI-03 («solo mapa»), UI-01 (indicadores), UI-04 (botones de recepción tras «Ver antiguos») y UI-10 (confirmación de reinicio) están verificados leyendo el código y con las pruebas de `SensorManager`. Falta la sesión guiada de GUI con el equipo.
+  - REC está cubierto por `tst_app_services` sin ventanas y por las pruebas del escritor. Queda validar con operadores y provocar un fallo de almacenamiento durante la grabación.
 - **Rendimiento con clientes TCP reales y con hardware.**
 
 ### 5. Etapa 2 — reorganización arquitectónica (2026-11-22)
 
-- **Hardware real:** desconexión y reconexión física del USB (COM-05) y adquisición a 200 Hz con el computador de vuelo. Sin un par de puertos virtuales (com0com) tampoco se probó la lectura real de datos (`SerialReader::onReadyRead`).
+- **Hardware real:** quedan pendientes la desconexión y reconexión física del USB (COM-05) y la adquisición a 200 Hz con el computador de vuelo. La prueba posterior con com0com verificó `SerialReader::onReadyRead` para tramas fragmentadas, excesivas y válidas en COM4/COM5. [Resultados de la auditoría](../09-Testing/Test_Results.md#22-auditoría-de-robustez-cobertura-y-rendimiento-2026-12-12).
 - **Interfaz:** el tiempo de cuadro en el equipo real (R-81 es offscreen) y la sesión guiada de GUI con el equipo, también con `ui.shell` y la vista 3D.
 - **Visores con ventana:** el mapa offline con su ventana pywebview y el visor heredado (WebEngine) tras los cambios de SEG-04 no se abrieron: no se abren ventanas en el equipo del usuario sin una sesión guiada. Están probados por código, con `--headless` el mapa y con pruebas de texto el visor. **Después:** el visor con WebEngine y el mapa 3D se abrieron en este equipo y en Windows Sandbox (R-171, R-172); el mapa ya no usa pywebview cuando lo muestra el visor.
 - **Cola hacia la interfaz:** las muestras viajan al hilo de la interfaz por la cola de eventos de Qt, que no está acotada. Si la interfaz se bloquea mucho tiempo, esa cola crece (a 200 Hz, unas 12.000 muestras por minuto). La adquisición y el disco no se ven afectados. No se ha medido el consumo de memoria en ese caso.
@@ -64,7 +55,6 @@ De 105 hallazgos, 82 están resueltos en la rama con prueba o verificación; 23 
 ### 6. Etapa 3 — modernización de datos (2026-11-22)
 
 - **Reglas con datos reales:** los valores por defecto (rangos, tasas, escala mínima de Hampel, 4 satélites) no se han contrastado con sesiones reales de vuelo ni de banco. Con el simulador, que genera valores aleatorios en cada trama, muchas muestras salen con `rate_exceeded`.
-- **CI y Linux:** el reproceso determinista y el validador de esquemas corren en `ctest` y `pytest`, pero la CI de GitHub no se ha ejecutado (rama sin publicar) y TC-REG-02 pide también Linux. **Después:** la CI de GitHub ya pasa en Windows (R-169); Linux: CI en Ubuntu desde el 2026-12-06 (R-180).
 - **Interfaz:** los controles de reproducción y el eje de tiempo de la vista 3D (OpenGL) no se han usado con una persona ni con pantalla; la vista 3D no se prueba offscreen.
 - **Parquet:** no implementado (dependencia nueva, requiere autorización).
 
@@ -74,7 +64,7 @@ De 105 hallazgos, 82 están resueltos en la rama con prueba o verificación; 23 
 - **Cámaras como módulo propio:** siguen dentro de Trayectoria, con el modo foco y el PiP de antes.
 - **Docks y segundo monitor:** no implementados.
 - **i18n (UI-11):** los textos están en español, pero no pasan por `tr()` (1 llamada en `Source_Files`) ni hay archivos `.ts`. **Después:** los botones y diálogos de Qt salen en español con su traducción (R-178); `tr()` y archivos `.ts` siguen sin hacer, y no hacen falta mientras la interfaz sea solo en español.
-- **UI-02 completo:** el visor y el mapa Python no envían sus fallos al centro de notificaciones; solo se ve si su proceso cae.
+- **UI-02:** los avisos del visor y del mapa se procesan en la aplicación (R-205). Falta verificar la presentación de los avisos con operadores.
 - **Calibraciones:** ocultas tras `ui.showCalibration` hasta que exista el protocolo de comandos hacia el firmware.
 - La vista 3D (OpenGL) y el video no se prueban offscreen.
 
@@ -83,14 +73,14 @@ De 105 hallazgos, 82 están resueltos en la rama con prueba o verificación; 23 
 - **Equipo real con pantalla y GPU:** todas las cifras de interfaz son offscreen. RAS-02 (p95 < 16 ms con 50 Hz y 4×30 fps a la vez) no se ha medido con las cámaras dibujándose: el video OpenGL no funciona offscreen.
 - **Vista 3D y video dibujados:** coste de la trayectoria 3D y de la subida de texturas (ahora solo con frame nuevo) sin medir.
 - **Mapa Cesium:** CPU y GPU en reposo y a 10 Hz con el mapa abierto 30 min (Documento 9 §7), sin medir.
-- **ADR-0011:** el buzón está hecho; la evaluación de libav en proceso o de Qt Multimedia (que sí está instalado: `Qt6Multimedia` y el plugin `ffmpegmediaplugin`) y el render moderno (sin `glBegin`) siguen pendientes. COM-08 (modo biblioteca, no compilado) sigue abierto.
+- **ADR-0011:** libav compila y pasa la prueba de video sintético (R-206). El renderizador usa shaders de Qt (R-214). Falta comparar con Qt Multimedia y medir el costo de presentación con las cámaras reales.
 - **REN-09** (tamaño del paquete) pasa a la Etapa 6 (distribución), donde se valida en un equipo limpio.
 
 ### 9. Etapa 6 — distribución (2026-12-02)
 
 - **Docker:** `docker compose up` con las imágenes fijadas por digest (TC-DIST-09); el *healthcheck* de TileServer-GL supone `wget` y `/health` en la imagen. Los servicios sim, bridge, tiles-job y builder del Documento 14 quedan sin crear. **Después:** arrancado con las imágenes fijadas y el *healthcheck* corregido (R-164); siguen sin crear sim, bridge, tiles-job y builder.
 - **Firma Authenticode:** sin certificado; el instalador mostrará la advertencia de SmartScreen. **Después:** firma opcional en el script de paquetes (R-166); falta el certificado. Sin firma no es solo un aviso: Smart App Control bloquea el instalador (R-171).
-- **ffmpeg y mapa offline:** fuera del paquete (licencias y dependencias externas); siguen siendo requisitos del equipo.
+- **ffmpeg y mapas vectoriales:** el video CLI requiere ffmpeg y los mapas vectoriales requieren TileServer-GL. El paquete con visor incorpora el servidor para MBTiles raster (R-204).
 
 ### 10. Etapa 7 — documentación (2026-12-02)
 
@@ -102,20 +92,20 @@ De 105 hallazgos, 82 están resueltos en la rama con prueba o verificación; 23 
 - Validación jurídica de la licencia y de los avisos de terceros (ADR-0010, SEG-02).
 - Firma con un certificado real de la institución (R-166).
 - **Smart App Control** (R-171): sin firma, el instalador no se puede instalar en equipos que lo tengan activado. Falta comprobar con el paquete firmado (R-166) que lo deja pasar: `sandbox_verify.ps1 -Ui` lo dice en `out/sandbox/sac.txt`.
-- La vista 3D de actitud del visor (pyqtgraph) queda en negro con OpenGL por software: `GLError 1282` en `glClearColor` (R-171). Con GPU no se revisó en esta tanda.
+- La vista de actitud recupera la misma malla y los mismos ángulos en modo software al fallar OpenGL (R-212). Queda probar el paquete en Windows Sandbox.
 - Una imagen de TileServer-GL sin las vulnerabilidades de R-165, cuando MapTiler la publique.
 - `release-windows.yml` en GitHub (solo se lanza a mano o con una etiqueta `v*`).
 
 ### 13. Visor: mapa 3D y ángulo de ataque (2026-12-05)
 
-- El ángulo de ataque sin GPU (máquinas virtuales, escritorio remoto, Windows Sandbox): con OpenGL por software Qt y PyOpenGL usan bibliotecas distintas.
-- El paquete lleva el servidor del mapa desde R-194, pero no Python con Flask, TileServer-GL ni el `.mbtiles`: en un equipo de campo hay que instalarlos o indicar `map.url`.
+- Comprobar el modo software de la vista de actitud con Windows Sandbox y escritorio remoto (R-212).
+- El mapa raster se sirve con el proceso autónomo del paquete (R-204). Falta generar y validar un MBTiles regional con los datos escogidos por el equipo.
 - Probar el visor con el computador de vuelo: la convención de ángulos (COD-02) y el ritmo real de la telemetría.
 
 ### 15. Ventana «Trayectoria 3D y cámaras» (2026-12-06)
 
 - El origen es la primera posición válida de la sesión, no un punto de lanzamiento confirmado: si esa primera posición es errónea, todo el recorrido se desplaza.
-- Al cambiar el tamaño de la vista 3D se recalcula el zoom y se pierde el de la rueda del ratón.
+- El cambio de tamaño mantiene el zoom elegido con OpenGL en Windows (R-214). Falta probar la interacción completa con un operador y pantalla.
 
 ### 16. Trayectoria en longitud, latitud y altura, el cohete y la cámara del computador (2026-12-06)
 
@@ -132,5 +122,18 @@ De 105 hallazgos, 82 están resueltos en la rama con prueba o verificación; 23 
 
 - Hardware real: computador de vuelo, desconexión física del USB y las cámaras del cohete.
 - Operadores: sesión de uso con el manual. La hace el equipo.
-- Pantallas pequeñas al 200 %: usar 150 % o menos en 1920×1080.
-- En cada equipo con mapa: instalar `waitress` (`python -m pip install waitress`); sin él se usa el servidor de desarrollo de Flask, solo en 127.0.0.1.
+- Probar el desplazamiento de la interfaz con operadores al 200 % (R-213).
+
+### 20. Cierre de hallazgos de modernización (2026-12-12)
+
+- Validar en campo la escala al 200 %, la estabilidad con pantalla y GPU, y la convención de ángulos con el computador de vuelo.
+- Confirmar el origen de `AltDiff` y las reglas de calidad con el equipo de aviónica y datos reales identificados.
+- Generar el conjunto raster regional de operaciones y revisar su cobertura y atribución.
+- Ejecutar con un certificado institucional el ciclo de actualización desde el instalador con nombre anterior y la prueba de Smart App Control.
+
+### 22. Auditoría de robustez, cobertura y rendimiento (2026-12-12)
+
+- **Fiabilidad de adquisición y grabación:** retirada física de USB, 200 Hz con el computador de vuelo, disco lleno en mitad de REC, desaparición de un volumen y recuperación ante E/S detenida. El cierre y varias acciones interactivas aún utilizan llamadas síncronas hacia adquisición.
+- **Presión prolongada de telemetría en vivo:** medir y acotar las señales pendientes del hilo gráfico cuando la interfaz queda ocupada durante más tiempo que el bloqueo sintético. Verificar que la captura y los consumidores mantienen el orden y el volumen requeridos.
+- **Rendimiento operativo:** completar TC-PERF-02 con 50 Hz y cuatro cámaras a 30 fps durante 2 h en la misma aplicación, p95 < 16 ms y estabilidad de memoria ±5 % tras la primera hora. Medir el consumo de Cesium en un navegador real y el comportamiento del modo «Máx» con pantalla activa.
+- **Cobertura de entorno:** validar la experiencia completa con operadores, hardware de vuelo, cámaras reales e instalador firmado. La compilación y las ejecuciones de esta auditoría se hicieron en Windows; las ejecuciones Linux de otras secciones corresponden a revisiones anteriores.

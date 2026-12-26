@@ -159,6 +159,9 @@ private:
     GeoAxisFormatter* m_lonFormatter = nullptr;   // propiedad del eje
     GeoAxisFormatter* m_latFormatter = nullptr;
     void fitCamera();
+    float m_fitZoom = 100.0f;
+    float m_appliedZoom = 100.0f;
+    float m_userZoom = 1.0f;
     // REN-03 (Etapa 5): trayectoria acotada que se añade por partes, en lugar
     // de reconstruir la serie entera con cada muestra.
     TrajectoryBuffer m_trajectory;

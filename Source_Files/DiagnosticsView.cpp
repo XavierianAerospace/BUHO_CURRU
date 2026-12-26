@@ -118,6 +118,23 @@ DiagnosticsView::DiagnosticsView(WindowManager* windows, ProcessSupervisor* proc
         connect(manager, &SensorManager::linkStateChanged, this, [this](int, const QString& detail) {
             m_linkDetail = detail;
         });
+        connect(manager, &SensorManager::diagnosticsReady, this,
+                [this, manager](quint64 accepted, quint64 discarded, const QString& directory, const QString& error) {
+            QStringList lines;
+            lines << QStringLiteral("Puerto: %1 · %2 baudios · %3").arg(manager->currentPort()).arg(manager->currentBaud())
+                         .arg(linkName(manager->linkState()));
+            if (!m_linkDetail.isEmpty())
+                lines << QStringLiteral("Detalle del enlace: %1").arg(m_linkDetail);
+            lines << QStringLiteral("Recepción: %1%2").arg(m_wm->isReceivingEnabled() ? "activa" : "en pausa",
+                                                          m_wm->modoArchivo() ? " (modo archivo)" : "");
+            lines << QStringLiteral("Líneas aceptadas: %1 · descartadas: %2").arg(accepted).arg(discarded);
+            lines << QStringLiteral("Sesión: %1").arg(directory.isEmpty() ? QStringLiteral("ninguna abierta")
+                                                                          : QDir::toNativeSeparators(directory));
+            if (!error.isEmpty())
+                lines << QStringLiteral("Último error: %1").arg(error);
+            m_acquisition->setText(lines.join('\n'));
+        });
+        m_acquisition->setText(QStringLiteral("Consultando la adquisición…"));
     }
     if (m_processes)
         connect(m_processes, &ProcessSupervisor::stateChanged, this, [this] { refresh(); });
@@ -133,26 +150,10 @@ DiagnosticsView::DiagnosticsView(WindowManager* windows, ProcessSupervisor* proc
 
 void DiagnosticsView::refresh()
 {
-    SensorManager* manager = m_wm->sensorManager();
-    if (manager) {
-        QStringList lines;
-        lines << QStringLiteral("Puerto: %1 · %2 baudios · %3").arg(manager->currentPort()).arg(manager->currentBaud())
-                     .arg(linkName(manager->linkState()));
-        if (!m_linkDetail.isEmpty())
-            lines << QStringLiteral("Detalle del enlace: %1").arg(m_linkDetail);
-        lines << QStringLiteral("Recepción: %1%2").arg(m_wm->isReceivingEnabled() ? "activa" : "en pausa",
-                                                      m_wm->modoArchivo() ? " (modo archivo)" : "");
-        lines << QStringLiteral("Líneas aceptadas: %1 · descartadas: %2").arg(manager->acceptedLines())
-                     .arg(manager->discardedLines());
-        const QString dir = manager->sessionDirectory();
-        lines << QStringLiteral("Sesión: %1").arg(dir.isEmpty() ? QStringLiteral("ninguna abierta") : QDir::toNativeSeparators(dir));
-        const QString error = manager->lastError();
-        if (!error.isEmpty())
-            lines << QStringLiteral("Último error: %1").arg(error);
-        m_acquisition->setText(lines.join('\n'));
-    } else {
+    if (SensorManager* manager = m_wm->sensorManager())
+        manager->requestDiagnostics();
+    else
         m_acquisition->setText("La adquisición no se ha iniciado.");
-    }
     if (m_hasSample)
         m_lastFrame->setText(m_lastSample.serialize());
     const int clients = m_tcpClients ? m_tcpClients() : -1;

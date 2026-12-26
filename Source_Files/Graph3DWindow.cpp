@@ -35,7 +35,6 @@ PiPContainer::PiPContainer(QWidget* parent) : QFrame(parent)
     m_layout = new QHBoxLayout(this);
     m_layout->setContentsMargins(2, 2, 2, 2);
     m_layout->setSpacing(2);
-    setStyleSheet("#pipContainer { background-color: rgba(0, 0, 0, 150); border: 1px solid #555; border-radius: 4px; }");
     setToolTip("Arrastra para mover. Clic derecho para posiciones rápidas.");
     // Si la ventana se achica, el recuadro no se queda fuera de la vista.
     if (parent)
@@ -586,13 +585,18 @@ void Graph3DWindow::resetData()
 
 // La vista 3D escala con el ancho: en una ventana más ancha que alta (la
 // trayectoria a pantalla completa) el suelo quedaba cortado por abajo. Se aleja
-// la cámara en proporción. Al cambiar el tamaño se pierde el zoom de la rueda.
+// la cámara en proporción y se conserva el factor elegido con la rueda.
 void Graph3DWindow::fitCamera()
 {
-    if (!scatterGraph || scatterGraph->width() <= 0)
+    if (!scatterGraph || scatterGraph->width() <= 0 || scatterGraph->height() <= 0)
         return;
+    auto* camera = scatterGraph->scene()->activeCamera();
+    if (!qFuzzyCompare(camera->zoomLevel(), m_appliedZoom))
+        m_userZoom = camera->zoomLevel() / m_fitZoom;
     const double ratio = double(scatterGraph->height()) / scatterGraph->width();
-    scatterGraph->scene()->activeCamera()->setZoomLevel(float(100.0 * std::min(1.0, 1.5 * ratio)));
+    m_fitZoom = float(100.0 * std::min(1.0, 1.5 * ratio));
+    camera->setZoomLevel(m_fitZoom * m_userZoom);
+    m_appliedZoom = camera->zoomLevel();
 }
 
 bool Graph3DWindow::eventFilter(QObject* watched, QEvent* event) {

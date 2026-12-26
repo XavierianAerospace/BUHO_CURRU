@@ -8,6 +8,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QScrollArea>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -53,7 +54,8 @@ Widget::Widget(WindowManager* windows, QWidget* parent)
 
     setWindowTitle("XAE_003_Telemetry - Gráficas 2D");
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
-    auto* grid = new QGridLayout();
+    auto* content = new QWidget();
+    auto* grid = new QGridLayout(content);
     grid->setSpacing(4);
     grid->setContentsMargins(4, 4, 4, 4);
     for (int col = 0; col < 4; ++col) grid->setColumnStretch(col, 1);
@@ -69,7 +71,16 @@ Widget::Widget(WindowManager* windows, QWidget* parent)
         m_topToolbar = new TopToolbar(m_wm, this);
         global->addWidget(m_topToolbar);
     }
-    global->addLayout(grid);
+    if (m_wm->shell()) {
+        global->addWidget(content, 1);
+    } else {
+        auto* scroll = new QScrollArea(this);
+        scroll->setObjectName(QStringLiteral("dashboardScroll"));
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setWidgetResizable(true);
+        scroll->setWidget(content);
+        global->addWidget(scroll, 1);
+    }
 
     buildCharts(grid);
     buildServos(grid);

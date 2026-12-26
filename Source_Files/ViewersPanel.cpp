@@ -22,8 +22,8 @@ const ViewerInfo kViewers[] = {
      "Mapa 3D Cesium (2/3 de la ventana) y modelo 3D de actitud (1/3; carga de .stl). Arranca también el "
      "servidor del mapa. Ejecutable XAE_003_Visor (clave viewer.path)."},
     {"mapa", "Servidor del mapa 3D (Cesium, sin ventana)",
-     "Sirve la página del mapa que muestra el visor y se detiene con él. Necesita Python con Flask, "
-     "TileServer-GL y un .mbtiles (claves map.*). Con map.url se usa ese servidor y no hace falta este."},
+     "Sirve la página del mapa que muestra el visor y se detiene con él. Requiere un archivo .mbtiles. "
+     "Los mapas vectoriales usan TileServer-GL. La opción map.url usa un servidor externo."},
 };
 
 QString stateName(int state)
@@ -84,11 +84,6 @@ ViewersPanel::ViewersPanel(ProcessSupervisor* processes, std::function<QString(c
     m_message = new QLabel(this);
     m_message->setWordWrap(true);
     lay->addWidget(m_message);
-    auto* note = new QLabel("El mapa se abre en su propia ventana. Integrarlo dentro de esta aplicación "
-                            "(teselas raster, mapa embebido) es la fase pendiente de ADR-0005.", this);
-    note->setProperty("role", "muted");
-    note->setWordWrap(true);
-    lay->addWidget(note);
     lay->addStretch();
     if (m_processes)
         connect(m_processes, &ProcessSupervisor::stateChanged, this, [this] { refresh(); });

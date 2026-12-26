@@ -47,29 +47,24 @@ def test_pywindow_viewer_keeps_the_chromium_sandbox():
     assert not re.search(r"^\s*from PyQt6\.QtWebEngine", source, re.MULTILINE)
 
 
-def test_map_server_uses_waitress_when_installed(monkeypatch):
-    """SEG-10: el servidor del mapa usa waitress (WSGI de producción), no el de
-    desarrollo de Werkzeug; sin waitress, el de Flask con un aviso."""
+def test_map_server_requires_waitress(monkeypatch):
+    """SEG-10: se abre un servidor WSGI en loopback o se informa cómo instalarlo."""
     import sys
     import types
+    import pytest
     from conftest import load_function
 
     calls = {}
     fake = types.ModuleType("waitress")
-    fake.serve = lambda app, **kw: calls.update(kw, app=app)
+    fake.create_server = lambda app, **kw: calls.update(kw, app=app)
     monkeypatch.setitem(sys.modules, "waitress", fake)
-    run_flask = load_function(PYWINDOW_VIEWER.parent / "main.py", "run_flask",
-                              {"TILESERVER_HOST": "127.0.0.1", "FLASK_PORT": 5099})
-
-    class App:
-        def run(self, **kw):
-            calls["dev"] = True
-    app = App()
-    run_flask(app)
+    create_server = load_function(PYWINDOW_VIEWER.parent / "main.py", "create_map_server",
+                                  {"MAP_HOST": "127.0.0.1", "FLASK_PORT": 5099})
+    app = object()
+    create_server(app)
     assert calls["app"] is app and calls["host"] == "127.0.0.1" and calls["port"] == 5099
-    assert "dev" not in calls
-
     monkeypatch.setitem(sys.modules, "waitress", None)   # ImportError
     calls.clear()
-    run_flask(app)
-    assert calls == {"dev": True}
+    with pytest.raises(RuntimeError, match="Falta Waitress"):
+        create_server(app)
+    assert not calls

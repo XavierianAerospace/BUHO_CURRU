@@ -111,8 +111,10 @@ QVector<Item> run(const AppConfig& config)
     } else {
         const ExternalViewers::OfflineMap map = ExternalViewers::findOfflineMap(config);
         items << (map.problem.isEmpty()
-                      ? ok("Mapa 3D (servidor)", QStringLiteral("%1 con %2").arg(QDir::toNativeSeparators(map.script),
-                                                                                 QDir::toNativeSeparators(map.python)))
+                      ? ok("Mapa 3D (servidor)", map.executable.isEmpty()
+                                  ? QStringLiteral("%1 con %2").arg(QDir::toNativeSeparators(map.script),
+                                                                   QDir::toNativeSeparators(map.python))
+                                  : QDir::toNativeSeparators(map.executable))
                       : warn("Mapa 3D (servidor)", map.problem));
         const QString mbtiles = ExternalViewers::findMbtiles(config);
         const QFileInfo tiles(mbtiles);

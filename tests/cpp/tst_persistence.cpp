@@ -9,6 +9,7 @@
 #include "infrastructure/storage/TelemetryCsv.h"
 
 #include <QRegularExpression>
+#include <QTemporaryFile>
 #include <QtTest>
 
 #include <cmath>
@@ -28,6 +29,29 @@ class TestPersistence : public QObject
     Q_OBJECT
 
 private slots:
+    void oversizedCsvRowIsDiscardedWithoutAcceptingItsTail()
+    {
+        QTemporaryFile file;
+        QVERIFY(file.open());
+        const QByteArray row = QByteArray::fromStdString(TelemetryCsv::formatSample(sample()));
+        file.write(QByteArray(TelemetryCsv::kSamplesHeader) + '\n');
+        file.write(QByteArray(TelemetryCsv::Reader::kMaxLineBytes * 2, 'x') + row + '\n');
+        file.write(row + '\n');
+        const QString path = file.fileName();
+        file.close();
+
+        TelemetryCsv::Reader reader;
+        QVERIFY(reader.open(path));
+        SensorData data;
+        int chunksLeft = 1;
+        QCOMPARE(reader.nextWithin(data, chunksLeft), TelemetryCsv::Reader::ReadStatus::Yield);
+        QCOMPARE(reader.skippedLines(), 1);
+        QVERIFY(reader.next(data));
+        QCOMPARE(data.latitude, sample().latitude);
+        QVERIFY(!reader.next(data));
+        QCOMPARE(reader.skippedLines(), 1);
+    }
+
     // Una sesión es una carpeta con raw.log y samples.csv bajo <datos>/sessions.
     void sessionFolderLayout()
     {

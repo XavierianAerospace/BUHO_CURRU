@@ -102,7 +102,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
     gifLabel = new QLabel;
     gifLabel->setMinimumHeight(80);
     gifLabel->setAlignment(Qt::AlignCenter);
-    gifLabel->setStyleSheet("background: transparent;");
+    gifLabel->setProperty("role", "startupAnimation");
     QMovie* movie = new QMovie(":/assets/Inicio.gif");
     if (!movie->isValid()) {
         qDebug() << "Error: GIF no válido.";

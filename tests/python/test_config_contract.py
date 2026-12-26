@@ -9,26 +9,20 @@ del usuario (BUHO_CONFIG o %APPDATA%/BUHO_CURRU/config.json).
   - config/defaults.json cumple config/config.schema.json (validador mínimo con
     la biblioteca estándar: tipos, claves obligatorias y desconocidas, límites,
     tamaño de listas);
-  - _topic_port() de ambos visores: variable de entorno > archivo compartido >
+  - Puerto de ambos visores: variable de entorno > archivo compartido >
     valor por defecto de defaults.json; un archivo inválido se ignora.
-
-El visor heredado importa PyQt6/WebEngine: su función se extrae con ast. El mapa
-offline se importa (a nivel de módulo solo usa la biblioteca estándar).
 """
 import copy
+from functools import partial
 import json
-import os
-import sys
-from pathlib import Path
 
 import pytest
 
-from conftest import REPO, import_from_path, load_function
+from conftest import REPO
+from telemetry_wire import topic_port as configured_topic_port
 
 SCHEMA = REPO / "config" / "config.schema.json"
 DEFAULTS = REPO / "config" / "defaults.json"
-LEGACY_VIEWER = REPO / "Source_Py" / "client_viewer.py"
-OFFLINE_MAP = REPO / "Source_Files" / "PyWindow" / "main.py"
 
 PORT_VARIABLES = ("BUHO_TOPIC_PORT", "FRECCIA_TCP_PORT")
 
@@ -111,9 +105,8 @@ def test_the_validator_detects_violations():
 @pytest.fixture(params=["visor heredado", "mapa offline"])
 def topic_port(request):
     if request.param == "visor heredado":
-        namespace = {"os": os, "sys": sys, "json": json, "Path": Path}
-        return load_function(LEGACY_VIEWER, "_topic_port", namespace)
-    return import_from_path("buho_pywindow_main_config", OFFLINE_MAP)._topic_port
+        return configured_topic_port
+    return partial(configured_topic_port, "FRECCIA_TCP_PORT")
 
 
 @pytest.fixture

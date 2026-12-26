@@ -4,7 +4,13 @@ import json
 import socket
 import threading
 import time
+from contextlib import ExitStack, suppress
 from pathlib import Path
+
+if not getattr(sys, "frozen", False):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Source_Files" / "PyWindow"))
+from telemetry_wire import coordinates, decode_message, env_port, iter_lines, topic_port
+from attitude_render import AttitudeOpenGlView, SoftwareAttitudeView
 
 # Qt6
 from PyQt6.QtWidgets import (
@@ -16,7 +22,7 @@ from PyQt6.QtGui import QCloseEvent, QIcon
 
 # Web engine
 from PyQt6.QtWebEngineWidgets import QWebEngineView
-from PyQt6.QtWebEngineCore import QWebEngineSettings
+from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 
 # 3D viewer
 import numpy as np
@@ -34,6 +40,21 @@ try:
     _npstl = npstl_mesh
 except Exception:
     _npstl = None
+
+
+def _report_warning(message):
+    text = " ".join(str(message).split())[:300]
+    if sys.stdout is not None:
+        print(f"BUHO_WARNING {text}", flush=True)
+
+
+class MapPage(QWebEnginePage):
+    def javaScriptConsoleMessage(self, level, message, line_number, source_id):
+        if message.startswith("BUHO_MAP_TILES:"):
+            _report_warning("El mapa 3D no pudo cargar las teselas. Revise el servidor del mapa.")
+        elif message.startswith("BUHO_MAP_RENDER:"):
+            _report_warning("Cesium no pudo iniciar el mapa 3D. Revise la disponibilidad de WebGL.")
+        super().javaScriptConsoleMessage(level, message, line_number, source_id)
 
 def resource_path(relative_path):
     """Obtiene la ruta absoluta para recursos, funciona para desarrollo y para PyInstaller"""
@@ -104,60 +125,6 @@ def _viewer_data_dir():
     return Path(root) / "BUHO_CURRU" / "visor"
 
 
-def _topic_port():
-    """Puerto de la telemetría TCP: el mismo que la aplicación C++ (Etapa 2, COM-09).
-
-    Orden: variable BUHO_TOPIC_PORT; si no, la clave topic.port del archivo de
-    configuración que comparte con la aplicación (BUHO_CONFIG, o
-    %APPDATA%\\BUHO_CURRU\\config.json; en Linux ~/.local/share/BUHO_CURRU);
-    si no, 5000, el valor de config/defaults.json. Un valor no válido se ignora.
-    """
-    for variable in ("BUHO_TOPIC_PORT",):
-        text = os.environ.get(variable, "").strip()
-        if text:
-            try:
-                port = int(text)
-            except ValueError:
-                continue
-            if 1 <= port <= 65535:
-                return port
-    explicit = os.environ.get("BUHO_CONFIG", "").strip()
-    if explicit:
-        path = Path(explicit)
-    elif sys.platform == "win32":
-        path = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "BUHO_CURRU" / "config.json"
-    else:
-        path = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "BUHO_CURRU" / "config.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        port = data.get("topic", {}).get("port") if data.get("version", 1) == 1 else None
-    except (OSError, ValueError, AttributeError):
-        port = None
-    if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535:
-        return port
-    return 5000
-
-
-def _parse_viewer_line(line):
-    """Posición y actitud de una línea del tópico TCP.
-
-    Devuelve ((lat, lon) o None, (roll, pitch, yaw) o None). Un campo vacío
-    significa "sin dato válido" (Etapa 1): no se sustituye por 0.
-    """
-    parts = line.split(',')
-    if len(parts) < 10:
-        return None, None
-    try:
-        gps = (float(parts[0]), float(parts[1]))
-    except ValueError:
-        gps = None
-    try:
-        attitude = (float(parts[7]), float(parts[8]), float(parts[9]))
-    except ValueError:
-        attitude = None
-    return gps, attitude
-
-
 def _exit_without_teardown(code):
     """Termina el proceso con `code` sin el desmontaje de las bibliotecas.
 
@@ -167,8 +134,9 @@ def _exit_without_teardown(code):
     un fallo y lo volvía a abrir al cerrarlo (R-172). Ya no queda nada por guardar
     (los CSV se escriben línea a línea): se vacían las salidas y, en Windows, se
     termina con TerminateProcess, que no envía ese aviso y conserva el código."""
-    sys.stdout.flush()
-    sys.stderr.flush()
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            stream.flush()
     if sys.platform == "win32":
         import ctypes
         kernel32 = ctypes.WinDLL("kernel32")
@@ -184,43 +152,22 @@ def _map_url():
     return os.environ.get("BUHO_MAP_URL", "").strip()
 
 
-def _num(parts, i, cast=float):
-    """Campo i de la trama, o None si falta o está vacío (sin dato, Etapa 1)."""
-    try:
-        text = parts[i].strip()
-        return cast(float(text)) if text else None
-    except (IndexError, ValueError):
-        return None
-
-
-def _map_payload(line):
-    """Datos de una trama para el mapa 3D (window.updateTelemetryFromPython de
-    cesium_app/static/script.js). Sin latitud y longitud válidas, None. Los
-    campos sin dato no se envían."""
-    parts = line.split(",")
-    lat, lon = _num(parts, 0), _num(parts, 1)
-    if lat is None or lon is None:
-        return None
-    payload = {"latitude": lat, "longitude": lon}
-    for key, index, cast in (("satellites", 5, int), ("hdop", 6, float), ("roll", 7, float),
-                             ("pitch", 8, float), ("yaw", 9, float), ("altitude", 14, float)):
-        value = _num(parts, index, cast)
-        if value is not None:
-            payload[key] = value
-    return payload
-
-
 class DataSignals(QObject):
     gps_update = pyqtSignal(float, float)
     map_update = pyqtSignal(object)
+    session_changed = pyqtSignal()
     attitude_update = pyqtSignal(float, float, float)
     status = pyqtSignal(str)
 
 class SensorClientWindow(QWidget):
-    def __init__(self, host="127.0.0.1", port=5000, stl_fixed_path: str = None, map_url: str = None):
+    def __init__(self, host="127.0.0.1", port=5000, stl_fixed_path=None, map_url=None, attitude_only=False):
         super().__init__()
-        self.setWindowTitle("XAE_003_Telemetry - Mapa 3D y ángulo de ataque")
-        self.resize(1200, 720)
+        self.attitude_only = attitude_only
+        self._map_loaded = False
+        self._map_pending = None
+        self.setWindowTitle("XAE_003_Telemetry - Actitud" if attitude_only else
+                            "XAE_003_Telemetry - Mapa 3D y ángulo de ataque")
+        self.resize(640 if attitude_only else 1200, 720)
         self.map_url = map_url if map_url is not None else _map_url()
 
         # CONFIGURAR EL LOGO DE LA VENTANA
@@ -253,6 +200,7 @@ class SensorClientWindow(QWidget):
         self.signals.gps_update.connect(self.on_gps_update)
         self.signals.attitude_update.connect(self.on_attitude_update)
         self.signals.map_update.connect(self.on_map_update)
+        self.signals.session_changed.connect(self._reset_map_session)
         self.signals.status.connect(self.on_status)
 
         # Estado
@@ -261,6 +209,7 @@ class SensorClientWindow(QWidget):
         self.current_roll = 0.0
         self.current_pitch = 0.0
         self.current_yaw = 0.0
+        self._attitude_error_reported = False
 
         # Ruta fija del STL
         self.fixed_stl_path = stl_fixed_path or default_stl_path()
@@ -268,8 +217,8 @@ class SensorClientWindow(QWidget):
         # Configurar UI
         self._setup_ui()
 
-        # Mapa 3D (Cesium)
-        self._init_map()
+        if not self.attitude_only:
+            self._init_map()
 
         # Inicializar escena 3D
         self._init_3d_scene()
@@ -277,7 +226,6 @@ class SensorClientWindow(QWidget):
         # Cargar STL fijo si existe
         if self.fixed_stl_path and os.path.exists(self.fixed_stl_path):
             self.load_stl(self.fixed_stl_path)
-            self.signals.status.emit(f"STL cargado: {Path(self.fixed_stl_path).name}")
         else:
             self.signals.status.emit("STL no encontrado en ruta fija.")
 
@@ -317,17 +265,18 @@ class SensorClientWindow(QWidget):
         # 2/3 mapa, 1/3 ángulo de ataque; el divisor se puede mover.
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
 
-        # Mapa 3D (Cesium) o el motivo por el que no está
-        self.map_view = QWebEngineView()
-        self.map_message = QLabel()
-        self.map_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.map_message.setWordWrap(True)
-        self.map_message.setStyleSheet("background-color: #1e1e1e; color: #d0d0d0; padding: 24px;")
-        self.map_stack = QStackedWidget()
-        self.map_stack.addWidget(self.map_message)
-        self.map_stack.addWidget(self.map_view)
-        self.map_stack.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
-        self.splitter.addWidget(self.map_stack)
+        if not self.attitude_only:
+            # Mapa 3D (Cesium) o el motivo por el que no está
+            self.map_view = QWebEngineView()
+            self.map_message = QLabel()
+            self.map_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.map_message.setWordWrap(True)
+            self.map_message.setStyleSheet("background-color: #1e1e1e; color: #d0d0d0; padding: 24px;")
+            self.map_stack = QStackedWidget()
+            self.map_stack.addWidget(self.map_message)
+            self.map_stack.addWidget(self.map_view)
+            self.map_stack.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+            self.splitter.addWidget(self.map_stack)
 
         # Ángulo de ataque / actitud
         right_panel = QWidget()
@@ -336,30 +285,49 @@ class SensorClientWindow(QWidget):
         title = QLabel("Ángulo de ataque y actitud")
         title.setStyleSheet("font-weight: bold;")
         right_col.addWidget(title)
-        self.view3d = gl.GLViewWidget()
+        self.view3d = AttitudeOpenGlView()
         self.view3d.opts['distance'] = 200
-        self.view3d.setMinimumWidth(200)
         self.view3d.setCameraPosition(distance=200, elevation=30, azimuth=45)
-        right_col.addWidget(self.view3d, stretch=1)
+        self.software_attitude = SoftwareAttitudeView()
+        self.attitude_stack = QStackedWidget()
+        self.attitude_stack.setMinimumWidth(200)
+        self.attitude_stack.addWidget(self.view3d)
+        self.attitude_stack.addWidget(self.software_attitude)
+        self.view3d.renderFailed.connect(self._use_software_attitude, Qt.ConnectionType.QueuedConnection)
+        right_col.addWidget(self.attitude_stack, stretch=1)
         self.lbl_coords = QLabel("Lat: -, Lon: -")
         self.lbl_att = QLabel("Roll: - Pitch: - Yaw: -")
         right_col.addWidget(self.lbl_coords)
         right_col.addWidget(self.lbl_att)
         right_panel.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
         self.splitter.addWidget(right_panel)
-        self.splitter.setStretchFactor(0, 2)
-        self.splitter.setStretchFactor(1, 1)
-        self.splitter.setSizes([2000, 1000])
+        if not self.attitude_only:
+            self.splitter.setStretchFactor(0, 2)
+            self.splitter.setStretchFactor(1, 1)
+            self.splitter.setSizes([2000, 1000])
 
         root.addWidget(self.splitter, stretch=1)
         self.setLayout(root)
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        QTimer.singleShot(0, self._check_attitude_context)
+
+    def _check_attitude_context(self):
+        if self.isVisible() and self.attitude_stack.currentWidget() is self.view3d and not self.view3d.isValid():
+            self._use_software_attitude("No se pudo crear el contexto OpenGL")
+
+    def _use_software_attitude(self, reason):
+        if self.attitude_stack.currentWidget() is self.view3d:
+            self.attitude_stack.setCurrentWidget(self.software_attitude)
+            _report_warning(f"La vista de actitud pasó a renderizado por software. {reason}")
 
     # ------------------------------------------------------------------ mapa 3D
     def _init_map(self):
         """Mapa 3D Cesium servido por el backend del mapa (Source_Files/PyWindow,
         en modo --headless). La aplicación pasa su dirección en BUHO_MAP_URL; si
         no está disponible se explica en su lugar y se reintenta solo."""
+        self.map_view.setPage(MapPage(self.map_view))
         settings = self.map_view.settings()
         # Página http://127.0.0.1 propia: no necesita leer archivos locales ni
         # abrir ventanas, ni el portapapeles (SEG-04).
@@ -369,8 +337,10 @@ class SensorClientWindow(QWidget):
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, False)
         settings.setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanAccessClipboard, False)
         self._map_loaded = False
+        self._map_attempts = 0
         self._map_pending = None
         self.map_view.loadFinished.connect(self._on_map_loaded)
+        self.map_view.renderProcessTerminated.connect(self._on_map_renderer_terminated)
         self._map_retry = QTimer(self)
         self._map_retry.setSingleShot(True)
         self._map_retry.timeout.connect(self._load_map)
@@ -399,15 +369,35 @@ class SensorClientWindow(QWidget):
     def _on_map_loaded(self, ok):
         self._map_loaded = bool(ok)
         if ok:
+            self._map_attempts = 0
             self.map_stack.setCurrentWidget(self.map_view)
         else:
+            self._map_attempts += 1
+            if self._map_attempts == 6:
+                _report_warning("El visor sigue esperando al servidor del mapa 3D. Revise logs\\mapa.log.")
             # El servidor del mapa (TileServer-GL y Flask) tarda unos segundos en arrancar.
             self._show_map_message(f"Esperando el servidor del mapa 3D en {self.map_url}…\n"
                                    "Se reintenta solo. Su registro está en logs\\mapa.log.")
             self._map_retry.start(2000)
 
+    def _on_map_renderer_terminated(self, _status, _code):
+        self._map_loaded = False
+        self._show_map_message("El proceso que dibuja el mapa 3D se detuvo. Se reintentará la carga.")
+        _report_warning("Se detuvo el proceso que dibuja el mapa 3D.")
+        self._map_retry.start(2000)
+
     def on_map_update(self, payload):
-        self._map_pending = payload
+        if self.attitude_only:
+            altitude = payload.get("altitude")
+            suffix = f"{altitude:.2f} m" if altitude is not None else "—"
+            self.lbl_coords.setText(f"Lat: {payload['latitude']:.6f}  Lon: {payload['longitude']:.6f}  Alt: {suffix}")
+        else:
+            self._map_pending = payload
+
+    def _reset_map_session(self):
+        self._map_pending = None
+        if self._map_loaded:
+            self.map_view.page().runJavaScript("window.resetTelemetryFromPython?.();")
 
     def _flush_map(self):
         if not (self._map_loaded and self._map_pending):
@@ -433,7 +423,7 @@ class SensorClientWindow(QWidget):
             self._create_placeholder_cube()
             
         except Exception as e:
-            print(f"Error inicializando escena 3D: {e}")
+            _report_warning(f"No se pudo iniciar la vista de actitud 3D: {e}")
 
     def _add_compass_directions(self):
         """Agrega etiquetas para los puntos cardinales y direcciones verticales"""
@@ -556,6 +546,7 @@ class SensorClientWindow(QWidget):
         self.mesh_item = gl.GLMeshItem(meshdata=meshdata, smooth=False, shader='shaded', 
                                       drawEdges=True, edgeColor=(1,1,1,1))
         self.view3d.addItem(self.mesh_item)
+        self.software_attitude.set_model(verts, faces)
 
     def select_stl(self):
         path, _ = QFileDialog.getOpenFileName(self, "Seleccionar modelo STL", "", "Modelos STL (*.stl);;Todos los archivos (*)")
@@ -568,8 +559,9 @@ class SensorClientWindow(QWidget):
             return False
         try:
             verts, faces = self._load_mesh_vertices_faces(path)
-            if verts is None or faces is None:
-                raise RuntimeError("No se obtuvieron vértices/caras")
+            if (verts is None or faces is None or not len(verts) or not len(faces)
+                    or not np.isfinite(verts).all() or faces.min() < 0 or faces.max() >= len(verts)):
+                raise ValueError("El STL no contiene una malla válida")
             
             # Centrar el modelo
             center = verts.mean(axis=0)
@@ -590,10 +582,13 @@ class SensorClientWindow(QWidget):
             self.mesh_item = gl.GLMeshItem(meshdata=meshdata, smooth=True, shader='shaded', 
                                           drawEdges=True, edgeColor=(0.2,0.2,0.2,1))
             self.view3d.addItem(self.mesh_item)
+            self.software_attitude.set_model(verts, faces)
+            self.on_attitude_update(self.current_roll, self.current_pitch, self.current_yaw)
             self.signals.status.emit(f"STL cargado: {Path(path).name}")
             return True
         except Exception as e:
             self.signals.status.emit(f"Error cargando STL: {e}")
+            _report_warning(f"No se pudo cargar el modelo STL: {e}")
             return False
 
     def _load_mesh_vertices_faces(self, path):
@@ -666,84 +661,81 @@ class SensorClientWindow(QWidget):
             self.mesh_item.rotate(yaw, 0, 0, 1, local=True)
             self.mesh_item.rotate(pitch, 0, 1, 0, local=True)
             self.mesh_item.rotate(roll, 1, 0, 0, local=True)
+            self.software_attitude.set_transform(self.mesh_item.transform())
             
         except Exception as e:
-            print("Error aplicando rotación:", e)
+            if not self._attitude_error_reported:
+                self._attitude_error_reported = True
+                _report_warning(f"No se pudo actualizar la actitud: {e}")
 
     def _client_worker(self, host, port):
-        """Cliente del tópico TCP de telemetría (Etapa 1: COM-01, COM-02, DAT-12).
-
-        - Reensambla las líneas aunque una trama llegue partida entre lecturas
-          TCP (antes cada recv() se partía por separado y se emitían registros
-          corruptos, p. ej. lat=34567.0).
-        - Se reconecta cada segundo si el emisor no está o se reinicia.
-        - Guarda lo recibido en la carpeta de datos del usuario.
-        """
+        """Recibe v1 o CSV y mantiene las trazas aunque cambie el emisor."""
         self.signals.status.emit("conectando...")
-
-        lines_file = parsed_file = None
         data_dir = _viewer_data_dir()
-        try:
-            data_dir.mkdir(parents=True, exist_ok=True)
-            lines_path = data_dir / "visor_lineas_tcp.csv"
-            parsed_path = data_dir / "visor_posicion_actitud.csv"
-            new_lines, new_parsed = not lines_path.exists(), not parsed_path.exists()
-            lines_file = open(lines_path, "a", encoding="utf-8", buffering=1)
-            parsed_file = open(parsed_path, "a", encoding="utf-8", buffering=1)
-            if new_lines:
-                lines_file.write("linea_tcp\n")
-            if new_parsed:
-                parsed_file.write("lat,lon,roll,pitch,yaw\n")
-        except OSError as e:
-            print(f"Aviso: no se pueden guardar los CSV del visor en {data_dir}: {e}")
+        writers = {}
+        disabled = set()
+        session = None
+        with ExitStack() as output:
 
-        def handle(line):
-            if lines_file:
-                lines_file.write(line + "\n")
-            gps, attitude = _parse_viewer_line(line)
-            if gps is None and attitude is None:
-                return
-            if parsed_file:
-                lat, lon = gps if gps else ("", "")
-                roll, pitch, yaw = attitude if attitude else ("", "", "")
-                parsed_file.write(f"{lat},{lon},{roll},{pitch},{yaw}\n")
-            if gps:
-                self.signals.gps_update.emit(*gps)
-                payload = _map_payload(line)
-                if payload:
-                    self.signals.map_update.emit(payload)
-            if attitude:
-                self.signals.attitude_update.emit(*attitude)
+            def save(name, line, header=None):
+                if name in disabled:
+                    return
+                try:
+                    if name not in writers:
+                        data_dir.mkdir(parents=True, exist_ok=True)
+                        path = data_dir / name
+                        empty = not path.exists() or path.stat().st_size == 0
+                        writer = output.enter_context(path.open("a", encoding="utf-8", buffering=1))
+                        writers[name] = writer
+                        if empty and header:
+                            writer.write(header + "\n")
+                    writers[name].write(line + "\n")
+                except OSError as exc:
+                    disabled.add(name)
+                    writer = writers.pop(name, None)
+                    if writer is not None:
+                        with suppress(OSError):
+                            writer.close()
+                    _report_warning(f"No se puede guardar {name}: {exc}")
 
-        while True:
-            try:
-                with socket.create_connection((host, port), timeout=5.0) as s:
-                    s.settimeout(None)
-                    self.signals.status.emit(f"Conectado a {host}:{port}")
-                    buffer = b""
-                    while True:
-                        data = s.recv(4096)
-                        if not data:
-                            break
-                        buffer += data
-                        while b"\n" in buffer:
-                            raw, buffer = buffer.split(b"\n", 1)
-                            line = raw.decode("utf-8", errors="replace").strip()
-                            if line:
-                                handle(line)
-                        if len(buffer) > 65536:   # datos sin fin de línea: se descartan
-                            buffer = b""
-                self.signals.status.emit("Conexión cerrada; reintentando...")
-            except OSError as e:
-                self.signals.status.emit(f"Sin conexión ({e}); reintentando...")
-            time.sleep(1.0)
+            while True:
+                try:
+                    with socket.create_connection((host, port), timeout=5.0) as connection:
+                        connection.settimeout(None)
+                        self.signals.status.emit(f"Conectado a {host}:{port}")
+                        for line in iter_lines(connection):
+                            if line.startswith("{"):
+                                save("visor_tcp_v1.jsonl", line)
+                            else:
+                                save("visor_lineas_tcp.csv", line, "linea_tcp")
+                            kind, payload = decode_message(line)
+                            if kind == "session_started" and payload != session:
+                                session = payload
+                                self.signals.session_changed.emit()
+                            if kind != "telemetry":
+                                continue
+                            gps = coordinates(payload, "latitude", "longitude")
+                            attitude = coordinates(payload, "roll", "pitch", "yaw")
+                            if gps or attitude:
+                                values = (*(gps or ("", "")), *(attitude or ("", "", "")))
+                                save("visor_posicion_actitud.csv", ",".join(map(str, values)), "lat,lon,roll,pitch,yaw")
+                            if gps:
+                                self.signals.gps_update.emit(*gps)
+                                self.signals.map_update.emit(payload)
+                            if attitude:
+                                self.signals.attitude_update.emit(*attitude)
+                    self.signals.status.emit("Conexión cerrada; reintentando...")
+                except OSError as exc:
+                    self.signals.status.emit(f"Sin conexión ({exc}); reintentando...")
+                time.sleep(1.0)
 
     def closeEvent(self, ev: QCloseEvent):
-        self._map_flush.stop()
-        self._map_retry.stop()
+        if not self.attitude_only:
+            self._map_flush.stop()
+            self._map_retry.stop()
         super().closeEvent(ev)
 
-if __name__ == "__main__":
+def main(attitude_only=False):
     # El mapa 3D (WebEngine, que dibuja con Qt Quick) y la vista de actitud
     # (QOpenGLWidget de pyqtgraph) comparten ventana: los dos tienen que usar
     # OpenGL. En Windows Qt Quick usa Direct3D por defecto y entonces la vista 3D
@@ -772,21 +764,28 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"DEBUG: Error cargando logo de aplicación: {e}")
     
-    # Mismo puerto que la aplicación C++ (_topic_port: BUHO_TOPIC_PORT o la
-    # configuración compartida); los argumentos de línea de comandos tienen prioridad.
+    # La aplicación pasa el puerto v1 de su propia instancia. Los argumentos
+    # y el puerto CSV siguen disponibles para la ejecución manual.
     host = "127.0.0.1"
-    port = _topic_port()
+    port = topic_port()
     if len(sys.argv) >= 2:
         host = sys.argv[1]
     if len(sys.argv) >= 3:
         port = int(sys.argv[2])
+    port = env_port("BUHO_VIEWER_V1_PORT") or port
     map_url = sys.argv[3] if len(sys.argv) >= 4 else None   # si no, BUHO_MAP_URL
 
-    win = SensorClientWindow(host=host, port=port, stl_fixed_path=None, map_url=map_url)
+    win = SensorClientWindow(host=host, port=port, map_url=map_url, attitude_only=attitude_only)
     win.show()
     
     # Forzar la actualización del icono
     app.processEvents()
     
     code = app.exec()
+    if attitude_only:
+        return code
     _exit_without_teardown(code)
+
+
+if __name__ == "__main__":
+    main()

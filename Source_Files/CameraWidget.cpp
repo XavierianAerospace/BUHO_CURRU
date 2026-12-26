@@ -2,8 +2,8 @@
 #include <QPainter>
 #include <QStyle>
 #include <QDateTime>
+#include <QOpenGLContext>
 #include <QPixmap>
-#include <cstring>
 
 CameraWidget::CameraWidget(const QString& cameraName, QWidget* parent)
     : QWidget(parent), m_cameraName(cameraName), m_connectionLost(true) {
@@ -57,7 +57,7 @@ void CameraWidget::setupUI() {
 
     m_overlayLabel = new QLabel("✖ SIN VIDEO", m_videoRenderer);   // UI-11: antes en inglés
     m_overlayLabel->setAlignment(Qt::AlignCenter);
-    m_overlayLabel->setStyleSheet("background-color: rgba(248, 81, 73, 70); color: white; font-size: 15pt; font-weight: bold; border: 2px solid #F85149;");
+    m_overlayLabel->setProperty("role", "videoOverlay");
     m_overlayLabel->setVisible(false);
     // El aviso cubre siempre la imagen, también cuando cambia de tamaño sin que
     // cambie la tarjeta (al pasar a miniatura cambian los márgenes).
@@ -147,15 +147,12 @@ void CameraWidget::setConnectionStatus(bool connected) {
 }
 
 void CameraWidget::setCompactMode(bool compact) {
-    if (compact) {
-        m_telemetryFrame->hide();
-        layout()->setContentsMargins(0, 0, 0, 0);
-        m_overlayLabel->setStyleSheet("background-color: rgba(248, 81, 73, 70); color: white; font-size: 9pt; font-weight: bold; border: 1px solid #F85149;");
-    } else {
-        m_telemetryFrame->show();
-        layout()->setContentsMargins(5, 5, 5, 5);
-        m_overlayLabel->setStyleSheet("background-color: rgba(248, 81, 73, 70); color: white; font-size: 15pt; font-weight: bold; border: 2px solid #F85149;");
-    }
+    m_telemetryFrame->setVisible(!compact);
+    const int margin = compact ? 0 : 5;
+    layout()->setContentsMargins(margin, margin, margin, margin);
+    m_overlayLabel->setProperty("compact", compact);
+    m_overlayLabel->style()->unpolish(m_overlayLabel);
+    m_overlayLabel->style()->polish(m_overlayLabel);
 }
 
 void CameraWidget::handleTimeout() {
@@ -178,46 +175,48 @@ void CameraWidget::handleTimeout() {
 // === VideoRenderer Implementation ===
 
 CameraWidget::VideoRenderer::VideoRenderer(QWidget* parent)
-    : QOpenGLWidget(parent), m_texture(0), m_hasFrame(false) {
+    : QOpenGLWidget(parent) {
+}
+
+CameraWidget::VideoRenderer::~VideoRenderer() {
+    if (context())
+        disconnect(context(), &QOpenGLContext::aboutToBeDestroyed, this, &VideoRenderer::cleanupGL);
+    cleanupGL();
 }
 
 void CameraWidget::VideoRenderer::updateFrame(const QImage& frame) {
-    QImage rgbFrame = frame.convertToFormat(QImage::Format_RGB888);
-
-    if (rgbFrame.bytesPerLine() != rgbFrame.width() * 3) {
-        QImage packedFrame(rgbFrame.width(), rgbFrame.height(), QImage::Format_RGB888);
-        const int packedLineSize = packedFrame.width() * 3;
-        for (int y = 0; y < rgbFrame.height(); ++y) {
-            std::memcpy(packedFrame.scanLine(y), rgbFrame.constScanLine(y), packedLineSize);
-        }
-        rgbFrame = packedFrame;
-    }
-
-    m_currentFrame = rgbFrame;
-    m_hasFrame = true;
+    m_currentFrame = frame.convertToFormat(QImage::Format_RGB888);
     m_frameChanged = true;
     update();
 }
 
 void CameraWidget::VideoRenderer::initializeGL() {
     initializeOpenGLFunctions();
+    connect(context(), &QOpenGLContext::aboutToBeDestroyed, this, &VideoRenderer::cleanupGL, Qt::DirectConnection);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glEnable(GL_TEXTURE_2D);
+    if (!m_blitter.create()) {
+        qWarning("Video: no se pudo iniciar el renderizador de texturas");
+        return;
+    }
     glGenTextures(1, &m_texture);
     glBindTexture(GL_TEXTURE_2D, m_texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
 void CameraWidget::VideoRenderer::paintGL() {
     glClear(GL_COLOR_BUFFER_BIT);
-    if (!m_hasFrame) return;
+    if (!m_texture || m_currentFrame.isNull())
+        return;
 
     glBindTexture(GL_TEXTURE_2D, m_texture);
     // REN-05: la textura se sube solo con un frame nuevo (antes, en cada repintado,
     // también al mover el ratón o redimensionar), y se reutiliza si no cambia de tamaño.
     if (m_frameChanged) {
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        // QImage alinea las filas RGB888 a cuatro bytes, también con ancho impar.
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         if (m_currentFrame.size() != m_textureSize) {
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, m_currentFrame.width(), m_currentFrame.height(), 0, GL_RGB,
                          GL_UNSIGNED_BYTE, m_currentFrame.constBits());
@@ -229,14 +228,21 @@ void CameraWidget::VideoRenderer::paintGL() {
         m_frameChanged = false;
     }
 
-    glBegin(GL_QUADS);
-    glTexCoord2f(0, 1); glVertex2f(-1, -1);
-    glTexCoord2f(1, 1); glVertex2f(1, -1);
-    glTexCoord2f(1, 0); glVertex2f(1, 1);
-    glTexCoord2f(0, 0); glVertex2f(-1, 1);
-    glEnd();
+    const QRect viewport(QPoint(), size() * devicePixelRatioF());
+    m_blitter.bind();
+    m_blitter.blit(m_texture, QOpenGLTextureBlitter::targetTransform(viewport, viewport),
+                   QOpenGLTextureBlitter::OriginTopLeft);
+    m_blitter.release();
 }
 
-void CameraWidget::VideoRenderer::resizeGL(int w, int h) {
-    glViewport(0, 0, w, h);
+void CameraWidget::VideoRenderer::cleanupGL() {
+    if (!m_texture && !m_blitter.isCreated())
+        return;
+    makeCurrent();
+    glDeleteTextures(1, &m_texture);
+    m_blitter.destroy();
+    doneCurrent();
+    m_texture = 0;
+    m_textureSize = {};
+    m_frameChanged = true;
 }
