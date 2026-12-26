@@ -5,6 +5,9 @@ window.CESIUM_BASE_URL = "/static/Cesium/";
 
 const TILESERVER_BASE_URL =
     window.FRECCIA_TILESERVER_BASE_URL || "http://127.0.0.1:8080/styles/basic-preview";
+// Idioma: el visor añade ?lang=en a la dirección (ui.language de la aplicación).
+const ENGLISH = new URLSearchParams(window.location ? window.location.search : "").get("lang") === "en";
+const tr = (spanish, english) => (ENGLISH ? english : spanish);
 const rasterMaxZoom = window.BUHO_RASTER_MAX_ZOOM;
 
 let viewer = null;
@@ -113,8 +116,9 @@ function onTileError(error) {
     tileErrors += 1;
     if (tileErrors === 1) {
         if (rasterMaxZoom == null) {
-            showMapProblem("✖ Sin teselas del mapa: no responde " + TILESERVER_BASE_URL
-                + ". Compruebe que TileServer-GL está en marcha y que el archivo .mbtiles existe (README_MAPA).");
+            showMapProblem(tr("✖ Sin teselas del mapa: no responde ", "✖ No map tiles: no answer from ") + TILESERVER_BASE_URL
+                + tr(". Compruebe que TileServer-GL está en marcha y que el archivo .mbtiles existe (README_MAPA).",
+                    ". Check that TileServer-GL is running and that the .mbtiles file exists (README_MAPA)."));
         }
         console.error(rasterMaxZoom == null ? "BUHO_MAP_TILES:" : "Tesela raster no disponible:",
             error && error.message);
@@ -162,13 +166,13 @@ function buildLabel(payload) {
 
 function buildDescription(payload) {
     return `
-        <b>Latitud:</b> ${formatFixed(payload.latitude, 6, "°")}<br/>
-        <b>Longitud:</b> ${formatFixed(payload.longitude, 6, "°")}<br/>
-        <b>Altura:</b> ${formatFixed(payload.altitude, 2, " m")}<br/>
+        <b>${tr("Latitud", "Latitude")}:</b> ${formatFixed(payload.latitude, 6, "°")}<br/>
+        <b>${tr("Longitud", "Longitude")}:</b> ${formatFixed(payload.longitude, 6, "°")}<br/>
+        <b>${tr("Altura", "Height")}:</b> ${formatFixed(payload.altitude, 2, " m")}<br/>
         <b>Roll:</b> ${formatFixed(payload.roll, 2, "°")}<br/>
         <b>Pitch:</b> ${formatFixed(payload.pitch, 2, "°")}<br/>
         <b>Yaw:</b> ${formatFixed(payload.yaw, 2, "°")}<br/>
-        <b>Satélites:</b> ${formatFixed(payload.satellites, 0)}<br/>
+        <b>${tr("Satélites", "Satellites")}:</b> ${formatFixed(payload.satellites, 0)}<br/>
         <b>HDOP:</b> ${formatFixed(payload.hdop, 2)}
     `;
 }
@@ -197,7 +201,7 @@ function ensureRocketEntity() {
             material: Cesium.Color.CYAN.withAlpha(0.65)
         },
         label: {
-            text: "Esperando telemetria...",
+            text: tr("Esperando telemetría…", "Waiting for telemetry…"),
             font: "14px sans-serif",
             fillColor: Cesium.Color.WHITE,
             outlineColor: Cesium.Color.BLACK,
@@ -207,7 +211,7 @@ function ensureRocketEntity() {
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             pixelOffset: new Cesium.Cartesian2(0, -18)
         },
-        description: "Esperando telemetria..."
+        description: tr("Esperando telemetría…", "Waiting for telemetry…")
     });
 }
 
@@ -319,16 +323,16 @@ function applyFlight(flight) {
     if (!viewer || !flight) {
         return;
     }
-    markerAt("pad", flight.pad, "Rampa", Cesium.Color.WHITE);
-    markerAt("last", flight.phase === "landed" ? flight.last_position : null, "En tierra", Cesium.Color.LIME);
-    const landing = markerAt("landing", flight.landing, "Caída estimada", Cesium.Color.ORANGE);
+    markerAt("pad", flight.pad, tr("Rampa", "Pad"), Cesium.Color.WHITE);
+    markerAt("last", flight.phase === "landed" ? flight.last_position : null, tr("En tierra", "Landed"), Cesium.Color.LIME);
+    const landing = markerAt("landing", flight.landing, tr("Caída estimada", "Estimated landing"), Cesium.Color.ORANGE);
     if (landing) {
         landing.ellipse = {
             semiMajorAxis: flight.landing.radius_m,
             semiMinorAxis: flight.landing.radius_m,
             material: Cesium.Color.ORANGE.withAlpha(0.25)
         };
-        landing.label.text = `Caída estimada (± ${formatFixed(flight.landing.radius_m, 0, " m")})`;
+        landing.label.text = `${tr("Caída estimada", "Estimated landing")} (± ${formatFixed(flight.landing.radius_m, 0, " m")})`;
     }
     requestRender();
 }
@@ -402,5 +406,5 @@ try {
     console.log("Cesium map ready.");
 } catch (error) {
     console.error("BUHO_MAP_RENDER: Cesium startup failed:", error);
-    showMapProblem("Error del mapa: " + error.message);
+    showMapProblem(tr("Error del mapa: ", "Map error: ") + error.message);
 }

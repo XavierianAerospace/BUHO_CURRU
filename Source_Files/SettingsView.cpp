@@ -80,10 +80,14 @@ SettingsView::SettingsView(WindowManager* windows, QWidget* parent) : QWidget(pa
     m_theme = new QComboBox(session);
     m_theme->addItem(QCoreApplication::translate("SettingsView", "Oscuro (estación de tierra)"), "dark");
     m_theme->addItem(QCoreApplication::translate("SettingsView", "Claro"), "light");
+    m_language = new QComboBox(session);
+    m_language->addItem(QStringLiteral("Español"), "es");
+    m_language->addItem(QStringLiteral("English"), "en");
     m_shell = new QCheckBox(QCoreApplication::translate("SettingsView", "Ventana principal con módulos (ui.shell) *"), session);
     m_calibration = new QCheckBox(QCoreApplication::translate("SettingsView", "Mostrar «Calibrar» en los menús (sin efecto todavía) *"), session);
     uf->addRow(QCoreApplication::translate("SettingsView", "Operador:"), m_operator);
     uf->addRow(QCoreApplication::translate("SettingsView", "Tema:"), m_theme);
+    uf->addRow(tr("Idioma: *"), m_language);
     uf->addRow(m_shell);
     uf->addRow(m_calibration);
     lay->addWidget(session);
@@ -97,11 +101,11 @@ SettingsView::SettingsView(WindowManager* windows, QWidget* parent) : QWidget(pa
     m_critMax = hpaBox(alerts);
     auto* warnRow = new QHBoxLayout();
     warnRow->addWidget(m_warnMin);
-    warnRow->addWidget(new QLabel("a", alerts));
+    warnRow->addWidget(new QLabel(tr("a"), alerts));
     warnRow->addWidget(m_warnMax);
     auto* critRow = new QHBoxLayout();
     critRow->addWidget(m_critMin);
-    critRow->addWidget(new QLabel("a", alerts));
+    critRow->addWidget(new QLabel(tr("a"), alerts));
     critRow->addWidget(m_critMax);
     af->addRow(QCoreApplication::translate("SettingsView", "Normal (fuera: aviso):"), warnRow);
     af->addRow(QCoreApplication::translate("SettingsView", "Fuera de este rango, crítico:"), critRow);
@@ -161,6 +165,7 @@ void SettingsView::load()
     m_baud->setCurrentIndex(std::max(0, m_baud->findData(baud)));
     m_operator->setText(c.sessionOperator());
     m_theme->setCurrentIndex(std::max(0, m_theme->findData(Theme::modeName(m_wm->themeMode()))));
+    m_language->setCurrentIndex(std::max(0, m_language->findData(c.uiLanguage())));
     m_shell->setChecked(c.shellEnabled());
     m_calibration->setChecked(c.showCalibration());
     m_warnMin->setValue(c.pressureWarn().first);
@@ -182,6 +187,7 @@ QJsonObject SettingsView::changedValues() const
     };
     put("session.operator", m_operator->text().trimmed());
     put("ui.theme", m_theme->currentData().toString());
+    put("ui.language", m_language->currentData().toString());
     put("ui.shell", m_shell->isChecked());
     put("ui.showCalibration", m_calibration->isChecked());
     put("alerts.pressure.warn", QJsonArray{m_warnMin->value(), m_warnMax->value()});

@@ -20,6 +20,7 @@ find_package(Qt6 REQUIRED COMPONENTS
     Network
     OpenGL
     OpenGLWidgets
+    LinguistTools
 )
 
 # Avisos del compilador (COD-10). En la CI se tratan como errores
@@ -163,6 +164,10 @@ buho_enable_warnings(XAE_003_Telemetry)
 # Iconos y GIF compilados en el ejecutable (ARQ-08): ":/assets/...".
 qt_add_resources(BUHO_APP_RESOURCES resources.qrc)
 target_sources(XAE_003_Telemetry PRIVATE ${BUHO_APP_RESOURCES})
+
+# Interfaz en inglés (ui.language=en). Tras cambiar textos: tools/update_translations.py.
+qt_add_lrelease(TS_FILES translations/xae003_en.ts QM_FILES_OUTPUT_VARIABLE BUHO_QM)
+qt_add_resources(XAE_003_Telemetry buho_i18n PREFIX "/i18n" BASE ${CMAKE_CURRENT_BINARY_DIR} FILES ${BUHO_QM})
 
 configure_file(
     ${CMAKE_SOURCE_DIR}/assets/logo_xae.png

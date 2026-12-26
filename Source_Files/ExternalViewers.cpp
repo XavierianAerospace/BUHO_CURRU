@@ -5,6 +5,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
+#include <QLocale>
 #include <QHostAddress>
 #include <QStandardPaths>
 #include <QTcpServer>
@@ -151,6 +152,7 @@ ProcessSupervisor::Spec legacyViewerSpec(const QString& program, const QString& 
     // trabajo de la aplicación: el visor busca su modelo STL relativo a él (ARQ-04).
     spec.arguments = {host, QString::number(topicPort)};
     spec.environment.insert(QStringLiteral("BUHO_TOPIC_PORT"), QString::number(topicPort));
+    spec.environment.insert(QStringLiteral("BUHO_UI_LANGUAGE"), QLocale().language() == QLocale::English ? "en" : "es");
     if (topicV1Port)
         spec.environment.insert(QStringLiteral("BUHO_VIEWER_V1_PORT"), QString::number(topicV1Port));
     else

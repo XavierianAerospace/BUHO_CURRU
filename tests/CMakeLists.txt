@@ -314,6 +314,9 @@ buho_add_qtest(tst_flight_app
         ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
     LIBS buho_app)
 target_include_directories(tst_flight_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+# La traducción compilada (CMakeLists.txt principal, qt_add_lrelease).
+target_compile_definitions(tst_flight_app PRIVATE BUHO_ENGLISH_QM="${BUHO_QM}")
+add_dependencies(tst_flight_app XAE_003_Telemetry)
 if(WIN32)
     set_tests_properties(tst_flight_app PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=${BUHO_SYSTEM_FONTS}")

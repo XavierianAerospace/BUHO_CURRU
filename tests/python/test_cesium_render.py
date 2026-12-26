@@ -91,7 +91,7 @@ const document = {
   createElement: tag => ({ tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }),
 };
 const window = {};
-const context = { window, performance: { now: () => ms },
+const context = { window, URLSearchParams, performance: { now: () => ms },
   setTimeout: fn => { timers.once.push(fn); return timers.once.length; }, clearTimeout: id => { timers.once[id - 1] = null; },
   setInterval: (fn, every) => { timers.every.push({ fn, every }); }, Cesium, console: { log() {}, error: (...a) => errors.push(a.map(String).join(" ")) }, document };
 vm.createContext(context);

@@ -60,7 +60,7 @@ class ViewerHarness:
 
         self.warnings = Recorder()
         namespace = {"socket": socket, "Path": Path, "os": os, "sys": sys, "ExitStack": ExitStack,
-                     "suppress": suppress, "coordinates": coordinates, "decode_message": decode_message,
+                     "suppress": suppress, "_t": lambda spanish, english: spanish, "coordinates": coordinates, "decode_message": decode_message,
                      "iter_lines": iter_lines, "_report_warning": self.warnings.emit,
                      "time": SimpleNamespace(sleep=fake_sleep)}
         worker, self.data_dir_fn = load_functions(SOURCE, ["_client_worker", "_viewer_data_dir"], namespace)

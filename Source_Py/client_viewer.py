@@ -42,6 +42,11 @@ except Exception:
     _npstl = None
 
 
+def _t(spanish, english):
+    """Texto en el idioma de la interfaz: la aplicación pasa BUHO_UI_LANGUAGE."""
+    return english if os.environ.get("BUHO_UI_LANGUAGE") == "en" else spanish
+
+
 def _report_warning(message):
     text = " ".join(str(message).split())[:300]
     if sys.stdout is not None:
@@ -51,9 +56,11 @@ def _report_warning(message):
 class MapPage(QWebEnginePage):
     def javaScriptConsoleMessage(self, level, message, line_number, source_id):
         if message.startswith("BUHO_MAP_TILES:"):
-            _report_warning("El mapa 3D no pudo cargar las teselas. Revise el servidor del mapa.")
+            _report_warning(_t("El mapa 3D no pudo cargar las teselas. Revise el servidor del mapa.",
+                               "The 3D map could not load its tiles. Check the map server."))
         elif message.startswith("BUHO_MAP_RENDER:"):
-            _report_warning("Cesium no pudo iniciar el mapa 3D. Revise la disponibilidad de WebGL.")
+            _report_warning(_t("Cesium no pudo iniciar el mapa 3D. Revise la disponibilidad de WebGL.",
+                               "Cesium could not start the 3D map. Check that WebGL is available."))
         super().javaScriptConsoleMessage(level, message, line_number, source_id)
 
 def resource_path(relative_path):
@@ -167,8 +174,8 @@ class SensorClientWindow(QWidget):
         self._map_loaded = False
         self._map_pending = None
         self._flight_pending = None
-        self.setWindowTitle("XAE_003_Telemetry - Actitud" if attitude_only else
-                            "XAE_003_Telemetry - Mapa 3D y ángulo de ataque")
+        self.setWindowTitle(_t("XAE_003_Telemetry - Actitud", "XAE_003_Telemetry - Attitude") if attitude_only else
+                            _t("XAE_003_Telemetry - Mapa 3D y ángulo de ataque", "XAE_003_Telemetry - 3D map and angle of attack"))
         self.resize(640 if attitude_only else 1200, 720)
         self.map_url = map_url if map_url is not None else _map_url()
 
@@ -230,7 +237,7 @@ class SensorClientWindow(QWidget):
         if self.fixed_stl_path and os.path.exists(self.fixed_stl_path):
             self.load_stl(self.fixed_stl_path)
         else:
-            self.signals.status.emit("STL no encontrado en ruta fija.")
+            self.signals.status.emit(_t("STL no encontrado en ruta fija.", "STL not found in its fixed path."))
 
         # Iniciar cliente TCP en hilo
         self.client_thread = threading.Thread(target=self._client_worker, args=(host, port), daemon=True)
@@ -255,12 +262,12 @@ class SensorClientWindow(QWidget):
         root = QVBoxLayout()
 
         top_controls = QHBoxLayout()
-        self.lbl_status = QLabel("Estado: desconectado")
+        self.lbl_status = QLabel(_t("Estado: desconectado", "Status: disconnected"))
         # Un mensaje largo (p. ej. el error de conexión) no ensancha la ventana.
         self.lbl_status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         top_controls.addWidget(self.lbl_status, stretch=1)
         top_controls.addStretch(1)
-        btn_load = QPushButton("Cargar modelo .stl…")
+        btn_load = QPushButton(_t("Cargar modelo .stl…", "Load .stl model…"))
         btn_load.clicked.connect(self.select_stl)
         top_controls.addWidget(btn_load)
         root.addLayout(top_controls)
@@ -285,7 +292,7 @@ class SensorClientWindow(QWidget):
         right_panel = QWidget()
         right_col = QVBoxLayout(right_panel)
         right_col.setContentsMargins(0, 0, 0, 0)
-        title = QLabel("Ángulo de ataque y actitud")
+        title = QLabel(_t("Ángulo de ataque y actitud", "Angle of attack and attitude"))
         title.setStyleSheet("font-weight: bold;")
         right_col.addWidget(title)
         self.view3d = AttitudeOpenGlView()
@@ -366,8 +373,8 @@ class SensorClientWindow(QWidget):
         self.map_stack.setCurrentWidget(self.map_message)
 
     def _load_map(self):
-        self._show_map_message(f"Conectando con el mapa 3D en {self.map_url}…")
-        self.map_view.load(QUrl(self.map_url))
+        self._show_map_message(_t(f"Conectando con el mapa 3D en {self.map_url}…", f"Connecting to the 3D map at {self.map_url}…"))
+        self.map_view.load(QUrl(self.map_url + (_t("", "?lang=en") if "?" not in self.map_url else "")))
 
     def _on_map_loaded(self, ok):
         self._map_loaded = bool(ok)
@@ -377,16 +384,20 @@ class SensorClientWindow(QWidget):
         else:
             self._map_attempts += 1
             if self._map_attempts == 6:
-                _report_warning("El visor sigue esperando al servidor del mapa 3D. Revise logs\\mapa.log.")
+                _report_warning(_t("El visor sigue esperando al servidor del mapa 3D. Revise logs\\mapa.log.",
+                                   "The viewer is still waiting for the 3D map server. Check logs\\mapa.log."))
             # El servidor del mapa (TileServer-GL y Flask) tarda unos segundos en arrancar.
-            self._show_map_message(f"Esperando el servidor del mapa 3D en {self.map_url}…\n"
-                                   "Se reintenta solo. Su registro está en logs\\mapa.log.")
+            self._show_map_message(_t(f"Esperando el servidor del mapa 3D en {self.map_url}…\n"
+                                      "Se reintenta solo. Su registro está en logs\\mapa.log.",
+                                      f"Waiting for the 3D map server at {self.map_url}…\n"
+                                      "It retries on its own. Its log is in logs\\mapa.log."))
             self._map_retry.start(2000)
 
     def _on_map_renderer_terminated(self, _status, _code):
         self._map_loaded = False
-        self._show_map_message("El proceso que dibuja el mapa 3D se detuvo. Se reintentará la carga.")
-        _report_warning("Se detuvo el proceso que dibuja el mapa 3D.")
+        self._show_map_message(_t("El proceso que dibuja el mapa 3D se detuvo. Se reintentará la carga.",
+                                  "The process that draws the 3D map stopped. It will be loaded again."))
+        _report_warning(_t("Se detuvo el proceso que dibuja el mapa 3D.", "The process that draws the 3D map stopped."))
         self._map_retry.start(2000)
 
     def on_map_update(self, payload):
@@ -565,7 +576,7 @@ class SensorClientWindow(QWidget):
 
     def load_stl(self, path: str) -> bool:
         if not os.path.exists(path):
-            self.signals.status.emit(f"No existe: {path}")
+            self.signals.status.emit(_t(f"No existe: {path}", f"Not found: {path}"))
             return False
         try:
             verts, faces = self._load_mesh_vertices_faces(path)
@@ -594,10 +605,10 @@ class SensorClientWindow(QWidget):
             self.view3d.addItem(self.mesh_item)
             self.software_attitude.set_model(verts, faces)
             self.on_attitude_update(self.current_roll, self.current_pitch, self.current_yaw)
-            self.signals.status.emit(f"STL cargado: {Path(path).name}")
+            self.signals.status.emit(_t(f"STL cargado: {Path(path).name}", f"STL loaded: {Path(path).name}"))
             return True
         except Exception as e:
-            self.signals.status.emit(f"Error cargando STL: {e}")
+            self.signals.status.emit(_t(f"Error cargando STL: {e}", f"Error loading STL: {e}"))
             _report_warning(f"No se pudo cargar el modelo STL: {e}")
             return False
 
@@ -644,7 +655,7 @@ class SensorClientWindow(QWidget):
             raise RuntimeError(f"No pudo cargar STL: {e}")
 
     def on_status(self, msg: str):
-        self.lbl_status.setText("Estado: " + msg)
+        self.lbl_status.setText(_t("Estado: ", "Status: ") + msg)
         self.lbl_status.setToolTip(msg)
 
     def on_gps_update(self, lat: float, lon: float):
@@ -680,7 +691,7 @@ class SensorClientWindow(QWidget):
 
     def _client_worker(self, host, port):
         """Recibe v1 o CSV y mantiene las trazas aunque cambie el emisor."""
-        self.signals.status.emit("conectando...")
+        self.signals.status.emit(_t("conectando...", "connecting..."))
         data_dir = _viewer_data_dir()
         writers = {}
         disabled = set()
@@ -712,7 +723,7 @@ class SensorClientWindow(QWidget):
                 try:
                     with socket.create_connection((host, port), timeout=5.0) as connection:
                         connection.settimeout(None)
-                        self.signals.status.emit(f"Conectado a {host}:{port}")
+                        self.signals.status.emit(_t(f"Conectado a {host}:{port}", f"Connected to {host}:{port}"))
                         for line in iter_lines(connection):
                             if line.startswith("{"):
                                 save("visor_tcp_v1.jsonl", line)
@@ -736,9 +747,9 @@ class SensorClientWindow(QWidget):
                                 self.signals.map_update.emit(payload)
                             if attitude:
                                 self.signals.attitude_update.emit(*attitude)
-                    self.signals.status.emit("Conexión cerrada; reintentando...")
+                    self.signals.status.emit(_t("Conexión cerrada; reintentando...", "Connection closed; retrying..."))
                 except OSError as exc:
-                    self.signals.status.emit(f"Sin conexión ({exc}); reintentando...")
+                    self.signals.status.emit(_t(f"Sin conexión ({exc}); reintentando...", f"No connection ({exc}); retrying..."))
                 time.sleep(1.0)
 
     def closeEvent(self, ev: QCloseEvent):

@@ -188,3 +188,7 @@ def test_flight_message_reaches_the_viewers():
     kind, payload = decode_message(json.dumps(flight))
     assert kind == "flight"
     assert payload == {"phase": "descent", "pad": {"lat": 4.6, "lon": -74.0}, "last_position": None, "landing": None}
+
+
+def test_english_interface_is_complete():
+    assert import_from_path("update_translations", TOOLS / "update_translations.py").problems() == []

@@ -73,10 +73,10 @@ El estado nunca va solo con color (UI-06): cada nivel tiene icono y nombre.
 
 | Nivel | Icono | Nombre | Color |
 |---|---|---|---|
-| `Ok` | ✔ | Normal | `ok` |
-| `Warn` | ▲ | Aviso | `warn` |
-| `Crit` | ✖ | Crítico | `crit` |
-| `Off` | ○ | Sin dato | `textMuted` |
+| `Ok` | ✔ |  | `ok` |
+| `Warn` | ▲ |  | `warn` |
+| `Crit` | ✖ |  | `crit` |
+| `Off` | ○ |  | `textMuted` |
 
 ## Propiedades de estilo de los widgets
 

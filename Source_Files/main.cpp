@@ -254,10 +254,6 @@ int main(int argc, char *argv[]) {
     // (o a BUHO_DATA_DIR), no a rutas relativas al directorio de trabajo (ARQ-04).
     QCoreApplication::setApplicationName("BUHO_CURRU");
     QCoreApplication::setApplicationVersion(QStringLiteral(BUHO_VERSION));
-    // UI-11: botones y diálogos de Qt en español («Sí», «No», «Cancelar»...).
-    if (UiLanguage::installQtSpanish(a).isEmpty())
-        qWarning("No se encontró qtbase_es.qm: los botones estándar de Qt saldrán en inglés");
-
 #ifdef Q_OS_WIN
     // COM-07/10/12: visor, mapa, node y ffmpeg mueren con la aplicación.
     QString jobError;
@@ -271,6 +267,9 @@ int main(int argc, char *argv[]) {
     QStringList avisosConfig;
     QString autodiagnostico;
     AppConfig config = cargarConfiguracion(avisosConfig, &autodiagnostico);
+    // UI-11: idioma de la interfaz, y botones y diálogos de Qt en ese idioma.
+    if (!UiLanguage::install(a, config.uiLanguage()))
+        qWarning("No se encontró la traducción de la interfaz o la de Qt al español (qtbase_es.qm)");
     DataPaths::setRootDir(config.dataDir());
     if (!autodiagnostico.isEmpty()) {
         const auto resultado = DeploymentCheck::run(config);

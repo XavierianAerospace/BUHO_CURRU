@@ -54,10 +54,10 @@ const ModuleInfo kModules[] = {
 QString linkName(int state)
 {
     switch (state) {
-    case SensorManager::Open:         return QStringLiteral("abierto");
-    case SensorManager::Opening:      return QStringLiteral("abriendo");
-    case SensorManager::Reconnecting: return QStringLiteral("reconectando");
-    default:                          return QStringLiteral("cerrado");
+    case SensorManager::Open:         return QCoreApplication::translate("MainShell", "abierto");
+    case SensorManager::Opening:      return QCoreApplication::translate("MainShell", "abriendo");
+    case SensorManager::Reconnecting: return QCoreApplication::translate("MainShell", "reconectando");
+    default:                          return QCoreApplication::translate("MainShell", "cerrado");
     }
 }
 
@@ -74,12 +74,12 @@ Theme::Level linkLevel(int state)
 QString processName(int state)
 {
     switch (state) {
-    case ProcessSupervisor::Starting:   return QStringLiteral("arrancando");
+    case ProcessSupervisor::Starting:   return QCoreApplication::translate("MainShell", "arrancando");
     case ProcessSupervisor::Running:    return QCoreApplication::translate("MainShell", "en marcha");
-    case ProcessSupervisor::Restarting: return QStringLiteral("reiniciando");
+    case ProcessSupervisor::Restarting: return QCoreApplication::translate("MainShell", "reiniciando");
     case ProcessSupervisor::Stopping:   return QCoreApplication::translate("MainShell", "deteniéndose");
     case ProcessSupervisor::Failed:     return QCoreApplication::translate("MainShell", "falló");
-    default:                            return QStringLiteral("detenido");
+    default:                            return QCoreApplication::translate("MainShell", "detenido");
     }
 }
 
@@ -372,7 +372,7 @@ QAction* MainShell::addMenuAction(QMenu* menu, const QString& text, const QStrin
 
 void MainShell::buildMenus()
 {
-    QMenu* file = menuBar()->addMenu("&Archivo");
+    QMenu* file = menuBar()->addMenu(tr("&Archivo"));
     addMenuAction(file, tr("Reproducir sesión…"), "Ctrl+O", [this] { AppCommands::openReplay(this, m_wm); });
     addMenuAction(file, tr("Sesiones guardadas"), "", [this] { showModule(Module::Sessions); });
     file->addSeparator();
@@ -398,7 +398,7 @@ void MainShell::buildMenus()
         }
     }
 
-    QMenu* view = menuBar()->addMenu("&Ver");
+    QMenu* view = menuBar()->addMenu(tr("&Ver"));
     int index = 1;
     for (const ModuleInfo& info : kModules) {
         const Module m = info.module;
@@ -418,7 +418,7 @@ void MainShell::buildMenus()
     });
     m_lightThemeAction->setCheckable(true);
 
-    QMenu* help = menuBar()->addMenu("Ay&uda");
+    QMenu* help = menuBar()->addMenu(tr("Ay&uda"));
     addMenuAction(help, tr("Atajos de teclado"), "F1", [this] {
         QMessageBox::information(this, tr("Atajos de teclado"),
             tr("Ctrl+1…8  módulos\nCtrl+R  grabar / detener\nCtrl+O  reproducir una sesión\n"

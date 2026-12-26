@@ -47,6 +47,7 @@ private:
     QComboBox* m_baud = nullptr;
     QLineEdit* m_operator = nullptr;
     QComboBox* m_theme = nullptr;
+    QComboBox* m_language = nullptr;
     QDoubleSpinBox* m_warnMin = nullptr;
     QDoubleSpinBox* m_warnMax = nullptr;
     QDoubleSpinBox* m_critMin = nullptr;

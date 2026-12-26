@@ -21,6 +21,14 @@ QStringList qtTranslationDirs();
 // vacío si no se encontró (la interfaz sigue funcionando, con esos textos en inglés).
 QString installQtSpanish(QCoreApplication& app, const QStringList& dirs = qtTranslationDirs());
 
+// Idioma de la interfaz (ui.language, 2026-12-26): "es", los textos del código y
+// los de Qt en español; "en", la traducción translations/xae003_en.ts, compilada en
+// el ejecutable (:/i18n/xae003_en.qm), con números en formato inglés. Se instala
+// antes de crear ninguna ventana. Devuelve false si falta la traducción pedida; la
+// interfaz sale entonces en español. Los errores técnicos del registro y del disco
+// siguen en español.
+bool install(QCoreApplication& app, const QString& language, const QString& englishFile = QStringLiteral(":/i18n/xae003_en.qm"));
+
 } // namespace UiLanguage
 
 #endif // UILANGUAGE_H

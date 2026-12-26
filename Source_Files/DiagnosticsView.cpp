@@ -34,7 +34,7 @@ QString linkName(int state)
 QString processName(int state)
 {
     switch (state) {
-    case ProcessSupervisor::Starting:   return QStringLiteral("arrancando");
+    case ProcessSupervisor::Starting:   return QCoreApplication::translate("DiagnosticsView", "arrancando");
     case ProcessSupervisor::Running:    return QCoreApplication::translate("DiagnosticsView", "✔ en marcha");
     case ProcessSupervisor::Restarting: return QCoreApplication::translate("DiagnosticsView", "▲ reiniciando");
     case ProcessSupervisor::Stopping:   return QCoreApplication::translate("DiagnosticsView", "deteniéndose");
@@ -126,7 +126,7 @@ DiagnosticsView::DiagnosticsView(WindowManager* windows, ProcessSupervisor* proc
                          .arg(linkName(manager->linkState()));
             if (!m_linkDetail.isEmpty())
                 lines << QCoreApplication::translate("DiagnosticsView", "Detalle del enlace: %1").arg(m_linkDetail);
-            lines << QCoreApplication::translate("DiagnosticsView", "Recepción: %1%2").arg(m_wm->isReceivingEnabled() ? "activa" : QCoreApplication::translate("DiagnosticsView", "en pausa"),
+            lines << QCoreApplication::translate("DiagnosticsView", "Recepción: %1%2").arg(m_wm->isReceivingEnabled() ? tr("activa") : QCoreApplication::translate("DiagnosticsView", "en pausa"),
                                                           m_wm->modoArchivo() ? QCoreApplication::translate("DiagnosticsView", " (modo archivo)") : "");
             lines << QCoreApplication::translate("DiagnosticsView", "Líneas aceptadas: %1 · descartadas: %2").arg(accepted).arg(discarded);
             lines << QCoreApplication::translate("DiagnosticsView", "Sesión: %1").arg(directory.isEmpty() ? QCoreApplication::translate("DiagnosticsView", "ninguna abierta")
@@ -180,7 +180,7 @@ void DiagnosticsView::refresh()
                                         new QStandardItem(n.source),
                                         new QStandardItem(n.action.isEmpty() ? n.text : n.text + " — " + n.action),
                                         new QStandardItem(QString::number(n.count)),
-                                        new QStandardItem(n.acknowledged ? "reconocido" : "pendiente")});
+                                        new QStandardItem(n.acknowledged ? tr("reconocido") : tr("pendiente"))});
     }
 }
 

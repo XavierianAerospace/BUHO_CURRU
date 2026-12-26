@@ -41,8 +41,8 @@ QString duration(const QDateTime& a, const QDateTime& b)
 QString kindName(const QString& kind)
 {
     if (kind == QLatin1String("live")) return QCoreApplication::translate("SessionsView", "en vivo");
-    if (kind == QLatin1String("converted")) return QStringLiteral("convertida");
-    if (kind == QLatin1String("reprocessed")) return QStringLiteral("reprocesada");
+    if (kind == QLatin1String("converted")) return QCoreApplication::translate("SessionsView", "convertida");
+    if (kind == QLatin1String("reprocessed")) return QCoreApplication::translate("SessionsView", "reprocesada");
     return kind;
 }
 

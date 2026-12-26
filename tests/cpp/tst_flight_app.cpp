@@ -7,6 +7,8 @@
 #include "FlightMonitor.h"
 #include "FlightReport.h"
 #include "FlightView.h"
+#include "InicioWindow.h"
+#include "UiLanguage.h"
 #include "NotificationCenter.h"
 #include "PreflightChecks.h"
 #include "PublicView.h"
@@ -34,6 +36,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTcpSocket>
+#include <QTranslator>
 #include <QUdpSocket>
 #include <QUrl>
 #include <QXmlStreamReader>
@@ -464,6 +467,31 @@ private slots:
             if (c->text() == "Radio probada" || c->text() == "Zona despejada")
                 c->setChecked(true);
         QCOMPARE(view.readyText(), QString("✔ Listo"));
+    }
+
+    // ui.language=en: la interfaz, el informe y los avisos hablados, en inglés.
+    void englishInterface()
+    {
+        const QLocale before;
+        QVERIFY(UiLanguage::install(*qApp, "en", QStringLiteral(BUHO_ENGLISH_QM)));
+        const auto restore = qScopeGuard([&] {
+            for (QTranslator* t : qApp->findChildren<QTranslator*>())
+                delete t;
+            QLocale::setDefault(before);
+        });
+        Rig rig;
+        FlightView view(&rig.windows);
+        rig.fly(75);
+        view.refresh();
+        QCOMPARE(view.phaseText(), QString("Landed"));
+        QCOMPARE(view.metric("Battery"), QString("8.10 V"));
+        QCOMPARE(rig.spoken.first(), QString("Liftoff"));
+        InicioWindow start(&rig.windows);
+        QStringList options;
+        for (QCheckBox* c : start.findChildren<QCheckBox*>())
+            options << c->text();
+        QVERIFY2(options.contains("Main 2D charts (Operation)"), qPrintable(options.join("|")));
+        QVERIFY(!UiLanguage::install(*qApp, "en", "no-existe.qm"));   // sin traducción: se avisa y sale en español
     }
 
     void publicViewPaintsTheFlight()
