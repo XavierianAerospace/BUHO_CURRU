@@ -88,6 +88,7 @@ private:
     bool writeManifest(const QString& state, QString* error = nullptr);
 
     void writeSamplesHeader(bool withLink);
+    void addLinkColumns();
 
     // El encabezado de samples.csv se escribe con la primera muestra: solo lleva las
     // columnas del enlace si la trama las trae.

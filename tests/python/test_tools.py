@@ -192,3 +192,10 @@ def test_flight_message_reaches_the_viewers():
 
 def test_english_interface_is_complete():
     assert import_from_path("update_translations", TOOLS / "update_translations.py").problems() == []
+
+
+def test_v1_client_accepts_the_flight_message_and_ignores_new_types(subscriber):
+    for kind in ("flight", "algo_nuevo"):
+        assert subscriber.parse_v1(json.dumps({"v": 1, "type": kind}))["type"] == kind
+    with pytest.raises(ValueError):
+        subscriber.parse_v1('{"v": 1}')

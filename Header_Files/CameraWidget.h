@@ -28,6 +28,10 @@ public:
     void setSourceSize(const QSize& size);
     void setConnectionStatus(bool connected);
     void setCompactMode(bool compact);
+    // Video grabado que se reproduce con los datos: en pausa o al terminar no llegan
+    // imágenes y no es una cámara perdida.
+    enum class Source { Live, Playing, Held };
+    void setSource(Source source);
 
 signals:
     void clicked(CameraWidget* widget);
@@ -80,6 +84,7 @@ private:
     QSize m_sourceSize;
     bool m_connectionLost;
     bool m_pressed = false;
+    Source m_source = Source::Live;
 
     void setupUI();
 };

@@ -87,6 +87,18 @@ private slots:
         QCOMPARE(f.pendingBytes(), 0);
         QCOMPARE(f.feed("nueva\n").lines, (QList<QByteArray>{"nueva\n"}));
     }
+
+    // Al abrir el puerto, el final de una trama empezada va aparte.
+    void firstFragmentAfterOpeningIsNotALine()
+    {
+        LineFramer f;
+        f.reset(true);
+        QVERIFY(f.feed("0.90,1.5").lines.isEmpty());
+        const LineFramer::Result r = f.feed("0,18\na,b\n");
+        QCOMPARE(r.partial, QByteArray("0.90,1.50,18"));
+        QCOMPARE(r.lines, QList<QByteArray>{"a,b\n"});
+        QVERIFY(f.feed("c,d\n").partial.isEmpty());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestLineFramer)

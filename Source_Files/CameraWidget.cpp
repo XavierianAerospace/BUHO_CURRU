@@ -106,6 +106,8 @@ void CameraWidget::setFrame(const QImage& frame) {
     }
 
     m_videoRenderer->updateFrame(frame);
+    if (m_source == Source::Held)
+        return;   // un último frame que ya venía de camino
     m_watchdogTimer->start();
 
     m_frameTimes.append(m_clock.elapsed());
@@ -133,11 +135,32 @@ void CameraWidget::updateStats() {
     m_labelFps->setText(tr("Video: %1 fps").arg(m_frameTimes.size()));
 }
 
+void CameraWidget::setSource(Source source) {
+    if (source == m_source)
+        return;
+    const bool wasHeld = m_source == Source::Held;
+    m_source = source;
+    if (source == Source::Held) {
+        m_watchdogTimer->stop();
+        m_statsTimer->stop();
+        m_overlayLabel->setVisible(false);
+        m_labelFps->setText(tr("Video: -- fps"));
+        m_labelStatus->setText(tr("○ Video grabado · en pausa"));
+        m_labelStatus->setProperty("level", "off");
+        m_labelStatus->style()->unpolish(m_labelStatus);
+        m_labelStatus->style()->polish(m_labelStatus);
+        return;
+    }
+    if (wasHeld || source == Source::Live)
+        m_watchdogTimer->start();   // si no llega imagen, lo dirá
+    m_connectionLost = true;        // el próximo frame pone el estado que toque
+}
+
 void CameraWidget::setConnectionStatus(bool connected) {
     if (connected) {
         m_connectionLost = false;
         m_overlayLabel->setVisible(false);
-        m_labelStatus->setText(tr("✔ Estado: CONECTADO"));
+        m_labelStatus->setText(m_source == Source::Live ? tr("✔ Estado: CONECTADO") : tr("✔ Video grabado"));
         m_labelStatus->setProperty("level", "ok");
         m_labelStatus->style()->unpolish(m_labelStatus);
         m_labelStatus->style()->polish(m_labelStatus);

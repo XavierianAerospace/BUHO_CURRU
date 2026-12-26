@@ -38,6 +38,8 @@ public:
 signals:
     void dataReceived(const QByteArray& line);
     void lineTooLong(const QByteArray& firstBytes);
+    // Lo recibido hasta el primer fin de línea tras abrir: puede estar empezado.
+    void partialLine(const QByteArray& bytes);
     // fatal = el puerto ya no sirve (desconexión USB, permiso, no existe) y se cerró.
     void linkError(const QString& message, bool fatal);
 

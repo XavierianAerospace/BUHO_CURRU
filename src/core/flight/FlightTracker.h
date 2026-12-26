@@ -15,20 +15,22 @@
 // recepción. Lo que no se puede calcular queda en NaN y la interfaz muestra «—»;
 // nunca se inventa un valor.
 //
-//   Unknown  sin altura válida suficiente todavía
+//   Unknown  sin altura válida suficiente todavía. Si los primeros datos ya vienen en
+//            movimiento (aplicación abierta en pleno vuelo) se pasa a Ascent o
+//            Descent sin rampa: altura y distancia quedan sin dato
 //   Pad      en la rampa: se promedian su altura, su posición y su cabeceo
 //   Ascent   desde el despegue hasta el apogeo
 //   Descent  desde el apogeo hasta el aterrizaje
 //   Landed   sin movimiento vertical sostenido después del descenso
 //
-// Las fases solo avanzan; un vuelo nuevo empieza con reset() («Reiniciar»).
+// Las fases solo avanzan (salvo un «apogeo» que resulta no serlo); un vuelo nuevo empieza con reset() («Reiniciar»).
 enum class FlightPhase { Unknown = 0, Pad, Ascent, Descent, Landed };
 
 // Umbrales (AppConfig: flight.*).
 struct FlightRules {
     double liftoffHeightM = 15.0;   // altura sobre la rampa que confirma el despegue
     double liftoffSpeedMps = 5.0;   // y velocidad vertical mínima en ese momento
-    double apogeeDropM = 5.0;       // caída desde el máximo que confirma el apogeo
+    double apogeeDropM = 5.0;       // caída desde el máximo, sostenida 1 s, que confirma el apogeo
     double apogeeDropFraction = 0.005;   // o este tanto del máximo, si es mayor
     double landedSpeedMps = 0.5;    // quieto: velocidad vertical menor...
     double landedHoldS = 8.0;       // ...durante este tiempo
@@ -106,7 +108,10 @@ private:
 
     void updatePosition(const SensorData& sample, double t);
     void updateHeight(const SensorData& sample, double t);
-    double slope(double seconds, double* covered = nullptr) const;
+    void settle(const SensorData& sample, double altitude, double t, double dt);
+    double slope(double seconds, bool* uneven = nullptr) const;
+    bool steady(double seconds, double limitMps) const;
+    double peakAltitude(double* atS) const;
     FlightEvent makeEvent(FlightEvent::Type type, double t, double height, int64_t utcMs) const;
 
     FlightRules m_rules;
@@ -121,7 +126,11 @@ private:
     int64_t m_apogeeUtcMs = 0;
     GeoMath::Point m_apogeePosition;
     bool m_apogeePositionKnown = false;
-    int m_falling = 0;               // muestras seguidas por debajo del máximo
+    double m_peak = 0.0;             // máximo robusto sobre la referencia (o AltDiff, sin rampa)
+    int m_falling = 0;               // muestras seguidas por debajo del máximo...
+    double m_fallingSince = FlightState::kNaN;   // ...y desde cuándo
+    bool m_moving = false;           // sin fase aún, pero ya en movimiento
+    double m_movingSince = FlightState::kNaN;
 };
 
 #endif // BUHO_CORE_FLIGHT_FLIGHTTRACKER_H

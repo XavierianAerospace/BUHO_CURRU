@@ -213,6 +213,7 @@ Result reprocess(const QString& sessionDir, const QualityRules& rules, const QSt
     };
 
     DataCleaner cleaner(rules);
+    bool crcExpected = false;
     SessionWriter writer;
     QDateTime start = parseUtc(original.value(QStringLiteral("started_utc")).toString());
     RawLine line;
@@ -226,9 +227,9 @@ Result reprocess(const QString& sessionDir, const QualityRules& rules, const QSt
         ++r.rawLines;
         const QByteArray status = line.status.toLatin1();
         if (line.status == QLatin1String("ignored") || line.status == QLatin1String("overlong")
-            || line.status == QLatin1String("reply")) {
+            || line.status == QLatin1String("reply") || line.status == QLatin1String("partial")) {
             // En vivo no se procesaron: recepción desactivada, línea truncada o
-            // respuesta de la aviónica a una orden.
+            // empezada, o respuesta de la aviónica a una orden.
             writer.writeRaw(line.seq, line.rxUtcMs, line.rxMonoNs, status.constData(), line.payload);
             continue;
         }
@@ -236,7 +237,7 @@ Result reprocess(const QString& sessionDir, const QualityRules& rules, const QSt
         s.seq = line.seq;
         s.rxUtcMs = line.rxUtcMs;
         s.rxMonoNs = line.rxMonoNs;
-        const PipelineResult p = validateLine(line.payload, s, cleaner);
+        const PipelineResult p = validateLine(line.payload, s, cleaner, &crcExpected);
         writer.writeRaw(line.seq, line.rxUtcMs, line.rxMonoNs, parseStatusName(p.status), line.payload);
         if (p.accepted()) {
             writer.writeSample(s);

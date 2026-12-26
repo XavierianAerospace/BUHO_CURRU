@@ -26,6 +26,7 @@ LandingEstimate LandingPredictor::predict(const FlightState& s, const LandingInp
     GeoMath::Point from = s.position;
     Drift drift;
     double seconds = 0.0;
+    double stale = 0.0;   // s desde la última posición
 
     switch (s.phase) {
     case FlightPhase::Pad:
@@ -60,10 +61,14 @@ LandingEstimate LandingPredictor::predict(const FlightState& s, const LandingInp
         if (rate <= 0)
             return out;
         seconds = std::max(0.0, s.height) / rate;
+        // Sin GPS reciente el cohete ha seguido derivando desde aquella posición.
+        stale = std::isfinite(s.nowS) && std::isfinite(s.positionS) ? std::max(0.0, s.nowS - s.positionS) : 0.0;
+        if (stale > kMaxFixAgeS)
+            return out;
         if (std::isfinite(s.groundSpeed) && std::isfinite(s.groundTrack))
-            drift.add(s.groundSpeed, s.groundTrack, seconds);
+            drift.add(s.groundSpeed, s.groundTrack, seconds + stale);
         else
-            drift.add(in.windSpeedMps, windToward, seconds);
+            drift.add(in.windSpeedMps, windToward, seconds + stale);
         out.basis = LandingEstimate::Basis::Measured;
         break;
     }
@@ -76,7 +81,8 @@ LandingEstimate LandingPredictor::predict(const FlightState& s, const LandingInp
     const double bearing = distance > 0 ? std::atan2(drift.east, drift.north) / kDeg : 0.0;
     out.point = GeoMath::destination(from, bearing, distance);
     out.secondsToLanding = seconds;
-    out.radiusM = kGpsUncertaintyM + kWindUncertaintyMps * seconds;
+    out.radiusM = kGpsUncertaintyM + kWindUncertaintyMps * (seconds + stale)
+                  + (stale > 2.0 && std::isfinite(s.groundSpeed) ? s.groundSpeed * stale : 0.0);
     if (s.padKnown) {
         out.distanceFromPad = GeoMath::distanceM(s.pad, out.point);
         out.bearingFromPad = GeoMath::bearingDeg(s.pad, out.point);

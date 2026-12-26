@@ -99,7 +99,7 @@ void FlightMonitor::reset()
     m_tracker.reset();
     m_last = SensorData();
     m_hasSample = false;
-    m_packets = PacketStats();
+    m_packets = PacketCounter();
     m_sinceSample.invalidate();
     m_signalLost = m_fastRaised = m_tiltRaised = m_batteryRaised = false;
     m_fastRun = m_tiltRun = m_batteryRun = 0;
@@ -141,13 +141,7 @@ void FlightMonitor::onSample(const SensorData& sample)
         raise(Alarm::SignalBack, tr("Señal recuperada"), QString(), Theme::Level::Ok);
     }
     m_sinceSample.start();
-    if (sample.link.packet >= 0) {
-        // Un contador que retrocede es un reinicio de la aviónica, no una pérdida.
-        if (m_packets.last >= 0 && sample.link.packet > m_packets.last)
-            m_packets.lost += sample.link.packet - m_packets.last - 1;
-        ++m_packets.received;
-        m_packets.last = sample.link.packet;
-    }
+    m_packets.add(sample.link.packet, double(sample.rxMonoNs) / 1e9);
     const std::vector<FlightEvent> confirmed = m_tracker.update(sample);
     for (const FlightEvent& e : confirmed) {
         if (!sample.replayed)

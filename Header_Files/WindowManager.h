@@ -177,6 +177,7 @@ private:
     MobileServer* m_mobile = nullptr;
     QString m_replayPath;
     qint64 m_replayUtcMs = 0;
+    bool m_replayDone = false;
     QTimer* m_videoSync = nullptr;
     bool m_storageFailed = false;
 

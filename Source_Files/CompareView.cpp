@@ -31,7 +31,8 @@ QList<QPointF> thin(const FlightAnalysis& f, double FlightAnalysis::Point::*valu
     QList<QPointF> out;
     if (f.points.isEmpty())
         return out;
-    const double t0 = f.points.first().t, span = std::max(1e-6, f.points.last().t - t0);
+    const auto [t0, t1] = f.window();
+    const double span = std::max(1e-6, t1 - t0);
     int column = -1;
     QPointF lo, hi;
     const auto flush = [&] {
@@ -40,7 +41,7 @@ QList<QPointF> thin(const FlightAnalysis& f, double FlightAnalysis::Point::*valu
     };
     for (const FlightAnalysis::Point& p : f.points) {
         const double v = p.*value;
-        if (!std::isfinite(v)) continue;
+        if (!std::isfinite(v) || p.t < t0 || p.t > t1) continue;
         const int c = int((p.t - t0) / span * 1500);
         const QPointF q(p.t, v);
         if (c != column) { flush(); column = c; lo = hi = q; }
@@ -117,13 +118,15 @@ bool CompareView::load(int slot, const QString& path)
     rules.liftoffHeightM = m_wm->config()->flight("liftoffHeightM");
     rules.apogeeDropM = m_wm->config()->flight("apogeeDropM");
     const FlightAnalysis f = FlightFiles::load(path, rules);
-    m_message->setVisible(!f.ok() || !f.flew());
+    m_message->setVisible(!f.ok() || !f.flew() || f.assumedRate);
     if (!f.ok()) {
         m_message->setText(tr("✖ No se pudo abrir %1: %2").arg(QFileInfo(path).fileName(), f.error));
         return false;
     }
     if (!f.flew())
         m_message->setText(tr("▲ En %1 no se detectó un despegue: se alinea por su primera muestra.").arg(f.name));
+    else if (f.assumedRate)
+        m_message->setText(tr("▲ %1 no trae la hora de las muestras: sus tiempos y velocidades suponen 5 Hz.").arg(f.name));
     m_flights[std::size_t(slot)] = f;
     m_names[std::size_t(slot)]->setText(f.name);
     redraw();
@@ -195,7 +198,7 @@ void CompareView::redraw()
         }
         v[2] = f.state.maxVerticalSpeed;
         v[3] = f.state.maxDescentSpeed;
-        if (f.state.positionKnown) v[5] = f.state.distance;
+        if (f.state.positionKnown && f.state.padKnown) v[5] = f.state.distance;
         return v;
     };
     const std::array<double, 6> a = metrics(m_flights[0]), b = metrics(m_flights[1]);

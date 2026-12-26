@@ -7,6 +7,7 @@
 #include "core/flight/GeoMath.h"
 #include "core/flight/LandingPredictor.h"
 #include "core/flight/QrCode.h"
+#include "core/telemetry/PacketCounter.h"
 
 #include <QCryptographicHash>
 #include <QFile>
@@ -205,6 +206,152 @@ private slots:
             QVERIFY(tracker.update(at(45 + i * 0.2, h - 8 * 0.2 * i)).empty());
         QCOMPARE(tracker.state().phase, FlightPhase::Descent);
         QVERIFY(std::fabs(tracker.state().verticalSpeed + 8) < 0.5);
+    }
+
+    // --- Casos de la revisión independiente (2026-12-26)
+
+    // Con cualquier periodo de trama, no solo los que dividen la ventana.
+    void landingAtAnyRate_data()
+    {
+        QTest::addColumn<double>("dt");
+        for (double dt : {0.02, 0.503, 0.82, 0.92, 1.01, 1.02, 1.08, 2.1})
+            QTest::newRow(qPrintable(QString::number(dt))) << dt;
+    }
+    void landingAtAnyRate()
+    {
+        QFETCH(double, dt);
+        FlightTracker tracker;
+        QRandomGenerator rng(9);
+        for (double t = 0; t < Profile::landS() + 40; t += dt)
+            tracker.update(at(t + 0.03 * rng.generateDouble(), Profile::height(t) + rng.generateDouble() - 0.5));
+        QCOMPARE(tracker.state().phase, FlightPhase::Landed);
+        QCOMPARE(tracker.events().size(), std::size_t(3));
+    }
+
+    // Golpe del barómetro de 0,4 s al pasar Mach 1: ni apogeo falso ni máximo falso.
+    void transonicPressureStepIsNotAnApogee_data()
+    {
+        QTest::addColumn<double>("step");
+        QTest::addColumn<double>("hz");
+        for (double step : {-400.0, 500.0})
+            for (double hz : {5.0, 10.0, 20.0, 50.0})
+                QTest::newRow(qPrintable(QString("%1 m a %2 Hz").arg(step).arg(hz))) << step << hz;
+    }
+    void transonicPressureStepIsNotAnApogee()
+    {
+        QFETCH(double, step);
+        QFETCH(double, hz);
+        FlightTracker tracker;
+        const auto height = [](double u) {   // 4 s a 100 m/s², subida balística y paracaídas
+            if (u < 0) return 0.0;
+            if (u < 4) return 50 * u * u;
+            const double c = u - 4, up = 400 / 9.80665;
+            return c < up ? 800 + 400 * c - 9.80665 * c * c / 2 : 800 + 400 * up / 2 - 20 * (c - up);
+        };
+        for (int i = 0; i / hz < 75; ++i) {
+            const double u = i / hz - 5;
+            tracker.update(at(i / hz, height(u) + (u >= 3.4 && u < 3.8 ? step : 0)));
+        }
+        QCOMPARE(tracker.events().size(), std::size_t(2));
+        const FlightEvent apogee = tracker.events()[1];
+        QVERIFY2(std::fabs(apogee.tPlusS - (4 + 400 / 9.80665)) < 2.5, qPrintable(QString::number(apogee.tPlusS)));
+        QVERIFY2(std::fabs(apogee.height - 8958) < 10, qPrintable(QString::number(apogee.height)));
+    }
+
+    // Una primera lectura mala, o el barómetro puesto a cero de nuevo, no fijan para
+    // siempre una referencia falsa.
+    void padReferenceRecovers()
+    {
+        const auto maximum = [](const std::function<double(double)>& offset) {
+            FlightTracker tracker;
+            for (int i = 0; i / 5.0 < 60; ++i)
+                tracker.update(at(i / 5.0, (i / 5.0 < 40 ? 0 : Profile::height(i / 5.0 - 40 + Profile::padS)) + offset(i / 5.0)));
+            return tracker.state().maxHeight;
+        };
+        const double expected = Profile::apogee();
+        QVERIFY(std::fabs(maximum([](double t) { return t < 0.1 ? 300.0 : 0.0; }) - expected) < 3);
+        QVERIFY(std::fabs(maximum([](double t) { return t < 20 ? t * 0.5 : 0.0; }) - expected) < 3);   // deriva y puesta a cero
+    }
+
+    // Tramas retenidas que llegan juntas no dan velocidades de miles de m/s.
+    void burstsDoNotInventSpeed()
+    {
+        FlightTracker tracker;
+        for (int i = 0; i / 5.0 < Profile::landS(); ++i) {
+            const double t = i / 5.0;
+            const bool held = t > 11 && t < 12.5;
+            tracker.update(at(held ? 12.5 + (t - 12.5) * 0.004 : t, Profile::height(t)));
+        }
+        QVERIFY2(tracker.state().maxVerticalSpeed < 130, qPrintable(QString::number(tracker.state().maxVerticalSpeed)));
+        QVERIFY2(tracker.state().maxDescentSpeed < 40, qPrintable(QString::number(tracker.state().maxDescentSpeed)));
+    }
+
+    // Abierta en pleno descenso: no dice «en la rampa» ni inventa altura o distancia.
+    void openedInMidFlight()
+    {
+        FlightTracker tracker;
+        for (int i = 0; i / 5.0 < Profile::landS() + 15 - 30; ++i) {
+            const double t = 30 + i / 5.0;
+            tracker.update(at(t, 2600 + Profile::height(t), Profile::position(t).latitude, Profile::position(t).longitude));
+            if (i == 20) {
+                QCOMPARE(tracker.state().phase, FlightPhase::Descent);
+                QVERIFY(std::isnan(tracker.state().height));
+                QVERIFY(std::isnan(tracker.state().distance));
+                QVERIFY(std::fabs(tracker.state().verticalSpeed + 8) < 0.5);
+                QVERIFY(!LandingPredictor::predict(tracker.state(), {}).valid());
+            }
+        }
+        QCOMPARE(tracker.state().phase, FlightPhase::Landed);
+        QVERIFY(tracker.state().positionKnown);
+    }
+
+    // Sin GPS en la rampa no hay distancia (antes salía la que hay al punto 0,0).
+    void noDistanceWithoutAPad()
+    {
+        FlightTracker tracker;
+        for (int i = 0; i / 5.0 < 25; ++i) {
+            SensorData d = at(i / 5.0, Profile::height(i / 5.0));
+            if (i / 5.0 < 14)
+                d.noFixMask = d.suspectMask = fieldBit(SensorField::Latitude) | fieldBit(SensorField::Longitude);
+            tracker.update(d);
+        }
+        QVERIFY(tracker.state().positionKnown && !tracker.state().padKnown);
+        QVERIFY(std::isnan(tracker.state().distance));
+        QVERIFY(std::isnan(LandingPredictor::predict(tracker.state(), {}).distanceFromPad));
+    }
+
+    // Se pierde el GPS y la altura sigue: la estimación se ensancha y luego se retira.
+    void staleGpsIsNotAnEstimate()
+    {
+        FlightTracker tracker;
+        double radiusFresh = 0, radiusStale = 0;
+        for (int i = 0; i / 5.0 < 50; ++i) {
+            const double t = i / 5.0;
+            SensorData d = at(t, Profile::height(t), Profile::position(t).latitude, Profile::position(t).longitude);
+            if (t > 30)
+                d.latitude = d.longitude = SensorData::kNaN;
+            tracker.update(d);
+            const LandingEstimate e = LandingPredictor::predict(tracker.state(), {});
+            if (i == 150) radiusFresh = e.radiusM;
+            if (i == 175) radiusStale = e.radiusM;
+            if (t > 41)
+                QVERIFY(!e.valid());
+        }
+        QVERIFY(radiusFresh > 0 && radiusStale > radiusFresh);
+    }
+
+    void packetCounterIgnoresCorruptJumps()
+    {
+        PacketCounter c;
+        double t = 0;
+        for (int64_t p : {10, 11, 14, 91234, 15, 16})
+            c.add(p, t += 0.2);
+        QCOMPARE(c.lost, int64_t(2));
+        c.add(0, t += 0.2);   // la aviónica se reinició
+        c.add(1, t += 0.2);
+        QCOMPARE(c.lost, int64_t(2));
+        c.add(3001, t + 60);  // un minuto sin señal a 50 Hz
+        QCOMPARE(c.lost, int64_t(3001));
     }
 
     void tiltIsMeasuredFromThePad()

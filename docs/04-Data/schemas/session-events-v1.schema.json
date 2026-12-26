@@ -124,7 +124,7 @@
         "type": {"const": "flight_phase"},
         "phase": {"enum": ["liftoff", "apogee", "landing"]},
         "t_plus_s": {"type": "number"},
-        "height_m": {"type": "number"},
+        "height_m": {"type": ["number", "null"], "description": "Sobre la rampa; null si la aplicación se abrió en pleno vuelo."},
         "lat": {"type": ["number", "null"]},
         "lon": {"type": ["number", "null"]}
       }

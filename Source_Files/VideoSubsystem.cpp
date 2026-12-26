@@ -154,7 +154,8 @@ void VideoSubsystem::loadRecordedVideo(const QString& recordingsDir) {
             const QString file = dir.filePath(QFileInfo(o.value(QStringLiteral("file")).toString()).fileName());
             const double start = o.value(QStringLiteral("start_utc_ms")).toDouble();
             if (start > 0 && QFileInfo(file).isFile())
-                m_recorded.push_back({o.value(QStringLiteral("camera")).toInt(), file, qint64(start)});
+                m_recorded.push_back({o.value(QStringLiteral("camera")).toInt(), file, qint64(start),
+                                      QFileInfo(file).lastModified().toMSecsSinceEpoch()});
         }
     }
 }
@@ -168,45 +169,52 @@ int VideoSubsystem::syncPlayback(qint64 utcMs, double speed, bool paused) {
         for (const Recorded& r : std::as_const(m_recorded))
             if (r.camera == it.key() && r.startUtcMs <= utcMs + 500 && (!best || r.startUtcMs > best->startUtcMs))
                 best = &r;
-        const double at = best ? std::max(0.0, double(utcMs - best->startUtcMs) / 1000.0) : 0.0;
         // Un archivo que terminó hace mucho no es de este vuelo.
-        if (best && double(utcMs - QFileInfo(best->file).lastModified().toMSecsSinceEpoch()) > 5000)
+        if (best && utcMs - best->endUtcMs > 5000)
             best = nullptr;
         if (!best) {
             if (!vc->playing.isEmpty()) {
                 vc->playing.clear();
                 vc->manager->setPlayback({});
+                emit playbackChanged(it.key(), false, false);
             }
             continue;
         }
         ++found;
-        const double rate = speed;
-        if (paused || rate <= 0) {
+        if (paused || speed <= 0) {
             if (vc->playRate != 0.0 || vc->playing.isEmpty()) {
                 vc->playing = best->file;
                 vc->playRate = 0.0;
                 vc->manager->setPlayback({QString(), 0.0, 1.0, true});
+                emit playbackChanged(it.key(), true, true);
             }
             continue;
         }
+        const double at = std::max(0.0, double(utcMs - best->startUtcMs) / 1000.0);
         const double expected = vc->playFrom + (vc->sincePlay.isValid() ? double(vc->sincePlay.elapsed()) / 1000.0 : 0.0) * vc->playRate;
-        if (vc->playing == best->file && vc->playRate == rate && std::fabs(expected - at) < 1.0 + 0.5 * rate)
+        const bool same = vc->playing == best->file && vc->playRate == speed;
+        // Los datos no avanzan (hueco en la telemetría): el video sigue por su cuenta.
+        if (same && (utcMs == vc->playedUtcMs || std::fabs(expected - at) < 1.0 + 0.5 * speed))
             continue;
         vc->playing = best->file;
         vc->playFrom = at;
-        vc->playRate = rate;
+        vc->playRate = speed;
+        vc->playedUtcMs = utcMs;
         vc->sincePlay.start();
-        vc->manager->setPlayback({best->file, at, rate, false});
+        vc->manager->setPlayback({best->file, at, speed, false});
+        emit playbackChanged(it.key(), true, false);
     }
     return found;
 }
 
 void VideoSubsystem::stopPlayback() {
-    for (VideoChannel* vc : std::as_const(m_channels)) {
+    for (auto it = m_channels.cbegin(); it != m_channels.cend(); ++it) {
+        VideoChannel* vc = it.value();
         if (vc->playing.isEmpty())
             continue;
         vc->playing.clear();
         vc->playRate = 0.0;
         vc->manager->setPlayback({});
+        emit playbackChanged(it.key(), false, false);
     }
 }

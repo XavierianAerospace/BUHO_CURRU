@@ -329,6 +329,7 @@ QWidget* FlightView::buildActions()
     button(tr("Comparar vuelos…"), tr("Superpone dos vuelos, o un vuelo y una simulación de OpenRocket"), [this] {
         auto* compare = new CompareView(m_wm);
         compare->setAttribute(Qt::WA_DeleteOnClose);
+        compare->setAttribute(Qt::WA_QuitOnClose, false);   // no mantiene abierta la aplicación
         compare->show();
     });
     lay->addStretch();
@@ -412,7 +413,7 @@ void FlightView::refreshCards()
     const bool bearing = s.positionKnown && s.distance > 15;
     setCard(tr("Rumbo al cohete"), bearing ? QStringLiteral("%1°").arg(s.bearing, 0, 'f', 0) : QStringLiteral("—"),
             bearing ? FlightMonitor::compassName(s.bearing) : tr("menos de 15 m"));
-    if (!s.positionKnown)
+    if (!s.positionKnown || !s.padKnown)
         setCard(tr("Rumbo al cohete"), QStringLiteral("—"));
     const SensorData& d = m_flight->lastSample();
     const double sats = m_flight->hasSample() ? d.numeric(SensorField::Satellites) : FlightState::kNaN;
@@ -423,7 +424,7 @@ void FlightView::refreshCards()
     setCard(tr("Caída estimada"), l.valid() ? FlightMonitor::metres(l.distanceFromPad) : QStringLiteral("—"),
             l.valid() ? tr("al %1, en %2 s").arg(FlightMonitor::compassName(l.bearingFromPad)).arg(l.secondsToLanding, 0, 'f', 0) : QString());
 
-    const PacketStats packets = m_flight->packets();
+    const PacketCounter packets = m_flight->packets();
     m_linkRow->setVisible(m_flight->hasSample() && d.link.any());
     setCard(tr("Batería"), std::isfinite(d.link.batteryV) ? QStringLiteral("%L1 V").arg(double(d.link.batteryV), 0, 'f', 2) : QStringLiteral("—"));
     setCard(tr("Señal de radio"), std::isfinite(d.link.rssiDbm) ? QStringLiteral("%1 dBm").arg(double(d.link.rssiDbm), 0, 'f', 0) : QStringLiteral("—"));

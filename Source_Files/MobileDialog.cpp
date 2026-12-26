@@ -35,7 +35,7 @@ MobileDialog::MobileDialog(WindowManager* windows, QWidget* parent) : QDialog(pa
     lay->addWidget(m_toggle);
     connect(m_toggle, &QPushButton::clicked, this, [this] {
         QString error;
-        if (m_wm->mobileUrls().isEmpty())
+        if (!m_wm->mobileRunning())
             m_wm->startMobileView(&error);
         else
             m_wm->stopMobileView();

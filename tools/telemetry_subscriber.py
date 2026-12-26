@@ -22,7 +22,7 @@ import json
 import socket
 import sys
 
-V1_TYPES = ("hello", "session_started", "telemetry", "heartbeat")
+V1_TYPES = ("hello", "session_started", "telemetry", "heartbeat", "flight")
 V1_FIELDS = ("lat", "lon", "sats", "hdop", "roll", "pitch", "yaw", "servo", "alt_rel_m", "press_hpa", "temp_c")
 
 
@@ -39,8 +39,10 @@ def parse_v1(line):
         raise ValueError(f"no es JSON: {exc}") from exc
     if not isinstance(message, dict) or message.get("v") != 1:
         raise ValueError("no es un mensaje del contrato v1")
-    if message.get("type") not in V1_TYPES:
-        raise ValueError(f"tipo desconocido: {message.get('type')!r}")
+    if not isinstance(message.get("type"), str):
+        raise ValueError(f"tipo no válido: {message.get('type')!r}")
+    if message["type"] not in V1_TYPES:
+        return message      # un tipo que añada una versión compatible se ignora, no es un error
     if message["type"] == "telemetry":
         fields, quality = message.get("fields"), message.get("quality")
         if not isinstance(fields, dict) or not isinstance(quality, dict):

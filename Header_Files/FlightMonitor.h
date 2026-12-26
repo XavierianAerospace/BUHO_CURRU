@@ -5,6 +5,7 @@
 #include "core/flight/FlightTracker.h"
 #include "core/flight/LandingPredictor.h"
 #include "core/flight/PhaseAlerts.h"
+#include "core/telemetry/PacketCounter.h"
 #include "core/telemetry/SensorData.h"
 
 #include <QElapsedTimer>
@@ -15,14 +16,6 @@
 
 class AppConfig;
 class QTimer;
-
-// Pérdida de tramas medida con el contador de la trama ampliada.
-struct PacketStats {
-    qint64 received = 0;
-    qint64 lost = 0;
-    int64_t last = -1;
-    double lossPercent() const { return received + lost > 0 ? 100.0 * double(lost) / double(received + lost) : 0.0; }
-};
 
 // Modo vuelo (2026-12-25): sigue la fase del vuelo con las muestras de la línea de
 // tiempo que se está viendo (en vivo o archivo), avisa al operador y publica el
@@ -58,7 +51,7 @@ public:
     void setLandingInputs(const LandingInputs& inputs);
     LandingEstimate landing() const { return LandingPredictor::predict(state(), m_landing); }
 
-    PacketStats packets() const { return m_packets; }
+    PacketCounter packets() const { return m_packets; }
     PhaseAlerts::Context alertContext() const;
     bool setPadHere();
 
@@ -93,7 +86,7 @@ private:
     LandingInputs m_landing;
     SensorData m_last;
     bool m_hasSample = false;
-    PacketStats m_packets;
+    PacketCounter m_packets;
     QElapsedTimer m_sinceSample;
     QElapsedTimer m_sincePublish;
     QTimer* m_watch = nullptr;

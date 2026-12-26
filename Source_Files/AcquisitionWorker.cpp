@@ -34,6 +34,8 @@ AcquisitionWorker::AcquisitionWorker(TelemetryBus* bus, QObject* parent) : QObje
         logRaw("overlong", head);
         ++m_discarded;
     });
+    connect(m_serialReader, &SerialReader::partialLine, this,
+            [this](const QByteArray& bytes) { logRaw("partial", bytes); });
     connect(m_serialReader, &SerialReader::linkError, this, &AcquisitionWorker::onLinkError);
 
     // Reproducción de archivos guardados (REN-06): en este mismo hilo.
@@ -226,7 +228,7 @@ void AcquisitionWorker::processRawData(const QByteArray& line) {
     }
     // 1. Parser estricto y 2. calidad: marca inválidos y dudosos sin cambiar
     // ningún valor (DAT-01/04/05/06). El reproceso de raw.log usa la misma función.
-    const PipelineResult result = validateLine(payload, sample, cleaner);
+    const PipelineResult result = validateLine(payload, sample, cleaner, &m_crcExpected);
     m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, parseStatusName(result.status), payload);
     if (!result.accepted()) {
         // Línea vacía, incompleta o ilegible: queda en raw.log, nunca como datos en cero (DAT-08).
@@ -253,8 +255,10 @@ void AcquisitionWorker::setCommandsEnabled(bool enabled) {
 }
 
 void AcquisitionWorker::sendCommand(const QString& command) {
-    if (!m_command.isEmpty())
-        return;   // una a la vez: la anterior aún espera su respuesta
+    if (!m_command.isEmpty()) {   // una a la vez: la anterior aún espera su respuesta
+        emit commandResult(command, QStringLiteral("busy"));
+        return;
+    }
     m_command = command;
     ++m_commandId;
     const QByteArray line = CommandLink::encode(m_commandId, command);
@@ -286,6 +290,7 @@ void AcquisitionWorker::clearData() {
     stopReplay(false);
     m_history.clear();
     cleaner.reset();
+    m_crcExpected = false;
     m_seq = 0;
     // Sin registro en ceros (DAT-10): el reinicio se comunica a las vistas con
     // sessionCleared, que les llega después de cualquier muestra anterior.
@@ -328,6 +333,7 @@ bool AcquisitionWorker::loadFromCsv(const QString& path)
     logEvent(QStringLiteral("replay_started"),
              {{"file", QFileInfo(path).fileName()}, {"format", TelemetryCsv::formatId(m_replay->format())},
               {"speed", m_replay->speed()}});
+    emit replayOpened();
     m_replay->start();
     return true;
 }

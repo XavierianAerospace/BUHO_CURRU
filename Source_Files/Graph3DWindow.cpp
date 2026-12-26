@@ -274,6 +274,11 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
         if (camId == 3 && m_camera3) m_camera3->setFrame(frame);
         if (camId == 4 && m_camera4) m_camera4->setFrame(frame);
     });
+    if (video) connect(video, &VideoSubsystem::playbackChanged, this, [this](int camId, bool playing, bool held) {
+        if (camId >= 1 && camId <= m_cameras.size())
+            m_cameras.at(camId - 1)->setSource(held ? CameraWidget::Source::Held : playing ? CameraWidget::Source::Playing
+                                                                                       : CameraWidget::Source::Live);
+    });
     if (video) connect(video, &VideoSubsystem::sourceSizeChanged, this, [this](int camId, const QSize& size) {
         if (camId >= 1 && camId <= m_cameras.size())
             m_cameras.at(camId - 1)->setSourceSize(size);

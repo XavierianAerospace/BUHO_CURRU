@@ -120,6 +120,21 @@ Quit the program?</translation>
         <source>✔ Estado: CONECTADO</source>
         <translation>✔ Status: CONNECTED</translation>
     </message>
+    <message>
+        <source>○ Video grabado · en pausa</source>
+        <translation>○ Recorded video · paused</translation>
+    </message>
+    <message>
+        <source>✔ Video grabado</source>
+        <translation>✔ Recorded video</translation>
+    </message>
+</context>
+<context>
+    <name>ChartPanel</name>
+    <message>
+        <source>Tiempo (s)</source>
+        <translation>Time (s)</translation>
+    </message>
 </context>
 <context>
     <name>CompareView</name>
@@ -210,6 +225,10 @@ Quit the program?</translation>
     <message>
         <source>Tiempo desde el despegue (s)</source>
         <translation>Time since liftoff (s)</translation>
+    </message>
+    <message>
+        <source>▲ %1 no trae la hora de las muestras: sus tiempos y velocidades suponen 5 Hz.</source>
+        <translation>▲ %1 does not carry sample times: its times and speeds assume 5 Hz.</translation>
     </message>
 </context>
 <context>
@@ -785,6 +804,18 @@ TCP clients: %3</translation>
     <message>
         <source>No se pudo exportar: %1</source>
         <translation>Could not export: %1</translation>
+    </message>
+    <message>
+        <source>Hora de las muestras</source>
+        <translation>Sample times</translation>
+    </message>
+    <message>
+        <source>▲ no consta: tiempos y velocidades suponen 5 Hz</source>
+        <translation>▲ not recorded: times and speeds assume 5 Hz</translation>
+    </message>
+    <message>
+        <source>de recepción</source>
+        <translation>reception time</translation>
     </message>
 </context>
 <context>
@@ -2701,6 +2732,18 @@ Send it?</translation>
     <message>
         <source>Pruebe con otro puerto o reconecte el dispositivo</source>
         <translation>Try another port or reconnect the device</translation>
+    </message>
+    <message>
+        <source>no se envió: la orden anterior aún espera respuesta</source>
+        <translation>not sent: the previous command is still waiting for an answer</translation>
+    </message>
+    <message>
+        <source>Grabación</source>
+        <translation>Recording</translation>
+    </message>
+    <message>
+        <source>Sesión reiniciada: la grabación sigue en un archivo nuevo</source>
+        <translation>Session restarted: the recording continues in a new file</translation>
     </message>
 </context>
 <context>

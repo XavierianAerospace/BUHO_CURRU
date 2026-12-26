@@ -135,10 +135,13 @@ signals:
     void storageError(const QString& error);
     // Reproducción: lote publicado (para el control de flujo), progreso y fin.
     void replayBatchPublished(quint64 batch);
+    // Se abrió un archivo: llega después de cualquier muestra del anterior.
+    void replayOpened();
     void replayProgress(qint64 rows, double seconds, int percent);
     void replayFinished(qint64 rows);
     void replayFailed(const QString& error);
-    // result: ok, rejected (la aviónica dijo ERR), timeout o not_sent.
+    // result: ok, rejected (la aviónica dijo ERR), timeout, not_sent o busy (la
+    // orden anterior aún espera respuesta).
     void commandResult(const QString& command, const QString& result);
     void diagnosticsReady(quint64 accepted, quint64 discarded, const QString& directory, const QString& error);
 
@@ -182,6 +185,7 @@ private:
     QString m_lastError;
     QString m_operator;
     void finishCommand(const char* result);
+    bool m_crcExpected = false;   // esta sesión ya trajo tramas con CRC válido
     bool m_commandsEnabled = false;
     QTimer* m_commandTimer = nullptr;
     int m_commandId = 0;

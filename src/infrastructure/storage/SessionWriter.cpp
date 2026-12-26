@@ -4,6 +4,7 @@
 #include "infrastructure/storage/TelemetryCsv.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QSaveFile>
@@ -221,12 +222,50 @@ void SessionWriter::writeSamplesHeader(bool withLink)
     samplesHeaderPending_ = false;
 }
 
+// La trama ampliada empezó después de la primera muestra (aviónica aún arrancando):
+// se reescribe lo anterior con las columnas nuevas vacías. Si no se puede, el
+// archivo sigue como estaba; los datos completos están en raw.log.
+void SessionWriter::addLinkColumns()
+{
+    withLink_ = true;
+    samples_.flush();
+    samples_.close();
+    const QString temporary = samplesPath_ + QStringLiteral(".tmp");
+    bool ok = false;
+    {
+        QFile in(samplesPath_), out(temporary);
+        if (in.open(QIODevice::ReadOnly) && out.open(QIODevice::WriteOnly)) {
+            ok = true;
+            for (bool header = true; ok && !in.atEnd(); header = false) {
+                QByteArray line = in.readLine();
+                if (line.endsWith('\n'))
+                    line.chop(1);
+                line += header ? TelemetryCsv::kLinkColumns : ",,,,";
+                line += '\n';
+                ok = out.write(line) == line.size();
+            }
+            ok = ok && out.flush();
+        }
+    }
+    std::error_code error;
+    if (ok)
+        std::filesystem::rename(std::filesystem::path(temporary.toStdWString()), std::filesystem::path(samplesPath_.toStdWString()), error);
+    if (!ok || error) {
+        QFile::remove(temporary);
+        withLink_ = false;
+    }
+    samples_.clear();
+    openStream(samples_, samplesBuf_, samplesPath_, /*append=*/true, nullptr);
+}
+
 void SessionWriter::writeSample(const SensorData& d)
 {
     if (!samples_.is_open())
         return;
     if (samplesHeaderPending_)
         writeSamplesHeader(d.link.any());
+    else if (!withLink_ && d.link.any())
+        addLinkColumns();
     samples_ << TelemetryCsv::formatSample(d, withLink_);
     ++sampleCount_;
 }

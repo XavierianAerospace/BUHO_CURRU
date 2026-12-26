@@ -46,8 +46,11 @@ function show(s){
   if(p){a.href="https://maps.google.com/?q="+p.lat+","+p.lon;a.textContent=T.open;$("pos").textContent=p.lat+", "+p.lon}
 }
 async function tick(){
-  try{const r=await fetch("state?k="+encodeURIComponent(key),{cache:"no-store"});if(!r.ok)throw 0;show(await r.json())}
+  // Fuera del alcance de la Wi-Fi la petición no falla: se queda esperando.
+  const c=new AbortController(),limit=setTimeout(()=>c.abort(),3000);
+  try{const r=await fetch("state?k="+encodeURIComponent(key),{cache:"no-store",signal:c.signal});if(!r.ok)throw 0;show(await r.json())}
   catch{$("link").textContent=T.offline;$("link").className="bad"}
+  finally{clearTimeout(limit)}
   setTimeout(tick,document.hidden?5000:1000)
 }
 tick();

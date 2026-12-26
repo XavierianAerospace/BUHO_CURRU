@@ -22,6 +22,13 @@ LineFramer::Result LineFramer::feed(const QByteArray& chunk)
         m_buffer.remove(0, nl + 1);
         if (m_discarding) {
             m_discarding = false;   // fin de la línea ya descartada
+            m_syncing = false;
+            continue;
+        }
+        if (m_syncing) {
+            m_syncing = false;
+            line.chop(1);
+            out.partial = line.left(kMaxLineBytes);
             continue;
         }
         if (line.size() - 1 > kMaxLineBytes) {
@@ -34,8 +41,9 @@ LineFramer::Result LineFramer::feed(const QByteArray& chunk)
     return out;
 }
 
-void LineFramer::reset()
+void LineFramer::reset(bool midStream)
 {
+    m_syncing = midStream;
     m_buffer.clear();
     m_discarding = false;
 }

@@ -18,10 +18,14 @@ public:
     struct Result {
         QList<QByteArray> lines;      // completas, con su '\n'
         QList<QByteArray> overlong;   // primeros kMaxLineBytes de cada línea descartada
+        QByteArray partial;           // lo recibido antes del primer '\n' tras abrir el puerto
     };
 
     Result feed(const QByteArray& chunk);
-    void reset();
+    // `midStream`: el puerto se acaba de abrir y lo primero que llegue puede ser el
+    // final de una línea. Se entrega aparte (partial): la cola de una trama ampliada
+    // tiene campos de sobra para pasar por otra más corta, con todo corrido.
+    void reset(bool midStream = false);
 
     quint64 discardedLines() const { return m_discarded; }
     int pendingBytes() const { return int(m_buffer.size()); }
@@ -29,6 +33,7 @@ public:
 private:
     QByteArray m_buffer;
     bool m_discarding = false;   // dentro de una línea demasiado larga, hasta el '\n'
+    bool m_syncing = false;
     quint64 m_discarded = 0;
 };
 

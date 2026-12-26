@@ -2,6 +2,7 @@
 // ventana, informe PDF, KML, comparación, vista móvil, órdenes a la aviónica y
 // grabación de cámaras. Con la adquisición real y el doble del puerto serie.
 #include "BuhoTestSupport.h"
+#include "AppCommands.h"
 #include "CompareView.h"
 #include "FakeProbes.h"
 #include "FlightMonitor.h"
@@ -19,6 +20,7 @@
 #include "WindowManager.h"
 #include "widget.h"
 #include "core/flight/PhaseAlerts.h"
+#include "core/quality/SamplePipeline.h"
 #include "core/telemetry/CommandLink.h"
 #include "core/telemetry/TelemetryParser.h"
 #include "infrastructure/publish/MobileServer.h"
@@ -34,6 +36,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSignalSpy>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTranslator>
@@ -209,6 +212,73 @@ private slots:
         QCOMPARE(parseTelemetryLine(frame17() + ",,x,9,5", partial).status, ParseStatus::Ok);
         QVERIFY(std::isnan(partial.link.batteryV) && std::isnan(partial.link.rssiDbm) && partial.link.deploy == -1);
         QCOMPARE(partial.link.packet, int64_t(5));
+    }
+
+    // Desde que llega una trama con CRC, una a la que le cortaron el final no pasa.
+    void truncatedFrameIsRejectedOnceCrcIsSeen()
+    {
+        DataCleaner cleaner;
+        bool crc = false;
+        SensorData s;
+        const QByteArray good = frame(723.69);
+        const QByteArray cut = good.left(good.indexOf("723.69") + 1);   // «...,90,7»
+        QVERIFY(validateLine(cut, s, cleaner, &crc).accepted());        // sin CRC no se puede saber
+        QVERIFY(validateLine(good, s, cleaner, &crc).accepted());
+        s = SensorData();
+        QCOMPARE(validateLine(cut, s, cleaner, &crc).status, ParseStatus::ChecksumError);
+        QVERIFY(std::isnan(s.AltDiff));                                 // y no deja nada en la muestra
+    }
+
+    // La trama ampliada que empieza tarde no pierde sus columnas.
+    void linkColumnsCanAppearLater()
+    {
+        Workspace ws;
+        SessionWriter w;
+        QVERIFY(w.openSessionAt(ws.path("tarde"), QDateTime::currentDateTimeUtc(), {}));
+        for (int i = 0; i < 50; ++i) {
+            SensorData s = parsed(frame(1, 0, i), i / 5.0);
+            if (i < 20)
+                s.link = LinkData();
+            w.writeSample(s);
+        }
+        w.close();
+        const TelemetryCsv::ReadResult r = TelemetryCsv::readFile(ws.path("tarde/samples.csv"));
+        QCOMPARE(int(r.rows.size()), 50);
+        QCOMPARE(r.skippedLines, 0);
+        QVERIFY(!r.rows[19].link.any());
+        QCOMPARE(r.rows[20].link.packet, int64_t(20));
+        QCOMPARE(r.rows[49].link.packet, int64_t(49));
+        QCOMPARE(QDir(ws.path("tarde")).entryList({"*.tmp"}).size(), 0);
+    }
+
+    // Reiniciar durante REC sigue en otro archivo: en uno solo el reloj volvería atrás.
+    void restartSplitsTheRecording()
+    {
+        Rig rig;
+        rig.manager.processRawData(frame(0) + "\n");
+        rig.windows.iniciarGrabacion();
+        const QString first = rig.windows.archivoGrabacion();
+        rig.windows.requestReset();
+        QTRY_VERIFY(rig.windows.archivoGrabacion() != first);
+        QVERIFY(rig.windows.isRecording());
+        rig.windows.detenerGrabacion();
+        QCOMPARE(QDir(rig.ws.dataDir() + "/recordings").entryList({"rec_*.csv"}).size(), 2);
+    }
+
+    // Abrir otro archivo a mitad de una reproducción: el segundo se ve entero.
+    void secondReplayIsNotDiscarded()
+    {
+        Rig rig;
+        const QString samples = writeFlight(rig.ws.path("a"));
+        for (int round = 0; round < 2; ++round) {
+            QVERIFY(AppCommands::openReplayFile(&rig.windows, samples));
+            if (round == 0)
+                QTest::qWait(30);   // a medias
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(rig.windows.flight()->state().phase, FlightPhase::Landed, 10000);
+        QCOMPARE(rig.windows.flight()->events().size(), std::size_t(3));
+        QVERIFY(std::fabs(rig.windows.flight()->state().maxHeight - 412.8) < 2);
+        QCOMPARE(rig.windows.currentSamplesPath(), QFileInfo(samples).absoluteFilePath());
     }
 
     // Las columnas del enlace van y vuelven del disco, y no aparecen sin ellas.
@@ -681,11 +751,27 @@ private slots:
         QCOMPARE(serialWrites().size(), 1);
     }
 
+    // El cohete despega con el diálogo de confirmación abierto: no se envía.
+    void liftoffDuringTheConfirmationStopsTheCommand()
+    {
+        Rig rig({{"commands", QJsonObject{{"enabled", true}}}});
+        rig.windows.setConfirmer([&](QWidget*, const QString&, const QString&) {
+            rig.fly(8);
+            return true;
+        });
+        QVERIFY(!rig.windows.sendAvionicsCommand(nullptr, "CAL_GYRO"));
+        QTest::qWait(50);
+        QVERIFY(serialWrites().isEmpty());
+    }
+
     void commandWithoutAnswerTimesOut()
     {
         Rig rig({{"commands", QJsonObject{{"enabled", true}}}});
         QSignalSpy results(&rig.manager, &SensorManager::commandResult);
         QVERIFY(rig.windows.sendAvionicsCommand(nullptr, "PING"));
+        QVERIFY(rig.windows.sendAvionicsCommand(nullptr, "CAL_ACC"));   // la anterior espera: se dice, no se calla
+        QTRY_COMPARE(results.size(), 1);
+        QCOMPARE(results.takeFirst(), (QVariantList{"CAL_ACC", "busy"}));
         QTRY_COMPARE_WITH_TIMEOUT(results.size(), 1, 5000);
         QCOMPARE(results[0][1].toString(), QString("timeout"));
     }
@@ -693,12 +779,10 @@ private slots:
     // --- Cámaras
     void ffmpegArgumentsForEachUse()
     {
-        const QStringList live = VideoManager::ffmpegArguments("udp://x", QString(), {});
-        QVERIFY(live.contains("udp://x") && !live.contains("copy") && live.last() == "pipe:1");
-        const QStringList rec = VideoManager::ffmpegArguments("udp://x", "a.ts", {});
-        QVERIFY(rec.indexOf("copy") < rec.indexOf("a.ts") && rec.indexOf("a.ts") < rec.indexOf("pipe:1"));
-        const QStringList play = VideoManager::ffmpegArguments("udp://x", QString(), {"b.ts", 12.5, 2.0, false});
-        QVERIFY(!play.contains("udp://x"));
+        const QStringList live = VideoManager::ffmpegArguments({});
+        QVERIFY(live.contains("pipe:0") && live.last() == "pipe:1");
+        const QStringList play = VideoManager::ffmpegArguments({"b.ts", 12.5, 2.0, false});
+        QVERIFY(!play.contains("pipe:0"));
         QCOMPARE(play[play.indexOf("-ss") + 1], QString("12.500"));
         QCOMPARE(play[play.indexOf("-readrate") + 1], QString("2.00"));
     }
@@ -724,11 +808,20 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(frames.size() > 5, 20000);
         QCOMPARE(video.connectedCount(), 1);
         QDir().mkpath(ws.path("rec"));
+        // Empezar y parar de grabar no corta la imagen (antes, unos 5 s).
+        QElapsedTimer gap;
+        qint64 worst = 0;
+        gap.start();
+        const auto watch = connect(&video, &VideoSubsystem::frameReady, &video, [&] { worst = std::max(worst, gap.restart()); });
+        const qint64 pressed = QDateTime::currentMSecsSinceEpoch();
         video.startRecording(ws.path("rec/rec_A.csv"));
         QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(ws.path("rec/rec_A_video.json")), 15000);
         QTest::qWait(3000);
+        const double recordedS = double(QDateTime::currentMSecsSinceEpoch() - pressed) / 1000.0;
         video.stopRecording();
-        QTest::qWait(1500);
+        QTest::qWait(1000);
+        disconnect(watch);
+        QVERIFY2(worst < 700, qPrintable(QString("%1 ms sin imagen").arg(worst)));
         camera.kill();
         camera.waitForFinished();
         const QJsonObject index = readJsonObject(ws.path("rec/rec_A_video.json"));
@@ -736,6 +829,14 @@ private slots:
         QCOMPARE(first.value("camera").toInt(), 1);
         QCOMPARE(first.value("file").toString(), QString("rec_A_cam1.ts"));
         QVERIFY(QFileInfo(ws.path("rec/rec_A_cam1.ts")).size() > 20000);
+        QVERIFY(qAbs(qint64(first.value("start_utc_ms").toDouble()) - pressed) < 500);
+        // El archivo dura lo que se grabó: su hora de inicio vale para sincronizarlo.
+        QProcess probe;
+        probe.start(ffmpeg, {"-hide_banner", "-i", ws.path("rec/rec_A_cam1.ts")});
+        probe.waitForFinished();
+        const QRegularExpressionMatch m = QRegularExpression("Duration: 00:00:(\\d+\\.\\d+)").match(probe.readAllStandardError());
+        QVERIFY(m.hasMatch());
+        QVERIFY2(std::fabs(m.captured(1).toDouble() - recordedS) < 1.0, qPrintable(QString("%1 de %2 s").arg(m.captured(1)).arg(recordedS)));
 
         QTest::qWait(3500);   // la cámara se da por perdida
         frames.clear();

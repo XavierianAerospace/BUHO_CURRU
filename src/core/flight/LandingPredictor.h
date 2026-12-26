@@ -37,6 +37,7 @@ namespace LandingPredictor {
 constexpr double kMaxHeightM = 30000.0;
 constexpr double kWindUncertaintyMps = 2.0;
 constexpr double kGpsUncertaintyM = 10.0;
+constexpr double kMaxFixAgeS = 10.0;   // con una posición más vieja no se estima
 
 LandingEstimate predict(const FlightState& state, const LandingInputs& inputs);
 

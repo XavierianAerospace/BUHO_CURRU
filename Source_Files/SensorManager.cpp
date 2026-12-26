@@ -36,6 +36,7 @@ SensorManager::SensorManager(TelemetryBus* bus, QObject* parent)
     connect(m_worker, &AcquisitionWorker::replayBatchPublished, this, [this](quint64 batch) {
         postToWorker([this, batch] { m_worker->acknowledgeReplay(batch); });
     });
+    connect(m_worker, &AcquisitionWorker::replayOpened, this, &SensorManager::replayOpened);
     connect(m_worker, &AcquisitionWorker::replayProgress, this, &SensorManager::replayProgress);
     connect(m_worker, &AcquisitionWorker::storageError, this, &SensorManager::storageError);
     connect(m_worker, &AcquisitionWorker::replayFinished, this, &SensorManager::replayFinished);

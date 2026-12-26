@@ -57,7 +57,7 @@ WindowManager::WindowManager(QObject* parent) : QObject(parent) {
     m_videoSync->setInterval(500);
     connect(m_videoSync, &QTimer::timeout, this, [this] {
         if (m_video && m_modoArchivo && m_replayUtcMs > 0)
-            m_video->syncPlayback(m_replayUtcMs, m_replaySpeed, m_replayPaused);
+            m_video->syncPlayback(m_replayUtcMs, m_replaySpeed, m_replayPaused || m_replayDone);
     });
 
     m_timerGrabacion = new QTimer(this);
@@ -133,6 +133,7 @@ void WindowManager::setSensorManager(SensorManager* manager) {
             const bool ok = result == QLatin1String("ok");
             const QString detail = ok ? tr("la aviónica confirmó la orden")
                                    : result == QLatin1String("rejected") ? tr("la aviónica rechazó la orden")
+                                   : result == QLatin1String("busy") ? tr("no se envió: la orden anterior aún espera respuesta")
                                    : result == QLatin1String("timeout") ? tr("sin respuesta en 3 s")
                                                                         : tr("no se envió: el puerto no está abierto para escribir");
             m_notifications->post(ok ? Theme::Level::Ok : Theme::Level::Warn, tr("Aviónica"), QStringLiteral("%1: %2").arg(command, detail));
@@ -154,6 +155,13 @@ void WindowManager::setSensorManager(SensorManager* manager) {
         connect(m_sensorManager, &SensorManager::sessionCleared, this, [this] {
             m_clock->reset();
             m_storageFailed = false;
+            // La sesión nueva empieza su reloj en cero: en un mismo archivo el tiempo
+            // volvería atrás y el vuelo no se podría analizar.
+            if (m_recording) {
+                detenerGrabacion();
+                iniciarGrabacion();
+                m_notifications->post(Theme::Level::Ok, tr("Grabación"), tr("Sesión reiniciada: la grabación sigue en un archivo nuevo"));
+            }
             m_invalidRun.fill(0);
             emit dataResetRequested();
         });
@@ -176,6 +184,16 @@ void WindowManager::setSensorManager(SensorManager* manager) {
                                   tr("No se pueden guardar los datos de la sesión: %1").arg(error),
                                   tr("Revise el espacio libre y la carpeta de datos (data.dir); la adquisición sigue"));
         });
+        // Al abrir un archivo mientras se veía otro, sus últimas muestras aún estaban
+        // en cola: se vacía de nuevo cuando ya pasaron todas.
+        connect(m_sensorManager, &SensorManager::replayOpened, this, [this] {
+            if (!m_modoArchivo)
+                return;
+            m_replayUtcMs = 0;
+            m_replayDone = false;
+            emit dataResetRequested();
+        });
+        connect(m_sensorManager, &SensorManager::replayFinished, this, [this](qint64) { m_replayDone = true; });
         connect(m_sensorManager, &SensorManager::replayProgress, this, &WindowManager::replayProgress);
         connect(m_sensorManager, &SensorManager::replayFinished, this, &WindowManager::replayFinished);
         connect(m_sensorManager, &SensorManager::replayFailed, this, [this](const QString& error) {
@@ -311,13 +329,20 @@ void WindowManager::flushFiles() {
 bool WindowManager::sendAvionicsCommand(QWidget* parent, const QString& command) {
     if (!m_sensorManager || !m_config->commandsEnabled())
         return false;
-    if (m_flight->state().inFlight()) {
+    const auto refusedInFlight = [&] {
+        if (!m_flight->state().inFlight())
+            return false;
         m_notifications->post(Theme::Level::Warn, tr("Aviónica"), tr("%1 no se envía con el cohete en vuelo").arg(command));
+        return true;
+    };
+    if (refusedInFlight())
         return false;
-    }
     if (command != QLatin1String("PING")
         && !confirm(parent, tr("Orden a la aviónica"),
                     tr("Se enviará %1 a la aviónica. El cohete debe estar quieto y en su posición de referencia.\n¿Desea enviarla?").arg(command)))
+        return false;
+    // Pudo despegar con el diálogo abierto.
+    if (refusedInFlight())
         return false;
     m_sensorManager->sendCommand(command);
     return true;

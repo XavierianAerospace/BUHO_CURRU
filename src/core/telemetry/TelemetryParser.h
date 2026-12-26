@@ -20,6 +20,7 @@ enum class ParseStatus { Ok, Empty, Incomplete, ParseError, ChecksumError };
 struct ParseResult {
     ParseStatus status = ParseStatus::Empty;
     int badField = -1;   // índice del primer campo ilegible (ParseError)
+    bool checksum = false;   // la línea traía un CRC, y es correcto
 };
 
 // Rellena solo los campos medidos de `out` (no toca seq ni tiempos de recepción).

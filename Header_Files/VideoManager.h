@@ -5,12 +5,15 @@
 #include <QThread>
 #include <QImage>
 #include <QSize>
+#include <QFile>
 #include <QMutex>
 #include <atomic>
 
 // Receptor UDP de una cámara, en el hilo de su canal (VideoSubsystem): lanza
 // ffmpeg.exe, que entrega RGB 640×360 a 30 fps por su salida estándar (modo
 // CLI), o lee con libav si se compiló con HAS_FFMPEG.
+class QUdpSocket;
+
 class VideoManager : public QObject {
     Q_OBJECT
 public:
@@ -39,9 +42,9 @@ public:
     // error de ffmpeg, lo único que va al registro.
     static bool isProblemLine(const QString& ffmpegLine);
 
-    // Grabación (video.record): la próxima vez que arranque ffmpeg copia además el
-    // flujo, sin recodificar, a <base>.ts (<base>_2.ts... si la señal se corta).
-    // Vacío: deja de grabar. Relanza ffmpeg: la imagen salta un instante.
+    // Grabación (video.record): guarda lo que llega de la cámara, tal cual y sin
+    // recodificar, en <base>.ts (<base>_2.ts... si la señal se corta). Vacío: deja de
+    // grabar. Empieza y para sin tocar la imagen en pantalla.
     void setRecording(const QString& base);
     // Reproduce `file` desde `offsetS` a `rate` veces su velocidad en lugar de la
     // cámara; con `hold`, deja la última imagen. Sin argumentos vuelve a la cámara.
@@ -53,7 +56,7 @@ public:
         bool active() const { return hold || !file.isEmpty(); }
     };
     void setPlayback(const Playback& playback);
-    static QStringList ffmpegArguments(const QString& inputUrl, const QString& recordFile, const Playback& playback);
+    static QStringList ffmpegArguments(const Playback& playback);
 
 public slots:
     void start();
@@ -63,29 +66,31 @@ signals:
     void frameReceived(const QImage& frame);
     void connectionStatusChanged(bool connected);
     void sourceSizeDetected(const QSize& size);
-    // Empezó un archivo de grabación; `startUtcMs`, la hora de su primera imagen.
+    // Empezó un archivo de grabación; `startUtcMs`, la hora de su primer paquete.
     void recordingStarted(const QString& file, qint64 startUtcMs);
 
 private:
     void runReceptionLoop();
     void runFfmpegCliLoop();
     void waitBeforeRetry(int ms) const;
-    // Espera, sin lanzar ffmpeg, a que llegue el primer paquete al puerto.
-    // false si se pidió parar o si el puerto no se pudo abrir (se avisa una vez).
-    bool waitForTraffic();
+    // Abre el puerto UDP; false si está ocupado (se avisa una vez y se reintenta).
+    bool openSocket(QUdpSocket& socket);
+    void record(const QByteArray& packet, const QString& base);
     bool m_portBusyReported = false;
 
     struct Request {
         QString recordBase;
         Playback playback;
-        int generation = 0;
+        int playbackGeneration = 0;
     };
     Request request() const;
-    bool requestChanged(int generation) const { return m_generation.load() != generation; }
 
     mutable QMutex m_requestMutex;
     Request m_request;
-    std::atomic_int m_generation{0};
+    std::atomic_int m_playbackGeneration{0};   // solo cambiar de fuente relanza ffmpeg
+    QFile m_recording;          // hilo de video
+    QString m_recordingBase;
+    bool m_recordFailed = false;
     quint16 m_port;
     QString m_ffmpegPath;
     QString m_bind = QStringLiteral("127.0.0.1");

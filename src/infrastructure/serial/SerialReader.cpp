@@ -24,7 +24,7 @@ bool SerialReader::start(const QString& portName, int baud) {
         return false;
     }
 
-    framer_.reset();
+    framer_.reset(/*midStream=*/true);
     return true;
 }
 
@@ -43,6 +43,8 @@ QString SerialReader::errorString() const { return port_->errorString(); }
 
 void SerialReader::onReadyRead() {
     const LineFramer::Result r = framer_.feed(port_->readAll());
+    if (!r.partial.isEmpty())
+        emit partialLine(r.partial);
     for (const QByteArray& line : r.lines)
         emit dataReceived(line);
     for (const QByteArray& head : r.overlong)

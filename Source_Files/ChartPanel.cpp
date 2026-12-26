@@ -76,7 +76,7 @@ void ChartPanel::buildChart()
 
     m_axisX = new QValueAxis();
     m_axisY = new QValueAxis();
-    m_axisX->setTitleText("Tiempo (s)");
+    m_axisX->setTitleText(tr("Tiempo (s)"));
     m_axisY->setTitleText(DashboardViewModel::axisTitle(m_spec));
     for (QValueAxis* axis : {m_axisX, m_axisY})
         axis->setRange(0, 1);

@@ -9,6 +9,9 @@
 #include <QStringList>
 #include <QVector>
 
+#include <algorithm>
+#include <utility>
+
 // Análisis de un vuelo guardado: informe PDF, exportación a KML y comparación.
 // Pasa el archivo por el mismo FlightTracker que el modo vuelo en vivo, así que da
 // las mismas fases y máximos. No modifica nada.
@@ -35,6 +38,7 @@ struct FlightAnalysis {
     qint64 samples = 0;
     int skippedRows = 0;
     double durationS = 0.0;
+    bool assumedRate = false;       // sin hora de recepción: tiempos supuestos a 5 Hz
     QMap<QString, int> invalid;     // por campo: muestras fuera de rango
     QMap<QString, int> suspect;     // por campo: muestras dudosas
     qint64 packetsLost = -1;        // -1: la trama no lleva contador
@@ -42,6 +46,21 @@ struct FlightAnalysis {
     double minRssiDbm = FlightState::kNaN;
     FlightState state;              // al final del archivo
     std::vector<FlightEvent> events;
+
+    // Tramo que interesa dibujar: de 10 s antes del despegue a 30 s después del
+    // aterrizaje. Sin él, dos horas en la rampa dejan el vuelo en unos píxeles.
+    std::pair<double, double> window() const
+    {
+        const double first = points.isEmpty() ? 0.0 : points.first().t;
+        const double last = points.isEmpty() ? 0.0 : points.last().t;
+        if (!flew())
+            return {first, last};
+        double end = last;
+        for (const FlightEvent& e : events)
+            if (e.type == FlightEvent::Type::Landing)
+                end = std::min(last, e.tPlusS + 30.0);
+        return {std::max(first, -10.0), end};
+    }
 
     bool ok() const { return error.isEmpty(); }
     bool flew() const { return std::isfinite(state.liftoffS); }

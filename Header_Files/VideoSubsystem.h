@@ -59,6 +59,8 @@ signals:
     void frameReady(int camId, const QImage& frame);
     // Resolución de origen de la cámara (la imagen entregada es siempre 640×360).
     void sourceSizeChanged(int camId, const QSize& size);
+    // La cámara muestra video grabado (playing), quieto (held) o la imagen en vivo.
+    void playbackChanged(int camId, bool playing, bool held);
 
 private:
 
@@ -70,14 +72,15 @@ private:
         // Reproducción en curso: archivo, desde dónde y a qué velocidad se lanzó.
         QString playing;
         double playFrom = 0.0;
-        double playRate = 0.0;
+        double playRate = 0.0;    // 0: quieto
+        qint64 playedUtcMs = 0;   // la muestra con la que se lanzó
         QElapsedTimer sincePlay;
     };
 
     void offer(VideoChannel* vc, int camId, const QImage& frame);
     void deliver(int camId);
 
-    struct Recorded { int camera; QString file; qint64 startUtcMs; };
+    struct Recorded { int camera; QString file; qint64 startUtcMs; qint64 endUtcMs; };
     void onRecordingStarted(int camId, const QString& file, qint64 startUtcMs);
 
     QString m_recordBase;

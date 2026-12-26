@@ -57,9 +57,10 @@ void chart(QPainter& p, const QRectF& area, const FlightAnalysis& f, const QStri
     p.drawText(QRectF(area.left(), area.top(), area.width(), 40), Qt::AlignLeft | Qt::AlignTop, title);
     const QRectF plot = area.adjusted(150, 55, -10, -75);
     double lo = INFINITY, hi = -INFINITY, t0 = INFINITY, t1 = -INFINITY;
+    const auto [from, to] = f.window();
     for (const Point& s : f.points) {
         const double v = get(s);
-        if (!std::isfinite(v))
+        if (!std::isfinite(v) || s.t < from || s.t > to)
             continue;
         lo = std::min(lo, v); hi = std::max(hi, v);
         t0 = std::min(t0, s.t); t1 = std::max(t1, s.t);
@@ -114,7 +115,7 @@ void chart(QPainter& p, const QRectF& area, const FlightAnalysis& f, const QStri
     };
     for (const Point& s : f.points) {
         const double v = get(s);
-        if (!std::isfinite(v))
+        if (!std::isfinite(v) || s.t < from || s.t > to)
             continue;
         const int c = std::min(columns - 1, int((s.t - t0) / (t1 - t0) * columns));
         if (c != column) {
@@ -273,8 +274,8 @@ bool FlightReport::writePdf(const FlightAnalysis& f, const QString& outFile, QSt
     const double right = table(tr("Recuperación"), {
         {tr("Rampa"), s.padKnown ? QStringLiteral("%1, %2").arg(s.pad.latitude, 0, 'f', 6).arg(s.pad.longitude, 0, 'f', 6) : QStringLiteral("—")},
         {tr("Última posición"), s.positionKnown ? QStringLiteral("%1, %2").arg(s.position.latitude, 0, 'f', 6).arg(s.position.longitude, 0, 'f', 6) : QStringLiteral("—")},
-        {tr("Distancia a la rampa"), s.positionKnown ? FlightMonitor::metres(s.distance) : QStringLiteral("—")},
-        {tr("Rumbo desde la rampa"), s.positionKnown && s.distance > 15 ? QStringLiteral("%1° (%2)").arg(s.bearing, 0, 'f', 0).arg(FlightMonitor::compassName(s.bearing)) : QStringLiteral("—")},
+        {tr("Distancia a la rampa"), s.positionKnown && s.padKnown ? FlightMonitor::metres(s.distance) : QStringLiteral("—")},
+        {tr("Rumbo desde la rampa"), s.positionKnown && s.padKnown && s.distance > 15 ? QStringLiteral("%1° (%2)").arg(s.bearing, 0, 'f', 0).arg(FlightMonitor::compassName(s.bearing)) : QStringLiteral("—")},
         {tr("Batería mínima"), num(f.minBatteryV, 2, " V")},
         {tr("Señal de radio mínima"), num(f.minRssiDbm, 0, " dBm")}}, half + 60, half, yy);
     yy = std::max(left, right) + 30;
@@ -294,6 +295,7 @@ bool FlightReport::writePdf(const FlightAnalysis& f, const QString& outFile, QSt
     yy = table(tr("Calidad de los datos"), {
         {tr("Muestras"), QLocale().toString(f.samples)},
         {tr("Duración del archivo"), num(f.durationS, 0, " s")},
+        {tr("Hora de las muestras"), f.assumedRate ? tr("▲ no consta: tiempos y velocidades suponen 5 Hz") : tr("de recepción")},
         {tr("Filas ilegibles"), QString::number(f.skippedRows)},
         {tr("Tramas perdidas"), f.packetsLost < 0 ? tr("— (la trama no lleva contador)") : QString::number(f.packetsLost)},
         {tr("Fuera de rango, por campo"), sum(f.invalid)},

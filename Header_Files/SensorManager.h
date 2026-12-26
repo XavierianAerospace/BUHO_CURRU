@@ -97,6 +97,7 @@ signals:
     void sampleProcessed(const SensorData& sample);
     void linkStateChanged(int state, const QString& detail);
     void sessionCleared();
+    void replayOpened();
     void replayProgress(qint64 rows, double seconds, int percent);
     void storageError(const QString& error);
     void replayFinished(qint64 rows);

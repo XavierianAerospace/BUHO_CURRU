@@ -73,7 +73,7 @@ ParseResult parseTelemetryLine(const QByteArray& rawLine, SensorData& out)
 {
     QByteArray line = rawLine.trimmed();
     if (line.isEmpty())
-        return {ParseStatus::Empty, -1};
+        return {ParseStatus::Empty, -1, false};
 
     // Suma de verificación opcional: «...,21.50*A1B2».
     const int star = line.lastIndexOf('*');
@@ -82,7 +82,7 @@ ParseResult parseTelemetryLine(const QByteArray& rawLine, SensorData& out)
         const uint sent = line.mid(star + 1).trimmed().toUInt(&ok, 16);
         line.truncate(star);
         if (!ok || sent != telemetryCrc16(line))
-            return {ParseStatus::ChecksumError, -1};
+            return {ParseStatus::ChecksumError, -1, false};
     }
 
     // Prefijo opcional de emisor ("#ID:", "BUHO:") antes del primer campo
@@ -95,10 +95,10 @@ ParseResult parseTelemetryLine(const QByteArray& rawLine, SensorData& out)
 
     const QList<QByteArray> v = line.split(',');
     if (v.size() < 15)
-        return {ParseStatus::Incomplete, -1};
+        return {ParseStatus::Incomplete, -1, false};
 
     SensorData s;
-    const auto fail = [](int field) { return ParseResult{ParseStatus::ParseError, field}; };
+    const auto fail = [](int field) { return ParseResult{ParseStatus::ParseError, field, false}; };
 
     if (!toNumber(v[0], s.latitude)) return fail(0);
     if (!toNumber(v[1], s.longitude)) return fail(1);
@@ -146,7 +146,7 @@ ParseResult parseTelemetryLine(const QByteArray& rawLine, SensorData& out)
     out.link = s.link;
     out.invalidMask = 0;
     out.suspectMask = 0;
-    return {ParseStatus::Ok, -1};
+    return {ParseStatus::Ok, -1, star >= 0};
 }
 
 const char* parseStatusName(ParseStatus status)

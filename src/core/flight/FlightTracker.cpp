@@ -7,7 +7,12 @@ namespace {
 
 constexpr double kSpeedWindowS = 1.0;     // velocidad vertical: recta de 1 s
 constexpr double kGroundWindowS = 4.0;    // velocidad sobre el terreno
+constexpr double kMinSpanS = 0.4;         // menos tiempo no da una velocidad fiable
 constexpr double kGapS = 3.0;             // un corte mayor no se interpola
+constexpr double kPeakWindowS = 1.0;      // máximo: mediana de 1 s
+constexpr double kFallS = 1.0;            // el apogeo exige una caída sostenida
+constexpr double kReseatS = 5.0;          // altura estable y distinta: nueva referencia de la rampa
+constexpr double kSteadyMps = 1.0;
 constexpr double kPadTimeConstantS = 10.0;
 
 double median3(double a, double b, double c)
@@ -56,7 +61,7 @@ void FlightTracker::updatePosition(const SensorData& s, double t)
         || (s.noFixMask & fieldBit(SensorField::Latitude)))
         return;
     const GeoMath::Point p{lat, lon};
-    if (m_state.phase == FlightPhase::Pad || m_state.phase == FlightPhase::Unknown) {
+    if (m_state.phase == FlightPhase::Pad || (m_state.phase == FlightPhase::Unknown && !m_moving)) {
         if (!m_state.padKnown) {
             m_state.pad = p;
             m_state.padKnown = true;
@@ -72,10 +77,13 @@ void FlightTracker::updatePosition(const SensorData& s, double t)
     m_state.positionKnown = true;
     m_state.positionS = t;
     m_state.positionUtcMs = s.rxUtcMs;
-    m_state.distance = GeoMath::distanceM(m_state.pad, p);
-    m_state.bearing = GeoMath::bearingDeg(m_state.pad, p);
-    if (!std::isfinite(m_state.maxDistance) || m_state.distance > m_state.maxDistance)
-        m_state.maxDistance = m_state.distance;
+    // Sin GPS en la rampa no hay desde dónde medir.
+    if (m_state.padKnown) {
+        m_state.distance = GeoMath::distanceM(m_state.pad, p);
+        m_state.bearing = GeoMath::bearingDeg(m_state.pad, p);
+        if (!std::isfinite(m_state.maxDistance) || m_state.distance > m_state.maxDistance)
+            m_state.maxDistance = m_state.distance;
+    }
 
     if (!m_fixes.empty() && t - m_fixes.back().t > kGapS)
         m_fixes.clear();
@@ -93,18 +101,30 @@ void FlightTracker::updatePosition(const SensorData& s, double t)
 }
 
 // Pendiente (m/s) de la recta de mínimos cuadrados de los últimos `seconds`.
-double FlightTracker::slope(double seconds, double* covered) const
+double FlightTracker::slope(double seconds, bool* uneven) const
 {
-    if (covered)
-        *covered = 0.0;
+    if (uneven)
+        *uneven = false;
     if (m_heights.size() < 2)
         return FlightState::kNaN;
     const double end = m_heights.back().t;
     std::size_t first = m_heights.size() - 1;
     while (first > 0 && end - m_heights[first - 1].t <= seconds + 1e-6)
         --first;
-    if (m_heights.size() - first < 2)
-        first = m_heights.size() - 2;   // telemetría lenta: las dos últimas
+    // Las tramas llegan a ráfagas (radio, USB): dos separadas milisegundos darían
+    // miles de m/s. Se retrocede hasta cubrir un tiempo útil; si no lo hay, NaN.
+    while (first > 0 && end - m_heights[first].t < kMinSpanS)
+        --first;
+    if (end - m_heights[first].t < kMinSpanS)
+        return FlightState::kNaN;
+    if (uneven) {
+        // Una ráfaga: tramas pegadas (menos del 10 % del intervalo medio) que en
+        // realidad se midieron separadas; la altura salta sin que pase el tiempo.
+        double narrowest = end - m_heights[first].t;
+        for (std::size_t i = first + 1; i < m_heights.size(); ++i)
+            narrowest = std::min(narrowest, m_heights[i].t - m_heights[i - 1].t);
+        *uneven = narrowest < 0.1 * (end - m_heights[first].t) / double(m_heights.size() - 1 - first);
+    }
     double st = 0, sh = 0;
     const double n = double(m_heights.size() - first);
     for (std::size_t i = first; i < m_heights.size(); ++i) {
@@ -118,8 +138,6 @@ double FlightTracker::slope(double seconds, double* covered) const
         num += dt * (m_heights[i].altitude - mh);
         den += dt * dt;
     }
-    if (covered)
-        *covered = end - m_heights[first].t;
     return den > 0 ? num / den : FlightState::kNaN;
 }
 
@@ -136,6 +154,64 @@ FlightEvent FlightTracker::makeEvent(FlightEvent::Type type, double t, double he
     return e;
 }
 
+// ¿Lleva quieto `seconds`? Las dos mitades de la ventana tienen que estarlo: en el
+// apogeo la pendiente media también es cero (sube y baja lo mismo).
+bool FlightTracker::steady(double seconds, double limit) const
+{
+    if (m_heights.size() < 3)
+        return false;
+    const double end = m_heights.back().t;
+    std::size_t first = m_heights.size() - 1;
+    while (first > 0 && end - m_heights[first].t < seconds)
+        --first;
+    const double covered = end - m_heights[first].t;
+    if (covered < seconds)
+        return false;
+    const auto mean = [&](double from, double to, double* at) {
+        double sum = 0, when = 0;
+        int n = 0;
+        for (std::size_t i = first; i < m_heights.size(); ++i) {
+            const double age = m_heights[i].t - m_heights[first].t;
+            if (age < from || age > to)
+                continue;
+            sum += m_heights[i].altitude;
+            when += age;
+            ++n;
+        }
+        *at = n ? when / n : 0;
+        return n ? sum / n : FlightState::kNaN;
+    };
+    double ta = 0, tb = 0, tc = 0;
+    const double third = covered / 3;
+    const double a = mean(0, third, &ta), b = mean(third, 2 * third, &tb), c = mean(2 * third, covered, &tc);
+    if (!std::isfinite(a) || !std::isfinite(c) || tc - ta <= 0)
+        return false;
+    if (std::fabs(c - a) / (tc - ta) > limit)
+        return false;
+    return !std::isfinite(b)
+           || (std::fabs(b - a) / std::max(1e-3, tb - ta) <= 4 * limit && std::fabs(c - b) / std::max(1e-3, tc - tb) <= 4 * limit);
+}
+
+// Altura representativa del último segundo: un golpe del barómetro de unas décimas
+// (transónico, eyección) no llega a la altura máxima.
+double FlightTracker::peakAltitude(double* atS) const
+{
+    std::vector<double> window;
+    const double end = m_heights.back().t;
+    double from = end;
+    for (auto it = m_heights.rbegin(); it != m_heights.rend() && end - it->t <= kPeakWindowS + 1e-6; ++it) {
+        window.push_back(it->altitude);
+        from = it->t;
+    }
+    *atS = (from + end) / 2;
+    if (window.size() < 5) {      // telemetría lenta: ya filtrada por la mediana de 3
+        *atS = end;
+        return m_heights.back().altitude;
+    }
+    std::nth_element(window.begin(), window.begin() + long(window.size() / 2), window.end());
+    return window[window.size() / 2];
+}
+
 void FlightTracker::updateHeight(const SensorData& s, double t)
 {
     const double raw = s.numeric(SensorField::AltDiff);
@@ -144,9 +220,9 @@ void FlightTracker::updateHeight(const SensorData& s, double t)
     if (!m_heights.empty() && t - m_heights.back().t > kGapS) {
         m_heights.clear();   // tras un corte, la pendiente entre los extremos engañaría
         m_rawCount = 0;
-        m_falling = 0;
+        m_fallingSince = FlightState::kNaN;
     }
-    // Mediana de 3: un pico de una sola muestra no llega a las fases ni al máximo.
+    // Mediana de 3: un pico de una sola muestra no llega a las fases.
     m_raw[0] = m_raw[1];
     m_raw[1] = m_raw[2];
     m_raw[2] = raw;
@@ -154,31 +230,24 @@ void FlightTracker::updateHeight(const SensorData& s, double t)
     const double altitude = m_rawCount >= 3 ? median3(m_raw[0], m_raw[1], m_raw[2]) : raw;
     const double previousT = m_heights.empty() ? t : m_heights.back().t;
     m_heights.push_back({t, altitude, s.rxUtcMs});
-    while (m_heights.size() > 2 && t - m_heights[1].t >= std::max(m_rules.landedHoldS, kSpeedWindowS))
+    // Se conserva una muestra más vieja que la ventana: con cualquier periodo de
+    // trama la ventana queda cubierta entera.
+    while (m_heights.size() > 2 && t - m_heights[1].t >= std::max(m_rules.landedHoldS, kReseatS))
         m_heights.pop_front();
 
-    m_state.verticalSpeed = slope(kSpeedWindowS);
+    bool uneven = false;   // tramas a ráfagas: la velocidad vale poco y no cuenta para los máximos
+    m_state.verticalSpeed = slope(kSpeedWindowS, &uneven);
     if (!std::isfinite(m_firstS))
         m_firstS = t;
 
-    if (m_state.phase == FlightPhase::Unknown || m_state.phase == FlightPhase::Pad) {
-        const bool still = !std::isfinite(m_state.padAltitude)
-                           || std::fabs(altitude - m_state.padAltitude) < m_rules.liftoffHeightM / 2;
-        if (still) {
-            ema(m_state.padAltitude, altitude, t - previousT, kPadTimeConstantS);
-            const double pitch = s.numeric(SensorField::Pitch);
-            if (std::isfinite(pitch))
-                ema(m_state.padPitch, pitch, t - previousT, kPadTimeConstantS);
-        }
-        if (m_state.phase == FlightPhase::Unknown && t - m_firstS >= m_rules.padSettleS)
-            m_state.phase = FlightPhase::Pad;
-    }
-
-    m_state.height = altitude - m_state.padAltitude;
+    if (m_state.phase == FlightPhase::Unknown || m_state.phase == FlightPhase::Pad)
+        settle(s, altitude, t, t - previousT);
+    const bool padHeight = std::isfinite(m_state.padAltitude);
+    const double height = altitude - (padHeight ? m_state.padAltitude : 0.0);
+    m_state.height = padHeight ? height : FlightState::kNaN;
 
     if (m_state.phase == FlightPhase::Pad) {
-        m_state.maxHeight = FlightState::kNaN;
-        if (m_state.height >= m_rules.liftoffHeightM && m_state.verticalSpeed >= m_rules.liftoffSpeedMps) {
+        if (height >= m_rules.liftoffHeightM && m_state.verticalSpeed >= m_rules.liftoffSpeedMps) {
             // El despegue fue antes de confirmarlo: la última muestra aún en la rampa.
             Height start = m_heights.front();
             for (const Height& h : m_heights) {
@@ -187,7 +256,9 @@ void FlightTracker::updateHeight(const SensorData& s, double t)
             }
             m_state.phase = FlightPhase::Ascent;
             m_state.liftoffS = start.t;
-            m_state.maxHeight = m_state.height;
+            m_peak = height;
+            m_apogeeS = t;
+            m_state.maxHeight = height;
             m_state.maxVerticalSpeed = m_state.verticalSpeed;
             FlightEvent e = makeEvent(FlightEvent::Type::Liftoff, start.t, 0.0, start.utcMs);
             e.positionKnown = m_state.padKnown;
@@ -197,23 +268,39 @@ void FlightTracker::updateHeight(const SensorData& s, double t)
         return;
     }
 
-    if (m_state.phase == FlightPhase::Ascent) {
-        m_state.maxVerticalSpeed = std::max(m_state.maxVerticalSpeed, m_state.verticalSpeed);
-        if (m_state.height >= m_state.maxHeight) {
-            m_state.maxHeight = m_state.height;
-            m_apogeeS = t;
-            m_apogeeUtcMs = s.rxUtcMs;
+    if (m_state.phase == FlightPhase::Ascent || m_state.phase == FlightPhase::Descent) {
+        double peakS = t;
+        const double peak = peakAltitude(&peakS) - (padHeight ? m_state.padAltitude : 0.0);
+        const double drop = std::max(m_rules.apogeeDropM, m_rules.apogeeDropFraction * m_peak);
+        if (m_state.phase == FlightPhase::Descent && peak > m_peak + drop && m_state.verticalSpeed > m_rules.liftoffSpeedMps) {
+            // Sigue subiendo por encima de aquel «apogeo»: no lo era (o encendió otra etapa).
+            m_state.phase = FlightPhase::Ascent;
+            if (!m_events.empty() && m_events.back().type == FlightEvent::Type::Apogee)
+                m_events.pop_back();
+        }
+        if (peak > m_peak) {
+            m_peak = peak;
+            m_apogeeS = peakS;
+            m_apogeeUtcMs = s.rxUtcMs > 0 ? s.rxUtcMs - int64_t((t - peakS) * 1000) : 0;
             m_apogeePosition = m_state.position;
             m_apogeePositionKnown = m_state.positionKnown;
+        }
+        m_state.maxHeight = padHeight ? m_peak : FlightState::kNaN;
+    }
+
+    if (m_state.phase == FlightPhase::Ascent) {
+        if (!uneven && std::isfinite(m_state.verticalSpeed) && !(m_state.verticalSpeed <= m_state.maxVerticalSpeed))
+            m_state.maxVerticalSpeed = m_state.verticalSpeed;
+        const double drop = std::max(m_rules.apogeeDropM, m_rules.apogeeDropFraction * m_peak);
+        if (m_peak - height < drop || !(m_state.verticalSpeed < 0)) {
+            m_fallingSince = FlightState::kNaN;
             m_falling = 0;
             return;
         }
-        const double drop = std::max(m_rules.apogeeDropM, m_rules.apogeeDropFraction * m_state.maxHeight);
-        if (m_state.maxHeight - m_state.height >= drop && m_state.verticalSpeed < 0)
-            ++m_falling;
-        else
-            m_falling = 0;
-        if (m_falling < 2)
+        if (!std::isfinite(m_fallingSince))
+            m_fallingSince = t;
+        ++m_falling;
+        if (m_falling < 2 || t - m_fallingSince < kFallS)
             return;
         m_state.phase = FlightPhase::Descent;
         m_state.maxDescentSpeed = std::max(0.0, -m_state.verticalSpeed);
@@ -225,36 +312,59 @@ void FlightTracker::updateHeight(const SensorData& s, double t)
     }
 
     if (m_state.phase == FlightPhase::Descent) {
-        // Un segundo tramo de ascenso (encendido tardío) sigue contando para el máximo.
-        m_state.maxHeight = std::max(m_state.maxHeight, m_state.height);
-        m_state.maxDescentSpeed = std::max(m_state.maxDescentSpeed, -m_state.verticalSpeed);
-        double covered = 0.0;
-        const double trend = slope(m_rules.landedHoldS, &covered);
-        // En el apogeo la pendiente media también es cero (sube y baja lo mismo):
-        // las dos mitades de la ventana tienen que estar quietas.
-        const double middle = m_heights.back().t - covered / 2;
-        const auto half = [&](bool first) {
-            bool a = false, b = false;
-            double sumA = 0, sumB = 0;
-            int nA = 0, nB = 0;
-            const double from = first ? m_heights.front().t : middle;
-            const double quarter = from + covered / 4;
-            for (const Height& h : m_heights) {
-                if (h.t < from || (first && h.t > middle))
-                    continue;
-                if (h.t <= quarter) { sumA += h.altitude; ++nA; a = true; }
-                else { sumB += h.altitude; ++nB; b = true; }
-            }
-            return a && b ? std::fabs(sumB / nB - sumA / nA) / (covered / 4) : 1e9;
-        };
-        if (covered >= m_rules.landedHoldS * 0.95 && std::isfinite(trend)
-            && std::fabs(trend) <= m_rules.landedSpeedMps
-            && half(true) <= 4 * m_rules.landedSpeedMps && half(false) <= 4 * m_rules.landedSpeedMps) {
+        if (!uneven && std::isfinite(m_state.verticalSpeed) && !(-m_state.verticalSpeed <= m_state.maxDescentSpeed))
+            m_state.maxDescentSpeed = -m_state.verticalSpeed;
+        if (steady(m_rules.landedHoldS, m_rules.landedSpeedMps)) {
             const Height touch = m_heights.front();
             m_state.phase = FlightPhase::Landed;
             m_events.push_back(makeEvent(FlightEvent::Type::Landing, touch.t, m_state.height, touch.utcMs));
         }
     }
+}
+
+// En tierra: fija y sigue la referencia de la rampa. La aplicación también puede
+// abrirse con el cohete en el aire: entonces no hay rampa que medir.
+void FlightTracker::settle(const SensorData& s, double altitude, double t, double dt)
+{
+    const double v = m_state.verticalSpeed;
+    if (m_state.phase == FlightPhase::Unknown) {
+        const double limit = std::max(3.0, m_rules.liftoffSpeedMps * 0.6);
+        m_moving = std::isfinite(v) && std::fabs(v) > limit;
+        if (!m_moving) {
+            m_movingSince = FlightState::kNaN;
+        } else {
+            if (!std::isfinite(m_movingSince))
+                m_movingSince = t;
+            if (t - m_movingSince >= 3.0) {
+                m_state.phase = v > 0 ? FlightPhase::Ascent : FlightPhase::Descent;
+                m_state.padKnown = false;
+                m_state.padAltitude = m_state.padPitch = FlightState::kNaN;
+                m_state.distance = m_state.bearing = m_state.maxDistance = FlightState::kNaN;
+                m_state.maxVerticalSpeed = v > 0 ? v : FlightState::kNaN;
+                m_state.maxDescentSpeed = v < 0 ? -v : FlightState::kNaN;
+                m_peak = altitude;
+                m_apogeeS = t;
+            }
+            return;
+        }
+    }
+    const double pitch = s.numeric(SensorField::Pitch);
+    const bool near = std::isfinite(m_state.padAltitude) && std::fabs(altitude - m_state.padAltitude) < m_rules.liftoffHeightM / 2;
+    if (near) {
+        ema(m_state.padAltitude, altitude, dt, kPadTimeConstantS);
+        if (std::isfinite(pitch))
+            ema(m_state.padPitch, pitch, dt, kPadTimeConstantS);
+    } else if (!std::isfinite(m_state.padAltitude) ? m_rawCount >= 3
+                                                   : std::fabs(v) < 2 * kSteadyMps && steady(kReseatS, kSteadyMps)) {
+        // (La velocidad del último segundo descarta el arranque de un despegue, que
+        // en la media de 5 s aún parece quieto.)
+        // Primera referencia (ya filtrada), o altura estable en otro valor: el
+        // barómetro se puso a cero, o el cohete se llevó a otro sitio.
+        m_state.padAltitude = altitude;
+        m_state.padPitch = pitch;
+    }
+    if (m_state.phase == FlightPhase::Unknown && std::isfinite(m_state.padAltitude) && t - m_firstS >= m_rules.padSettleS)
+        m_state.phase = FlightPhase::Pad;
 }
 
 bool FlightTracker::setPadHere()

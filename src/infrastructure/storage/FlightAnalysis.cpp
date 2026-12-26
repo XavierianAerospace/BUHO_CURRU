@@ -1,5 +1,6 @@
 #include "infrastructure/storage/FlightAnalysis.h"
 
+#include "core/telemetry/PacketCounter.h"
 #include "infrastructure/storage/SessionTools.h"
 #include "infrastructure/storage/TelemetryCsv.h"
 
@@ -82,7 +83,7 @@ FlightAnalysis analyze(const QString& path, const FlightRules& rules)
     FlightTracker tracker(rules);
     SensorData s;
     double first = 0.0, last = 0.0, clock = 0.0;
-    int64_t packet = -1;
+    PacketCounter packets;
     while (reader.next(s)) {
         // Los formatos anteriores no traen hora de recepción: 5 Hz, como la reproducción.
         clock = s.rxUtcMs != 0 ? double(s.rxMonoNs) / 1e9 : (out.samples ? clock + 0.2 : 0.0);
@@ -96,13 +97,8 @@ FlightAnalysis analyze(const QString& path, const FlightRules& rules)
         ++out.samples;
         countMask(out.invalid, s.invalidMask);
         countMask(out.suspect, s.suspectMask);
-        if (s.link.packet >= 0) {
-            if (out.packetsLost < 0)
-                out.packetsLost = 0;
-            if (packet >= 0 && s.link.packet > packet)
-                out.packetsLost += s.link.packet - packet - 1;
-            packet = s.link.packet;
-        }
+        packets.add(s.link.packet, clock);
+        out.assumedRate = out.assumedRate || s.rxUtcMs == 0;
         if (std::isfinite(s.link.batteryV) && !(s.link.batteryV >= out.minBatteryV))
             out.minBatteryV = s.link.batteryV;
         if (std::isfinite(s.link.rssiDbm) && !(s.link.rssiDbm >= out.minRssiDbm))
@@ -127,6 +123,7 @@ FlightAnalysis analyze(const QString& path, const FlightRules& rules)
         out.error = reader.error().isEmpty() ? text("El archivo no contiene filas de datos legibles") : reader.error();
         return out;
     }
+    out.packetsLost = packets.received ? packets.lost : -1;
     out.state = tracker.state();
     out.events = tracker.events();
     out.durationS = last - first;
