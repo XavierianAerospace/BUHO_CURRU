@@ -105,11 +105,15 @@ def harness(tmp_path, loopback_server, monkeypatch):
 def send_and_wait(harness, conn, chunks):
     """Envía una trama en varios fragmentos y espera a que el visor la registre."""
     before = harness.received_lines()
+    emitted = len(harness.viewer.signals.attitude_update.calls)
     for i, chunk in enumerate(chunks):
         conn.sendall(chunk)
         if i < len(chunks) - 1:
             time.sleep(0.005)   # el visor está esperando en recv(): cada fragmento llega por separado
     assert wait_for(lambda: harness.received_lines() == before + 1)
+    # La línea se escribe antes de emitir la posición y la actitud (la última): se
+    # espera a que salgan. Una línea sin actitud no emite nada y agota la espera.
+    wait_for(lambda: len(harness.viewer.signals.attitude_update.calls) > emitted, 1.0)
 
 
 def test_complete_line_is_parsed_correctly(harness):

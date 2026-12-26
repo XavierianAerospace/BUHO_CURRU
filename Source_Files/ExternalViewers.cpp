@@ -33,8 +33,8 @@ QString findLegacyViewer(const AppConfig& config)
         const QString nombre = base + ext;
         candidatos << appDir.filePath(nombre)
                    << appDir.filePath("viewers/" + base + "/" + nombre)   // paquete de la Etapa 6 (onedir)
-                   << appDir.filePath(QCoreApplication::translate("ExternalViewers", "Source_Py/dist/") + nombre)
-                   << QDir::current().filePath(QCoreApplication::translate("ExternalViewers", "Source_Py/dist/") + nombre);
+                   << appDir.filePath(QStringLiteral("Source_Py/dist/") + nombre)
+                   << QDir::current().filePath(QStringLiteral("Source_Py/dist/") + nombre);
 #ifdef BUHO_SOURCE_DIR
         candidatos << QStringLiteral(BUHO_SOURCE_DIR "/Source_Py/dist/") + nombre;
 #endif

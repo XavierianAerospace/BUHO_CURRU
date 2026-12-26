@@ -480,10 +480,6 @@ TCP clients: %3</translation>
 <context>
     <name>ExternalViewers</name>
     <message>
-        <source>Source_Py/dist/</source>
-        <translation>Source_Py/dist/</translation>
-    </message>
-    <message>
         <source>No se encontró Python (%1). Instálelo o indique su ruta en la clave map.python de la configuración.</source>
         <translation>Python was not found (%1). Install it or set its path in the map.python configuration key.</translation>
     </message>
