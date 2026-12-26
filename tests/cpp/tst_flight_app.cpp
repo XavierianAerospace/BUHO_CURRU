@@ -15,6 +15,7 @@
 #include "VideoSubsystem.h"
 #include "VoiceAnnouncer.h"
 #include "WindowManager.h"
+#include "widget.h"
 #include "core/flight/PhaseAlerts.h"
 #include "core/telemetry/CommandLink.h"
 #include "core/telemetry/TelemetryParser.h"
@@ -28,6 +29,8 @@
 #include <QImage>
 #include <QJsonArray>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTcpSocket>
@@ -255,6 +258,23 @@ private slots:
         QCOMPARE(rig.windows.notifications()->mostRelevant().level, Theme::Level::Crit);
     }
 
+    // Volcarse subiendo rápido avisa; hacerlo en el apogeo, no.
+    void tiltMattersOnlyWhileClimbingFast()
+    {
+        const auto fly = [](Rig& rig, double from, double to) {
+            for (int i = 0; i <= 75; ++i) {
+                const double t = i / 5.0;
+                rig.windows.flight()->onSample(parsed(frame(heightAt(t, 10), 0, i, 1, 8.1, t >= from && t < to ? 20 : 90), t));
+            }
+        };
+        Rig apogee;
+        fly(apogee, 13, 15);
+        QVERIFY(apogee.spoken.filter("Inclinación").isEmpty());
+        Rig early;
+        fly(early, 7, 9);
+        QCOMPARE(early.spoken.filter("Inclinación").size(), 1);
+    }
+
     void lowBatteryOnlyIfConfigured()
     {
         Rig rig({{"flight", QJsonObject{{"minBatteryV", 7.4}}}});
@@ -412,6 +432,23 @@ private slots:
         rig.windows.requestReset();
         QTRY_COMPARE(view.phaseText(), QString("Sin datos de vuelo"));
         QVERIFY(view.eventLines().isEmpty());
+    }
+
+    // En una pantalla corriente, todo a la vista: las 10 gráficas y el modo vuelo.
+    void windowsFitWithoutScrolling()
+    {
+        Rig rig;
+        rig.fly(10);
+        Widget charts(&rig.windows);
+        FlightView flight(&rig.windows);
+        for (QWidget* w : {static_cast<QWidget*>(&charts), static_cast<QWidget*>(&flight)}) {
+            w->resize(1280, 720);
+            w->show();
+            QTest::qWait(50);
+            for (QScrollArea* area : w->findChildren<QScrollArea*>())
+                QVERIFY2(area->verticalScrollBar()->maximum() == 0,
+                         qPrintable(QString("%1: sobran %2 px").arg(w->windowTitle()).arg(area->verticalScrollBar()->maximum())));
+        }
     }
 
     void readyOnlyWithTheManualChecks()

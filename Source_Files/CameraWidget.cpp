@@ -1,4 +1,5 @@
 #include "CameraWidget.h"
+#include <QCoreApplication>
 #include <QPainter>
 #include <QStyle>
 #include <QDateTime>
@@ -10,7 +11,7 @@ CameraWidget::CameraWidget(const QString& cameraName, QWidget* parent)
 
     setupUI();
     setCursor(Qt::PointingHandCursor);
-    setToolTip("Clic para ampliar esta cámara; otro clic vuelve a la vista con todas.");
+    setToolTip(QCoreApplication::translate("CameraWidget", "Clic para ampliar esta cámara; otro clic vuelve a la vista con todas."));
     m_clock.start();
 
     m_watchdogTimer = new QTimer(this);
@@ -40,22 +41,22 @@ void CameraWidget::setupUI() {
     m_telemetryFrame->setProperty("role", "card");
     QGridLayout* teleLayout = new QGridLayout(m_telemetryFrame);
 
-    m_labelFps = new QLabel("Video: -- fps", m_telemetryFrame);
+    m_labelFps = new QLabel(tr("Video: -- fps"), m_telemetryFrame);
     m_labelFps->setObjectName("cameraFps");
-    m_labelResolution = new QLabel("Resolución: --", m_telemetryFrame);
+    m_labelResolution = new QLabel(tr("Resolución: --"), m_telemetryFrame);
     m_labelResolution->setObjectName("cameraResolution");
-    m_labelStatus = new QLabel("✖ Estado: DESCONECTADO", m_telemetryFrame);
+    m_labelStatus = new QLabel(tr("✖ Estado: DESCONECTADO"), m_telemetryFrame);
     m_labelStatus->setObjectName("cameraStatus");
     m_labelStatus->setProperty("level", "crit");
 
-    teleLayout->addWidget(new QLabel("CAM: " + m_cameraName), 0, 0);
+    teleLayout->addWidget(new QLabel(tr("CAM: ") + m_cameraName), 0, 0);
     teleLayout->addWidget(m_labelStatus, 0, 1);
     teleLayout->addWidget(m_labelFps, 1, 0);
     teleLayout->addWidget(m_labelResolution, 1, 1);
 
     mainLayout->addWidget(m_telemetryFrame);
 
-    m_overlayLabel = new QLabel("✖ SIN VIDEO", m_videoRenderer);   // UI-11: antes en inglés
+    m_overlayLabel = new QLabel(tr("✖ SIN VIDEO"), m_videoRenderer);   // UI-11: antes en inglés
     m_overlayLabel->setAlignment(Qt::AlignCenter);
     m_overlayLabel->setProperty("role", "videoOverlay");
     m_overlayLabel->setVisible(false);
@@ -110,7 +111,7 @@ void CameraWidget::setFrame(const QImage& frame) {
     m_frameTimes.append(m_clock.elapsed());
     if (frame.size() != m_lastFrameSize && !m_sourceSize.isValid()) {
         m_lastFrameSize = frame.size();
-        m_labelResolution->setText(QString("Resolución: %1×%2").arg(frame.width()).arg(frame.height()));
+        m_labelResolution->setText(tr("Resolución: %1×%2").arg(frame.width()).arg(frame.height()));
     }
     if (!m_statsTimer->isActive()) {
         updateStats();
@@ -121,7 +122,7 @@ void CameraWidget::setFrame(const QImage& frame) {
 void CameraWidget::setSourceSize(const QSize& size) {
     m_sourceSize = size;
     if (size.isValid())
-        m_labelResolution->setText(QString("Resolución: %1×%2").arg(size.width()).arg(size.height()));
+        m_labelResolution->setText(tr("Resolución: %1×%2").arg(size.width()).arg(size.height()));
 }
 
 // Frames recibidos en el último segundo.
@@ -129,14 +130,14 @@ void CameraWidget::updateStats() {
     const qint64 now = m_clock.elapsed();
     while (!m_frameTimes.isEmpty() && now - m_frameTimes.constFirst() > 1000)
         m_frameTimes.removeFirst();
-    m_labelFps->setText(QString("Video: %1 fps").arg(m_frameTimes.size()));
+    m_labelFps->setText(tr("Video: %1 fps").arg(m_frameTimes.size()));
 }
 
 void CameraWidget::setConnectionStatus(bool connected) {
     if (connected) {
         m_connectionLost = false;
         m_overlayLabel->setVisible(false);
-        m_labelStatus->setText("✔ Estado: CONECTADO");
+        m_labelStatus->setText(tr("✔ Estado: CONECTADO"));
         m_labelStatus->setProperty("level", "ok");
         m_labelStatus->style()->unpolish(m_labelStatus);
         m_labelStatus->style()->polish(m_labelStatus);
@@ -159,7 +160,7 @@ void CameraWidget::handleTimeout() {
     m_connectionLost = true;
     m_overlayLabel->setGeometry(m_videoRenderer->rect());
     m_overlayLabel->setVisible(true);
-    m_labelStatus->setText("✖ Estado: DESCONECTADO");
+    m_labelStatus->setText(tr("✖ Estado: DESCONECTADO"));
     m_labelStatus->setProperty("level", "crit");
     m_labelStatus->style()->unpolish(m_labelStatus);
     m_labelStatus->style()->polish(m_labelStatus);
@@ -167,8 +168,8 @@ void CameraWidget::handleTimeout() {
     m_frameTimes.clear();
     m_lastFrameSize = QSize();
     m_sourceSize = QSize();   // al volver el video, ffmpeg la informa de nuevo
-    m_labelFps->setText("Video: -- fps");
-    m_labelResolution->setText("Resolución: --");
+    m_labelFps->setText(tr("Video: -- fps"));
+    m_labelResolution->setText(tr("Resolución: --"));
     update();
 }
 

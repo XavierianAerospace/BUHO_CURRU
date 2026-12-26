@@ -6,6 +6,7 @@
 #include "GeoAxisFormatter.h"
 #include "core/view/RocketMesh.h"
 
+#include <QCoreApplication>
 #include <QApplication>
 #include <QFile>
 #include <QQuaternion>
@@ -35,7 +36,7 @@ PiPContainer::PiPContainer(QWidget* parent) : QFrame(parent)
     m_layout = new QHBoxLayout(this);
     m_layout->setContentsMargins(2, 2, 2, 2);
     m_layout->setSpacing(2);
-    setToolTip("Arrastra para mover. Clic derecho para posiciones rápidas.");
+    setToolTip(QCoreApplication::translate("Graph3DWindow", "Arrastra para mover. Clic derecho para posiciones rápidas."));
     // Si la ventana se achica, el recuadro no se queda fuera de la vista.
     if (parent)
         parent->installEventFilter(this);
@@ -84,7 +85,7 @@ void PiPContainer::setDocked(bool docked)
 {
     m_docked = docked;
     m_pressed = m_dragging = false;
-    setToolTip(docked ? QString() : QStringLiteral("Arrastra para mover. Clic derecho para posiciones rápidas."));
+    setToolTip(docked ? QString() : QCoreApplication::translate("Graph3DWindow", "Arrastra para mover. Clic derecho para posiciones rápidas."));
 }
 
 bool PiPContainer::dragTo(const QPoint& globalPos)
@@ -175,10 +176,10 @@ void PiPContainer::showContextMenu(const QPoint& globalPos)
     // Sin estilo propio: el menú toma el del tema (antes, gris oscuro fijo
     // también con el tema claro).
     QMenu menu(this);
-    QAction* tl = menu.addAction("Arriba izquierda");
-    QAction* tr = menu.addAction("Arriba derecha");
-    QAction* bl = menu.addAction("Abajo izquierda");
-    QAction* br = menu.addAction("Abajo derecha");
+    QAction* tl = menu.addAction(QCoreApplication::translate("Graph3DWindow", "Arriba izquierda"));
+    QAction* tr = menu.addAction(QCoreApplication::translate("Graph3DWindow", "Arriba derecha"));
+    QAction* bl = menu.addAction(QCoreApplication::translate("Graph3DWindow", "Abajo izquierda"));
+    QAction* br = menu.addAction(QCoreApplication::translate("Graph3DWindow", "Abajo derecha"));
     QAction* chosen = menu.exec(globalPos);
     if (!chosen || !parentWidget())
         return;
@@ -215,7 +216,7 @@ constexpr double kRocketZSign = -1.0;
 Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
     : QWidget(parent), m_wm(windows), m_sensorManager(windows->sensorManager()) {
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
-    setWindowTitle("XAE_003_Telemetry - Trayectoria 3D y cámaras");   // UI-05: no hay mapa OSM
+    setWindowTitle(QCoreApplication::translate("Graph3DWindow", "XAE_003_Telemetry - Trayectoria 3D y cámaras"));   // UI-05: no hay mapa OSM
     m_wm->registerGraph3D(this);
 
     QVBoxLayout* globalLayout = new QVBoxLayout(this);
@@ -245,10 +246,10 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
     m_camLayout->setContentsMargins(0, 0, 0, 0);
     m_camLayout->setSpacing(4);
 
-    m_camera1 = new CameraWidget("Cámara Principal", containerGeneral2D);
-    m_camera2 = new CameraWidget("Cámara Secundaria", containerGeneral2D);
-    m_camera3 = new CameraWidget("Cámara Montaje", containerGeneral2D);
-    m_camera4 = new CameraWidget("Cámara Cielo", containerGeneral2D);
+    m_camera1 = new CameraWidget(QCoreApplication::translate("Graph3DWindow", "Cámara Principal"), containerGeneral2D);
+    m_camera2 = new CameraWidget(QCoreApplication::translate("Graph3DWindow", "Cámara Secundaria"), containerGeneral2D);
+    m_camera3 = new CameraWidget(QCoreApplication::translate("Graph3DWindow", "Cámara Montaje"), containerGeneral2D);
+    m_camera4 = new CameraWidget(QCoreApplication::translate("Graph3DWindow", "Cámara Cielo"), containerGeneral2D);
 
     m_camLayout->addWidget(m_camera1, 0, 0);
     m_camLayout->addWidget(m_camera2, 1, 0);
@@ -300,11 +301,11 @@ Graph3DWindow::Graph3DWindow(WindowManager* windows, QWidget* parent)
 
     // Longitud, latitud y altura. Por dentro, Este y Norte en metros desde el
     // origen (misma escala, sin deformar el recorrido); los rótulos, en grados.
-    scatterGraph->axisX()->setTitle("Longitud (°)");
+    scatterGraph->axisX()->setTitle(QCoreApplication::translate("Graph3DWindow", "Longitud (°)"));
     // Vertical: la altura (AltDiff, la única de la trama; antes, el tiempo).
     // Escala propia: la subida suele ser mucho mayor que el desplazamiento horizontal.
-    scatterGraph->axisY()->setTitle("Altura (m)");
-    scatterGraph->axisZ()->setTitle("Latitud (°)");
+    scatterGraph->axisY()->setTitle(QCoreApplication::translate("Graph3DWindow", "Altura (m)"));
+    scatterGraph->axisZ()->setTitle(QCoreApplication::translate("Graph3DWindow", "Latitud (°)"));
     m_lonFormatter = new GeoAxisFormatter(GeoAxisFormatter::Kind::Longitude);
     m_latFormatter = new GeoAxisFormatter(GeoAxisFormatter::Kind::Latitude);
     scatterGraph->axisX()->setFormatter(m_lonFormatter);   // el eje se queda con él
@@ -408,12 +409,12 @@ void Graph3DWindow::createSeries()
     // (el tiempo ya no es un eje: va en la etiqueta del punto elegido).
     const auto showTime = [this](QScatter3DSeries* series, const QVector<TrajectoryBuffer::Point>& pts, int index) {
         if (index < 0 || index >= pts.size() || !m_origin) {
-            series->setItemLabelFormat("Altura @yLabel m");
+            series->setItemLabelFormat(tr("Altura @yLabel m"));
             return;
         }
         const TrajectoryBuffer::Point& p = pts[index];
         const LocalTangentPlane::Geodetic g = m_origin->toGeodetic(p.x, p.z);
-        series->setItemLabelFormat(QString("Lon %1° · Lat %2° · Altura %3 m · %4 s")
+        series->setItemLabelFormat(tr("Lon %1° · Lat %2° · Altura %3 m · %4 s")
                                        .arg(g.longitude, 0, 'f', 6)
                                        .arg(g.latitude, 0, 'f', 6)
                                        .arg(double(p.y), 0, 'f', 1)

@@ -3,6 +3,7 @@
 #include "WindowManager.h"
 #include "core/bus/TelemetryBus.h"
 
+#include <QCoreApplication>
 #include <QGridLayout>
 #include <QLabel>
 #include <QPainter>
@@ -21,7 +22,7 @@ QString angleText(double v)
 
 AttitudeIndicator::AttitudeIndicator(QWidget* parent) : QWidget(parent)
 {
-    setAccessibleName("Horizonte artificial");
+    setAccessibleName(QCoreApplication::translate("AttitudeView", "Horizonte artificial"));
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
 
@@ -65,7 +66,7 @@ void AttitudeIndicator::paintEvent(QPaintEvent*)
         p.fillRect(dial, pal.surface2);
         p.setClipping(false);
         p.setPen(pal.textMuted);
-        p.drawText(dial, Qt::AlignCenter, "Sin dato de actitud");
+        p.drawText(dial, Qt::AlignCenter, QCoreApplication::translate("AttitudeView", "Sin dato de actitud"));
         p.setPen(QPen(pal.border, 2));
         p.drawEllipse(dial);
         return;
@@ -144,8 +145,8 @@ AttitudeView::AttitudeView(WindowManager* windows, QWidget* parent) : QWidget(pa
     value(0, "Roll (alabeo)", &m_roll);
     value(1, "Pitch (cabeceo)", &m_pitch);
     value(2, "Yaw (rumbo)", &m_yaw);
-    auto* note = new QLabel("Convención de ejes por confirmar con el equipo de aviónica [PENDIENTE]. "
-                            "El modelo 3D sigue en el visor de mapa 3D y ángulo de ataque (módulo Visores).", this);
+    auto* note = new QLabel(QCoreApplication::translate("AttitudeView", "Convención de ejes por confirmar con el equipo de aviónica [PENDIENTE]. "
+                            "El modelo 3D sigue en el visor de mapa 3D y ángulo de ataque (módulo Visores)."), this);
     note->setWordWrap(true);
     note->setProperty("role", "muted");
     lay->addWidget(note, 3, 1, 1, 2);
@@ -177,5 +178,5 @@ void AttitudeView::onSample(const SensorData& sample)
 
 QString AttitudeView::valuesText() const
 {
-    return QStringLiteral("roll %1 | pitch %2 | yaw %3").arg(m_roll->text(), m_pitch->text(), m_yaw->text());
+    return tr("roll %1 | pitch %2 | yaw %3").arg(m_roll->text(), m_pitch->text(), m_yaw->text());
 }

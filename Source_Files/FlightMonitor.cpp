@@ -119,7 +119,17 @@ bool FlightMonitor::setPadHere()
 
 PhaseAlerts::Context FlightMonitor::alertContext() const
 {
-    return {state().phase, m_hasSample ? m_tracker.tiltDeg(m_last) : FlightState::kNaN, state().height, m_maxTilt};
+    return {state().phase, m_hasSample ? tilt(m_last) : FlightState::kNaN, state().height, m_maxTilt};
+}
+
+// Cerca del apogeo el cohete, ya lento, se vuelca solo: no es una anomalía. La
+// inclinación se vigila mientras suba a más de un cuarto de su velocidad máxima.
+double FlightMonitor::tilt(const SensorData& sample) const
+{
+    const FlightState& s = state();
+    if (s.phase == FlightPhase::Ascent && !(s.verticalSpeed > 0.25 * s.maxVerticalSpeed))
+        return FlightState::kNaN;
+    return m_tracker.tiltDeg(sample);
 }
 
 void FlightMonitor::onSample(const SensorData& sample)
@@ -183,9 +193,9 @@ void FlightMonitor::checkSampleAlarms(const SensorData& sample)
     if (sustained(m_maxDescent > 0 && s.phase == FlightPhase::Descent && s.verticalSpeed < -m_maxDescent, m_fastRun, m_fastRaised))
         raise(Alarm::FastDescent, tr("Descenso muy rápido: %1 m/s").arg(-s.verticalSpeed, 0, 'f', 0),
               tr("Puede que el paracaídas no se haya abierto; despeje la zona"), Theme::Level::Crit);
-    const double tilt = m_tracker.tiltDeg(sample);
-    if (sustained(m_maxTilt > 0 && s.phase == FlightPhase::Ascent && tilt > m_maxTilt, m_tiltRun, m_tiltRaised))
-        raise(Alarm::Tilt, tr("Inclinación de %1° respecto a la rampa").arg(tilt, 0, 'f', 0), QString(), Theme::Level::Warn);
+    const double angle = tilt(sample);
+    if (sustained(m_maxTilt > 0 && s.phase == FlightPhase::Ascent && angle > m_maxTilt, m_tiltRun, m_tiltRaised))
+        raise(Alarm::Tilt, tr("Inclinación de %1° respecto a la rampa").arg(angle, 0, 'f', 0), QString(), Theme::Level::Warn);
     if (sustained(m_minBattery > 0 && sample.link.batteryV < m_minBattery, m_batteryRun, m_batteryRaised))
         raise(Alarm::LowBattery, tr("Batería baja: %L1 V").arg(double(sample.link.batteryV), 0, 'f', 2), QString(), Theme::Level::Warn);
     if (sample.link.deploy == LinkData::Failure && m_lastDeploy != LinkData::Failure)

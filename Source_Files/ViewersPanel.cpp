@@ -3,6 +3,7 @@
 #include "infrastructure/process/ProcessSupervisor.h"
 #include "infrastructure/storage/DataPaths.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QGridLayout>
 #include <QLabel>
@@ -18,23 +19,23 @@ struct ViewerInfo {
 };
 
 const ViewerInfo kViewers[] = {
-    {"visor", "Mapa 3D y ángulo de ataque",
-     "Mapa 3D Cesium (2/3 de la ventana) y modelo 3D de actitud (1/3; carga de .stl). Arranca también el "
-     "servidor del mapa. Ejecutable XAE_003_Visor (clave viewer.path)."},
-    {"mapa", "Servidor del mapa 3D (Cesium, sin ventana)",
-     "Sirve la página del mapa que muestra el visor y se detiene con él. Requiere un archivo .mbtiles. "
-     "Los mapas vectoriales usan TileServer-GL. La opción map.url usa un servidor externo."},
+    {"visor", QT_TRANSLATE_NOOP("ViewersPanel", "Mapa 3D y ángulo de ataque"),
+     QT_TRANSLATE_NOOP("ViewersPanel", "Mapa 3D Cesium (2/3 de la ventana) y modelo 3D de actitud (1/3; carga de .stl). Arranca también el "
+     "servidor del mapa. Ejecutable XAE_003_Visor (clave viewer.path).")},
+    {"mapa", QT_TRANSLATE_NOOP("ViewersPanel", "Servidor del mapa 3D (Cesium, sin ventana)"),
+     QT_TRANSLATE_NOOP("ViewersPanel", "Sirve la página del mapa que muestra el visor y se detiene con él. Requiere un archivo .mbtiles. "
+     "Los mapas vectoriales usan TileServer-GL. La opción map.url usa un servidor externo.")},
 };
 
 QString stateName(int state)
 {
     switch (state) {
-    case ProcessSupervisor::Starting:   return QStringLiteral("○ arrancando");
-    case ProcessSupervisor::Running:    return QStringLiteral("✔ en marcha");
-    case ProcessSupervisor::Restarting: return QStringLiteral("▲ reiniciando");
-    case ProcessSupervisor::Stopping:   return QStringLiteral("○ deteniéndose");
-    case ProcessSupervisor::Failed:     return QStringLiteral("✖ falló");
-    default:                            return QStringLiteral("○ detenido");
+    case ProcessSupervisor::Starting:   return QCoreApplication::translate("ViewersPanel", "○ arrancando");
+    case ProcessSupervisor::Running:    return QCoreApplication::translate("ViewersPanel", "✔ en marcha");
+    case ProcessSupervisor::Restarting: return QCoreApplication::translate("ViewersPanel", "▲ reiniciando");
+    case ProcessSupervisor::Stopping:   return QCoreApplication::translate("ViewersPanel", "○ deteniéndose");
+    case ProcessSupervisor::Failed:     return QCoreApplication::translate("ViewersPanel", "✖ falló");
+    default:                            return QCoreApplication::translate("ViewersPanel", "○ detenido");
     }
 }
 
@@ -45,7 +46,7 @@ ViewersPanel::ViewersPanel(ProcessSupervisor* processes, std::function<QString(c
 {
     auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(12, 12, 12, 12);
-    auto* title = new QLabel("Visores externos", this);
+    auto* title = new QLabel(QCoreApplication::translate("ViewersPanel", "Visores externos"), this);
     title->setProperty("role", "title");
     lay->addWidget(title);
     auto* grid = new QGridLayout();
@@ -56,17 +57,17 @@ ViewersPanel::ViewersPanel(ProcessSupervisor* processes, std::function<QString(c
         auto* card = new QFrame(this);
         card->setProperty("role", "card");
         auto* cl = new QGridLayout(card);
-        auto* t = new QLabel(QString::fromUtf8(v.title), card);
+        auto* t = new QLabel(tr(v.title), card);
         t->setProperty("role", "heading");
-        auto* d = new QLabel(QString::fromUtf8(v.detail) + "\nRegistro: "
+        auto* d = new QLabel(tr(v.detail) + QCoreApplication::translate("ViewersPanel", "\nRegistro: ")
                                  + QDir::toNativeSeparators(DataPaths::logsDir() + "/" + name + ".log"), card);
         d->setProperty("role", "muted");
         d->setWordWrap(true);
         auto* state = new QLabel(card);
-        state->setAccessibleName(QStringLiteral("Estado de %1").arg(QString::fromUtf8(v.title)));
-        auto* startButton = new QPushButton("Iniciar", card);
+        state->setAccessibleName(QCoreApplication::translate("ViewersPanel", "Estado de %1").arg(tr(v.title)));
+        auto* startButton = new QPushButton(QCoreApplication::translate("ViewersPanel", "Iniciar"), card);
         startButton->setProperty("variant", "primary");
-        auto* stopButton = new QPushButton("Detener", card);
+        auto* stopButton = new QPushButton(QCoreApplication::translate("ViewersPanel", "Detener"), card);
         cl->addWidget(t, 0, 0, 1, 3);
         cl->addWidget(d, 1, 0, 1, 3);
         cl->addWidget(state, 2, 0);
@@ -98,7 +99,7 @@ QString ViewersPanel::stateText(const QString& name) const
 
 bool ViewersPanel::startViewer(const QString& name)
 {
-    const QString problem = m_start ? m_start(name) : QStringLiteral("Lanzador no disponible");
+    const QString problem = m_start ? m_start(name) : tr("Lanzador no disponible");
     m_message->setText(problem.isEmpty() ? QString() : QStringLiteral("✖ %1").arg(problem));
     m_message->setProperty("level", problem.isEmpty() ? "ok" : "crit");
     refresh();

@@ -6,6 +6,7 @@
 #include "infrastructure/process/ProcessSupervisor.h"
 #include "infrastructure/storage/DataPaths.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QGroupBox>
@@ -23,10 +24,10 @@ namespace {
 QString linkName(int state)
 {
     switch (state) {
-    case SensorManager::Open:         return QStringLiteral("✔ abierto");
-    case SensorManager::Opening:      return QStringLiteral("○ abriendo");
-    case SensorManager::Reconnecting: return QStringLiteral("▲ reconectando");
-    default:                          return QStringLiteral("✖ cerrado");
+    case SensorManager::Open:         return QCoreApplication::translate("DiagnosticsView", "✔ abierto");
+    case SensorManager::Opening:      return QCoreApplication::translate("DiagnosticsView", "○ abriendo");
+    case SensorManager::Reconnecting: return QCoreApplication::translate("DiagnosticsView", "▲ reconectando");
+    default:                          return QCoreApplication::translate("DiagnosticsView", "✖ cerrado");
     }
 }
 
@@ -34,11 +35,11 @@ QString processName(int state)
 {
     switch (state) {
     case ProcessSupervisor::Starting:   return QStringLiteral("arrancando");
-    case ProcessSupervisor::Running:    return QStringLiteral("✔ en marcha");
-    case ProcessSupervisor::Restarting: return QStringLiteral("▲ reiniciando");
-    case ProcessSupervisor::Stopping:   return QStringLiteral("deteniéndose");
-    case ProcessSupervisor::Failed:     return QStringLiteral("✖ falló");
-    default:                            return QStringLiteral("○ detenido");
+    case ProcessSupervisor::Running:    return QCoreApplication::translate("DiagnosticsView", "✔ en marcha");
+    case ProcessSupervisor::Restarting: return QCoreApplication::translate("DiagnosticsView", "▲ reiniciando");
+    case ProcessSupervisor::Stopping:   return QCoreApplication::translate("DiagnosticsView", "deteniéndose");
+    case ProcessSupervisor::Failed:     return QCoreApplication::translate("DiagnosticsView", "✖ falló");
+    default:                            return QCoreApplication::translate("DiagnosticsView", "○ detenido");
     }
 }
 
@@ -61,18 +62,18 @@ DiagnosticsView::DiagnosticsView(WindowManager* windows, ProcessSupervisor* proc
 {
     auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(12, 12, 12, 12);
-    auto* title = new QLabel("Diagnóstico", this);
+    auto* title = new QLabel(QCoreApplication::translate("DiagnosticsView", "Diagnóstico"), this);
     title->setProperty("role", "title");
     lay->addWidget(title);
 
     auto* top = new QHBoxLayout();
-    auto* acq = new QGroupBox("Adquisición", this);
+    auto* acq = new QGroupBox(QCoreApplication::translate("DiagnosticsView", "Adquisición"), this);
     auto* acqLay = new QVBoxLayout(acq);
     m_acquisition = new QLabel(acq);
     m_acquisition->setTextInteractionFlags(Qt::TextSelectableByMouse);
     m_acquisition->setWordWrap(true);
     acqLay->addWidget(m_acquisition);
-    auto* tel = new QGroupBox("Telemetría", this);
+    auto* tel = new QGroupBox(QCoreApplication::translate("DiagnosticsView", "Telemetría"), this);
     auto* telLay = new QVBoxLayout(tel);
     m_telemetry = new QLabel(tel);
     m_telemetry->setWordWrap(true);
@@ -81,23 +82,23 @@ DiagnosticsView::DiagnosticsView(WindowManager* windows, ProcessSupervisor* proc
     top->addWidget(tel, 1);
     lay->addLayout(top);
 
-    auto* procBox = new QGroupBox("Procesos externos", this);
+    auto* procBox = new QGroupBox(QCoreApplication::translate("DiagnosticsView", "Procesos externos"), this);
     auto* procLay = new QVBoxLayout(procBox);
     m_processModel = new QStandardItemModel(0, 4, this);
-    m_processModel->setHorizontalHeaderLabels({"Proceso", "Estado", "Reinicios", "Registro"});
+    m_processModel->setHorizontalHeaderLabels({QCoreApplication::translate("DiagnosticsView", "Proceso"), QCoreApplication::translate("DiagnosticsView", "Estado"), QCoreApplication::translate("DiagnosticsView", "Reinicios"), QCoreApplication::translate("DiagnosticsView", "Registro")});
     procLay->addWidget(table(m_processModel, procBox));
     lay->addWidget(procBox, 1);
 
-    auto* noteBox = new QGroupBox("Avisos", this);
+    auto* noteBox = new QGroupBox(QCoreApplication::translate("DiagnosticsView", "Avisos"), this);
     auto* noteLay = new QVBoxLayout(noteBox);
     m_notificationModel = new QStandardItemModel(0, 6, this);
-    m_notificationModel->setHorizontalHeaderLabels({"Hora", "Nivel", "Origen", "Mensaje", "Veces", "Estado"});
-    auto* ackAll = new QPushButton("Reconocer todo", noteBox);
+    m_notificationModel->setHorizontalHeaderLabels({QCoreApplication::translate("DiagnosticsView", "Hora"), QCoreApplication::translate("DiagnosticsView", "Nivel"), QCoreApplication::translate("DiagnosticsView", "Origen"), QCoreApplication::translate("DiagnosticsView", "Mensaje"), QCoreApplication::translate("DiagnosticsView", "Veces"), QCoreApplication::translate("DiagnosticsView", "Estado")});
+    auto* ackAll = new QPushButton(QCoreApplication::translate("DiagnosticsView", "Reconocer todo"), noteBox);
     noteLay->addWidget(table(m_notificationModel, noteBox));
     noteLay->addWidget(ackAll, 0, Qt::AlignRight);
     lay->addWidget(noteBox, 2);
 
-    auto* frameBox = new QGroupBox("Última trama", this);
+    auto* frameBox = new QGroupBox(QCoreApplication::translate("DiagnosticsView", "Última trama"), this);
     auto* frameLay = new QVBoxLayout(frameBox);
     m_lastFrame = new QLabel("—", frameBox);
     m_lastFrame->setProperty("role", "mono");
@@ -121,20 +122,20 @@ DiagnosticsView::DiagnosticsView(WindowManager* windows, ProcessSupervisor* proc
         connect(manager, &SensorManager::diagnosticsReady, this,
                 [this, manager](quint64 accepted, quint64 discarded, const QString& directory, const QString& error) {
             QStringList lines;
-            lines << QStringLiteral("Puerto: %1 · %2 baudios · %3").arg(manager->currentPort()).arg(manager->currentBaud())
+            lines << QCoreApplication::translate("DiagnosticsView", "Puerto: %1 · %2 baudios · %3").arg(manager->currentPort()).arg(manager->currentBaud())
                          .arg(linkName(manager->linkState()));
             if (!m_linkDetail.isEmpty())
-                lines << QStringLiteral("Detalle del enlace: %1").arg(m_linkDetail);
-            lines << QStringLiteral("Recepción: %1%2").arg(m_wm->isReceivingEnabled() ? "activa" : "en pausa",
-                                                          m_wm->modoArchivo() ? " (modo archivo)" : "");
-            lines << QStringLiteral("Líneas aceptadas: %1 · descartadas: %2").arg(accepted).arg(discarded);
-            lines << QStringLiteral("Sesión: %1").arg(directory.isEmpty() ? QStringLiteral("ninguna abierta")
+                lines << QCoreApplication::translate("DiagnosticsView", "Detalle del enlace: %1").arg(m_linkDetail);
+            lines << QCoreApplication::translate("DiagnosticsView", "Recepción: %1%2").arg(m_wm->isReceivingEnabled() ? "activa" : QCoreApplication::translate("DiagnosticsView", "en pausa"),
+                                                          m_wm->modoArchivo() ? QCoreApplication::translate("DiagnosticsView", " (modo archivo)") : "");
+            lines << QCoreApplication::translate("DiagnosticsView", "Líneas aceptadas: %1 · descartadas: %2").arg(accepted).arg(discarded);
+            lines << QCoreApplication::translate("DiagnosticsView", "Sesión: %1").arg(directory.isEmpty() ? QCoreApplication::translate("DiagnosticsView", "ninguna abierta")
                                                                           : QDir::toNativeSeparators(directory));
             if (!error.isEmpty())
-                lines << QStringLiteral("Último error: %1").arg(error);
+                lines << QCoreApplication::translate("DiagnosticsView", "Último error: %1").arg(error);
             m_acquisition->setText(lines.join('\n'));
         });
-        m_acquisition->setText(QStringLiteral("Consultando la adquisición…"));
+        m_acquisition->setText(QCoreApplication::translate("DiagnosticsView", "Consultando la adquisición…"));
     }
     if (m_processes)
         connect(m_processes, &ProcessSupervisor::stateChanged, this, [this] { refresh(); });
@@ -153,13 +154,13 @@ void DiagnosticsView::refresh()
     if (SensorManager* manager = m_wm->sensorManager())
         manager->requestDiagnostics();
     else
-        m_acquisition->setText("La adquisición no se ha iniciado.");
+        m_acquisition->setText(tr("La adquisición no se ha iniciado."));
     if (m_hasSample)
         m_lastFrame->setText(m_lastSample.serialize());
     const int clients = m_tcpClients ? m_tcpClients() : -1;
     const QString age = m_lastSampleMs < 0 ? QStringLiteral("—")
                                            : QStringLiteral("%1 s").arg(double(QDateTime::currentMSecsSinceEpoch() - m_lastSampleMs) / 1000.0, 0, 'f', 1);
-    m_telemetry->setText(QStringLiteral("Tramas por segundo: %1\nÚltima muestra hace: %2\nClientes TCP: %3")
+    m_telemetry->setText(tr("Tramas por segundo: %1\nÚltima muestra hace: %2\nClientes TCP: %3")
                              .arg(m_rate).arg(age).arg(clients < 0 ? QStringLiteral("—") : QString::number(clients)));
 
     m_processModel->removeRows(0, m_processModel->rowCount());

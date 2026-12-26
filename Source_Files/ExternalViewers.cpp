@@ -32,8 +32,8 @@ QString findLegacyViewer(const AppConfig& config)
         const QString nombre = base + ext;
         candidatos << appDir.filePath(nombre)
                    << appDir.filePath("viewers/" + base + "/" + nombre)   // paquete de la Etapa 6 (onedir)
-                   << appDir.filePath("Source_Py/dist/" + nombre)
-                   << QDir::current().filePath("Source_Py/dist/" + nombre);
+                   << appDir.filePath(QCoreApplication::translate("ExternalViewers", "Source_Py/dist/") + nombre)
+                   << QDir::current().filePath(QCoreApplication::translate("ExternalViewers", "Source_Py/dist/") + nombre);
 #ifdef BUHO_SOURCE_DIR
         candidatos << QStringLiteral(BUHO_SOURCE_DIR "/Source_Py/dist/") + nombre;
 #endif
@@ -86,11 +86,11 @@ OfflineMap findOfflineMap(const AppConfig& config)
                                 "use un Python de python.org (clave map.python):" << map.python;
 
     if (map.python.isEmpty())
-        map.problem = QStringLiteral("No se encontró Python (%1). Instálelo o indique su ruta en la clave "
+        map.problem = QCoreApplication::translate("ExternalViewers", "No se encontró Python (%1). Instálelo o indique su ruta en la clave "
                                      "map.python de la configuración.")
-                          .arg(python.isEmpty() ? QStringLiteral("python en el PATH") : python);
+                          .arg(python.isEmpty() ? QCoreApplication::translate("ExternalViewers", "python en el PATH") : python);
     else if (map.script.isEmpty())
-        map.problem = QStringLiteral("No se encontró el mapa offline (PyWindow/main.py). Rutas probadas: %1. "
+        map.problem = QCoreApplication::translate("ExternalViewers", "No se encontró el mapa offline (PyWindow/main.py). Rutas probadas: %1. "
                                      "Indique su ruta en la clave map.script de la configuración.")
                           .arg(scripts.join(QStringLiteral("; ")));
     return map;
@@ -219,7 +219,7 @@ ViewerLaunch planViewerLaunch(const AppConfig& config, const QString& host, quin
     }
     const QList<quint16> ports = freeLocalPorts(2);
     if (!ports.value(0) || !ports.value(1)) {
-        plan.mapProblem = QStringLiteral("No se encontraron puertos locales disponibles para el mapa.");
+        plan.mapProblem = QCoreApplication::translate("ExternalViewers", "No se encontraron puertos locales disponibles para el mapa.");
         return plan;
     }
     plan.startMapServer = true;

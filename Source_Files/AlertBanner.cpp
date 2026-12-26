@@ -2,6 +2,7 @@
 
 #include "NotificationCenter.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -10,7 +11,7 @@
 AlertBanner::AlertBanner(NotificationCenter* center, QWidget* parent) : QFrame(parent), m_center(center)
 {
     setProperty("role", "banner");
-    setAccessibleName("Avisos");
+    setAccessibleName(QCoreApplication::translate("AlertBanner", "Avisos"));
     auto* lay = new QHBoxLayout(this);
     lay->setContentsMargins(8, 4, 8, 4);
     m_label = new QLabel(this);
@@ -18,8 +19,8 @@ AlertBanner::AlertBanner(NotificationCenter* center, QWidget* parent) : QFrame(p
     m_label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     m_more = new QLabel(this);
     m_more->setProperty("role", "muted");
-    m_ack = new QPushButton("Reconocer", this);
-    m_ack->setToolTip("Marca el aviso como visto (sigue en Diagnóstico)");
+    m_ack = new QPushButton(QCoreApplication::translate("AlertBanner", "Reconocer"), this);
+    m_ack->setToolTip(QCoreApplication::translate("AlertBanner", "Marca el aviso como visto (sigue en Diagnóstico)"));
     lay->addWidget(m_label);
     lay->addWidget(m_more);
     lay->addWidget(m_ack);
@@ -57,7 +58,7 @@ void AlertBanner::refresh()
     int others = 0;
     for (const Notification& o : m_center->all())
         others += (!o.acknowledged && o.id != n.id && (o.level == Theme::Level::Warn || o.level == Theme::Level::Crit)) ? 1 : 0;
-    m_more->setText(others > 0 ? QStringLiteral("y %1 más").arg(others) : QString());
+    m_more->setText(others > 0 ? tr("y %1 más").arg(others) : QString());
     // Volver a aplicar el estilo tras cambiar las propiedades del nivel.
     for (QWidget* w : {static_cast<QWidget*>(this), static_cast<QWidget*>(m_label)}) {
         w->style()->unpolish(w);

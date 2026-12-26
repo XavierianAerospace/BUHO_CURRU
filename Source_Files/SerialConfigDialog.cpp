@@ -1,6 +1,7 @@
 #include "SerialConfigDialog.h"
 #include "SensorManager.h"
 
+#include <QCoreApplication>
 #include <algorithm>
 
 #include <QComboBox>
@@ -39,13 +40,13 @@ struct Controles {
 Controles construirFormulario(QDialog& dlg, const QString& puertoActual, int baudActual)
 {
     auto* cbPuertos = new QComboBox(&dlg);
-    auto* refrescar = new QPushButton("Actualizar", &dlg);
+    auto* refrescar = new QPushButton(QCoreApplication::translate("SerialConfigDialog", "Actualizar"), &dlg);
     auto* cbBaud    = new QComboBox(&dlg);
     auto* btns      = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
-    cbPuertos->setAccessibleName("Puerto serie");
+    cbPuertos->setAccessibleName(QCoreApplication::translate("SerialConfigDialog", "Puerto serie"));
     cbPuertos->setMinimumContentsLength(28);
-    refrescar->setToolTip("Volver a buscar los puertos conectados");
-    cbBaud->setAccessibleName("Baudios");
+    refrescar->setToolTip(QCoreApplication::translate("SerialConfigDialog", "Volver a buscar los puertos conectados"));
+    cbBaud->setAccessibleName(QCoreApplication::translate("SerialConfigDialog", "Baudios"));
 
     const QList<int> bauds = {9600, 19200, 38400, 57600, 115200, 230400, 460800};
     for (int b : bauds) cbBaud->addItem(QString::number(b), b);
@@ -57,8 +58,8 @@ Controles construirFormulario(QDialog& dlg, const QString& puertoActual, int bau
     auto* lay = new QFormLayout(&dlg);
     lay->setContentsMargins(16, 16, 16, 16);
     lay->setSpacing(12);
-    lay->addRow("Puerto:", filaPuerto);
-    lay->addRow("Baudios:", cbBaud);
+    lay->addRow(QCoreApplication::translate("SerialConfigDialog", "Puerto:"), filaPuerto);
+    lay->addRow(QCoreApplication::translate("SerialConfigDialog", "Baudios:"), cbBaud);
     lay->addRow(btns);
 
     poblarPuertos(cbPuertos, puertoActual);
@@ -78,7 +79,7 @@ SerialConfigDialog::Result aplicar(QWidget* parent, SensorManager* manager, cons
 {
     SerialConfigDialog::Result result;
     if (port.isEmpty() || baud <= 0) {
-        QMessageBox::warning(parent, "Configurar COM", "Selecciona un puerto y un baudrate válido.");
+        QMessageBox::warning(parent, QCoreApplication::translate("SerialConfigDialog", "Configurar COM"), QCoreApplication::translate("SerialConfigDialog", "Selecciona un puerto y un baudrate válido."));
         return result;
     }
     result.accepted = true;
@@ -89,12 +90,12 @@ SerialConfigDialog::Result aplicar(QWidget* parent, SensorManager* manager, cons
     result.opened = manager->setSerial(port, baud);
     if (!result.opened) {
         // Desde la Etapa 2 (COM-05) la adquisición sigue reintentando con este puerto.
-        QMessageBox::critical(parent, "Puerto serie",
-                              "No se pudo abrir el puerto. Se seguirá intentando cada pocos segundos.\n"
+        QMessageBox::critical(parent, QCoreApplication::translate("SerialConfigDialog", "Puerto serie"),
+                              QCoreApplication::translate("SerialConfigDialog", "No se pudo abrir el puerto. Se seguirá intentando cada pocos segundos.\n") +
 #ifdef Q_OS_WIN
-                              "Prueba con otro COM o reconecta el dispositivo."
+                              QCoreApplication::translate("SerialConfigDialog", "Prueba con otro COM o reconecta el dispositivo.")
 #else
-                              "Prueba con otro /dev/* o revisa permisos (grupo dialout/tty)."
+                              QCoreApplication::translate("SerialConfigDialog", "Prueba con otro /dev/* o revisa permisos (grupo dialout/tty).")
 #endif
         );
     }
@@ -138,7 +139,7 @@ Result run(QWidget* parent, SensorManager* manager)
         return {};
 
     QDialog dlg(parent);
-    dlg.setWindowTitle("Configurar puerto serie");
+    dlg.setWindowTitle(QCoreApplication::translate("SerialConfigDialog", "Configurar puerto serie"));
     dlg.setModal(true);
     dlg.resize(360, 120);
     const Controles c = construirFormulario(dlg, manager->currentPort(), manager->currentBaud());

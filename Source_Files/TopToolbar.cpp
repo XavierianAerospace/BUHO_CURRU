@@ -6,6 +6,7 @@
 #include "WindowManager.h"
 #include "widget.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QTime>
@@ -31,7 +32,7 @@ TopToolbar::TopToolbar(WindowManager* windows, QWidget* parent) : QWidget(parent
     updateModoArchivo(wm->modoArchivo(), wm->archivoActual());
     updateTimerLabel(wm->tiempoGrabacionTexto());
     if (!wm->modoArchivo())
-        labelTiempo->setText("Tiempo: " + wm->sessionTimerTexto());
+        labelTiempo->setText(QCoreApplication::translate("TopToolbar", "Tiempo: ") + wm->sessionTimerTexto());
     actualizarEstilosMenu();
 }
 
@@ -43,26 +44,26 @@ void TopToolbar::setupUI() {
     layout->setSpacing(6);
     outer->addLayout(layout);
 
-    btnRecord = new QPushButton("● Grabar");
+    btnRecord = new QPushButton(tr("● Grabar"));
     btnRecord->setProperty("variant", "danger");
-    btnRecord->setToolTip("Grabar las muestras en vivo (Ctrl+R)");
-    btnStop = new QPushButton("■ Detener");
+    btnRecord->setToolTip(tr("Grabar las muestras en vivo (Ctrl+R)"));
+    btnStop = new QPushButton(tr("■ Detener"));
     btnStop->setProperty("variant", "ghost");
     btnStop->setEnabled(false);
-    btnVerAntiguos = new QPushButton("Ver antiguos");
+    btnVerAntiguos = new QPushButton(tr("Ver antiguos"));
     btnVerAntiguos->setProperty("variant", "ghost");
-    btnVerAntiguos->setToolTip("Reproducir una sesión o grabación guardada (Ctrl+O)");
+    btnVerAntiguos->setToolTip(tr("Reproducir una sesión o grabación guardada (Ctrl+O)"));
 
     // Velocidad y pausa de la reproducción (REN-06). «Máx» es lo más rápido que
     // acepte la interfaz: el archivo entero aparece enseguida, como antes, pero
     // sin congelar la ventana.
     comboVelocidad = new QComboBox();
-    comboVelocidad->setToolTip("Velocidad de reproducción");
-    comboVelocidad->setAccessibleName("Velocidad de reproducción");
-    for (const auto& item : {std::pair<const char*, double>{"Máx", 0.0}, {"0,5×", 0.5}, {"1×", 1.0},
+    comboVelocidad->setToolTip(tr("Velocidad de reproducción"));
+    comboVelocidad->setAccessibleName(tr("Velocidad de reproducción"));
+    for (const auto& item : {std::pair<const char*, double>{QT_TR_NOOP("Máx"), 0.0}, {"0,5×", 0.5}, {"1×", 1.0},
                              {"2×", 2.0}, {"5×", 5.0}, {"10×", 10.0}})
-        comboVelocidad->addItem(QString::fromUtf8(item.first), item.second);
-    btnPausa = new QPushButton("Pausa");
+        comboVelocidad->addItem(tr(item.first), item.second);
+    btnPausa = new QPushButton(tr("Pausa"));
     btnPausa->setCheckable(true);
     comboVelocidad->setVisible(false);
     btnPausa->setVisible(false);
@@ -74,50 +75,50 @@ void TopToolbar::setupUI() {
     layout->addWidget(btnPausa);
     layout->addStretch();
 
-    labelTiempo = new QLabel("Tiempo: 00:00:00");
+    labelTiempo = new QLabel(tr("Tiempo: 00:00:00"));
     labelTiempo->setProperty("role", "title");
     layout->addWidget(labelTiempo);
     layout->addStretch();
 
-    btnRxOn = new QPushButton("Recibir datos");
-    btnRxOff = new QPushButton("No recibir");
+    btnRxOn = new QPushButton(tr("Recibir datos"));
+    btnRxOff = new QPushButton(tr("No recibir"));
     btnRxOn->setCheckable(true);
     btnRxOff->setCheckable(true);
     btnRxOn->setChecked(true);
-    btnRxOn->setToolTip("Recepción de datos en vivo (F5 alterna)");
-    btnReset = new QPushButton("Reiniciar");
+    btnRxOn->setToolTip(tr("Recepción de datos en vivo (F5 alterna)"));
+    btnReset = new QPushButton(tr("Reiniciar"));
     btnReset->setProperty("variant", "ghost");
-    btnReset->setToolTip("Cerrar la sesión actual y empezar otra (pide confirmación)");
+    btnReset->setToolTip(tr("Cerrar la sesión actual y empezar otra (pide confirmación)"));
 
     btnMenu = new QPushButton("☰");
     btnMenu->setProperty("variant", "ghost");
-    btnMenu->setAccessibleName("Menú");
-    btnMenu->setToolTip("Pantallas, puerto serie y salir");
+    btnMenu->setAccessibleName(tr("Menú"));
+    btnMenu->setToolTip(tr("Pantallas, puerto serie y salir"));
 
     auto* menu = new QMenu(this);
-    action2D = menu->addAction("Pantalla Gráficas 2D");
-    action3D = menu->addAction("Pantalla Trayectoria 3D y cámaras");   // UI-05: no hay OSM
+    action2D = menu->addAction(tr("Pantalla Gráficas 2D"));
+    action3D = menu->addAction(tr("Pantalla Trayectoria 3D y cámaras"));   // UI-05: no hay OSM
     // UI-07: la pantalla actual va marcada (antes, deshabilitada y pintada de verde).
     action2D->setCheckable(true);
     action3D->setCheckable(true);
-    actionFlight = menu->addAction("Pantalla Modo vuelo");
+    actionFlight = menu->addAction(tr("Pantalla Modo vuelo"));
     actionFlight->setCheckable(true);
-    menu->addAction("Pantalla para el público", this, [this] { m_wm->openPublicView(window()); });
-    menu->addAction("Vista en el celular…", this, [this] { m_wm->openMobileDialog(window()); });
+    menu->addAction(tr("Pantalla para el público"), this, [this] { m_wm->openPublicView(window()); });
+    menu->addAction(tr("Vista en el celular…"), this, [this] { m_wm->openMobileDialog(window()); });
     menu->addSeparator();
-    actionConfigCom = menu->addAction("Configurar puerto serie…");
+    actionConfigCom = menu->addAction(tr("Configurar puerto serie…"));
     // Órdenes a la aviónica (ICD §2.4): con commands.enabled se envían; con solo
     // ui.showCalibration se ven, sin efecto (el firmware tiene que entenderlas).
-    actionPing = menu->addAction("Probar el enlace con la aviónica (PING)");
-    actionCalibrarAcc = menu->addAction("Calibrar acelerómetro");
-    actionCalibrarGyro = menu->addAction("Calibrar giroscopio");
+    actionPing = menu->addAction(tr("Probar el enlace con la aviónica (PING)"));
+    actionCalibrarAcc = menu->addAction(tr("Calibrar acelerómetro"));
+    actionCalibrarGyro = menu->addAction(tr("Calibrar giroscopio"));
     const bool commands = m_wm->config()->commandsEnabled();
     const bool calibration = commands || m_wm->config()->showCalibration();
     actionPing->setVisible(commands);
     actionCalibrarAcc->setVisible(calibration);
     actionCalibrarGyro->setVisible(calibration);
     menu->addSeparator();
-    actionSalir = menu->addAction("Salir del programa");
+    actionSalir = menu->addAction(tr("Salir del programa"));
     actionSalir->setShortcut(QKeySequence("Ctrl+Q"));
     btnMenu->setMenu(menu);
 
@@ -138,7 +139,7 @@ void TopToolbar::setupConnections() {
     connect(wm, &WindowManager::recordingTimerUpdated, this, &TopToolbar::updateTimerLabel);
     connect(wm, &WindowManager::sessionTimerUpdated, this, [this](const QString& t){
         if (!m_wm->modoArchivo())
-            labelTiempo->setText("Tiempo: " + t);
+            labelTiempo->setText(tr("Tiempo: ") + t);
     });
     connect(wm, &WindowManager::receptionStatusChanged, this, &TopToolbar::updateReceptionStatus);
     connect(wm, &WindowManager::modoArchivoChanged, this, &TopToolbar::updateModoArchivo);
@@ -152,7 +153,7 @@ void TopToolbar::setupConnections() {
         m_wm->setReplaySpeed(comboVelocidad->itemData(index).toDouble());
     });
     connect(btnPausa, &QPushButton::toggled, this, [this](bool paused) {
-        btnPausa->setText(paused ? "Seguir" : "Pausa");
+        btnPausa->setText(paused ? tr("Seguir") : tr("Pausa"));
         m_wm->setReplayPaused(paused);
     });
 
@@ -186,17 +187,17 @@ void TopToolbar::setupConnections() {
 // Atajos de la ventana (Documento 8 §6). Dentro de la ventana principal esta
 // barra no existe: allí los atajos son del menú principal.
 void TopToolbar::setupShortcuts() {
-    const auto add = [this](const char* name, const char* keys, std::function<void()> fn) {
-        auto* a = new QAction(QString::fromUtf8(name), this);
+    const auto add = [this](const QString& name, const char* keys, std::function<void()> fn) {
+        auto* a = new QAction(name, this);
         a->setShortcut(QKeySequence(QString::fromLatin1(keys)));
         a->setShortcutContext(Qt::WindowShortcut);
         connect(a, &QAction::triggered, this, std::move(fn));
         addAction(a);
         m_shortcuts << a;
     };
-    add("Grabar / detener", "Ctrl+R", [this] { AppCommands::toggleRecording(m_wm); });
-    add("Reproducir sesión", "Ctrl+O", [this] { AppCommands::openReplay(this, m_wm); });
-    add("Recibir / no recibir", "F5", [this] { AppCommands::toggleReception(m_wm); });
+    add(tr("Grabar / detener"), "Ctrl+R", [this] { AppCommands::toggleRecording(m_wm); });
+    add(tr("Reproducir sesión"), "Ctrl+O", [this] { AppCommands::openReplay(this, m_wm); });
+    add(tr("Recibir / no recibir"), "F5", [this] { AppCommands::toggleReception(m_wm); });
     addAction(actionSalir);
     m_shortcuts << actionSalir;
 }
@@ -211,12 +212,12 @@ void TopToolbar::updateRecordingStatus(bool recording) {
     btnRecord->setEnabled(!recording && !m_wm->modoArchivo());
     btnStop->setEnabled(recording);
     if (!recording)
-        btnRecord->setText("● Grabar");
+        btnRecord->setText(tr("● Grabar"));
 }
 
 void TopToolbar::updateTimerLabel(const QString& tiempo) {
     if (m_wm->isRecording())
-        btnRecord->setText("● Grabando " + tiempo);
+        btnRecord->setText(tr("● Grabando ") + tiempo);
 }
 
 void TopToolbar::updateReceptionStatus(bool enabled) {
@@ -236,13 +237,13 @@ void TopToolbar::updateModoArchivo(bool enabled, const QString& fileName) {
         btnRxOff->setEnabled(false);
         btnRecord->setEnabled(false);
         btnStop->setEnabled(false);
-        labelTiempo->setText("Archivo: " + fileName);
+        labelTiempo->setText(tr("Archivo: ") + fileName);
     } else {
         btnRxOn->setEnabled(true);
         btnRxOff->setEnabled(true);
         btnRecord->setEnabled(!m_wm->isRecording());
         btnStop->setEnabled(m_wm->isRecording());
-        labelTiempo->setText("Tiempo: " + m_wm->sessionTimerTexto());
+        labelTiempo->setText(tr("Tiempo: ") + m_wm->sessionTimerTexto());
     }
 }
 
@@ -253,6 +254,6 @@ void TopToolbar::updateReplayProgress(qint64 rows, double seconds, int percent, 
     if (seconds >= 0)
         m_replaySeconds = seconds;
     const QString position = QTime(0, 0).addMSecs(qint64(m_replaySeconds * 1000.0)).toString("HH:mm:ss");
-    const QString state = finished ? QString("fin, %1 filas").arg(rows) : QString("%1 %").arg(percent);
-    labelTiempo->setText(QString("Archivo: %1 · %2 (%3)").arg(m_wm->archivoActual(), position, state));
+    const QString state = finished ? tr("fin, %1 filas").arg(rows) : QString("%1 %").arg(percent);
+    labelTiempo->setText(tr("Archivo: %1 · %2 (%3)").arg(m_wm->archivoActual(), position, state));
 }

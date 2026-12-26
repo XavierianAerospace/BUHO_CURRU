@@ -8,6 +8,7 @@
 #include "infrastructure/storage/DataPaths.h"
 #include "infrastructure/storage/SessionTools.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -39,7 +40,7 @@ QString duration(const QDateTime& a, const QDateTime& b)
 
 QString kindName(const QString& kind)
 {
-    if (kind == QLatin1String("live")) return QStringLiteral("en vivo");
+    if (kind == QLatin1String("live")) return QCoreApplication::translate("SessionsView", "en vivo");
     if (kind == QLatin1String("converted")) return QStringLiteral("convertida");
     if (kind == QLatin1String("reprocessed")) return QStringLiteral("reprocesada");
     return kind;
@@ -59,14 +60,14 @@ SessionsView::SessionsView(WindowManager* windows, QWidget* parent) : QWidget(pa
 {
     auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(12, 12, 12, 12);
-    auto* title = new QLabel("Sesiones y grabaciones", this);
+    auto* title = new QLabel(QCoreApplication::translate("SessionsView", "Sesiones y grabaciones"), this);
     title->setProperty("role", "title");
     m_summary = new QLabel(this);
     m_summary->setProperty("role", "muted");
     m_summary->setWordWrap(true);
 
     m_model = new QStandardItemModel(0, ColumnCount, this);
-    m_model->setHorizontalHeaderLabels({"Inicio (UTC)", "Tipo", "Estado", "Duración", "Muestras", "Tamaño", "Carpeta o archivo"});
+    m_model->setHorizontalHeaderLabels({QCoreApplication::translate("SessionsView", "Inicio (UTC)"), QCoreApplication::translate("SessionsView", "Tipo"), QCoreApplication::translate("SessionsView", "Estado"), QCoreApplication::translate("SessionsView", "Duración"), QCoreApplication::translate("SessionsView", "Muestras"), QCoreApplication::translate("SessionsView", "Tamaño"), QCoreApplication::translate("SessionsView", "Carpeta o archivo")});
     m_table = new QTableView(this);
     m_table->setModel(m_model);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -75,26 +76,26 @@ SessionsView::SessionsView(WindowManager* windows, QWidget* parent) : QWidget(pa
     m_table->setAlternatingRowColors(true);
     m_table->horizontalHeader()->setStretchLastSection(true);
     m_table->verticalHeader()->hide();
-    m_table->setAccessibleName("Sesiones guardadas");
+    m_table->setAccessibleName(QCoreApplication::translate("SessionsView", "Sesiones guardadas"));
 
     auto* buttons = new QHBoxLayout();
-    auto* refresh = new QPushButton("Actualizar", this);
-    m_play = new QPushButton("▶ Reproducir", this);
+    auto* refresh = new QPushButton(QCoreApplication::translate("SessionsView", "Actualizar"), this);
+    m_play = new QPushButton(QCoreApplication::translate("SessionsView", "▶ Reproducir"), this);
     m_play->setProperty("variant", "primary");
-    m_play->setToolTip("Reproducir la sesión elegida (como «Ver antiguos», Ctrl+O)");
-    m_export = new QPushButton("Exportar CSV de 17 columnas…", this);
-    m_export->setToolTip("Formato anterior a la Etapa 1 (raw_telemetry.csv), con precisión completa");
-    m_report = new QPushButton("Informe PDF…", this);
-    m_report->setToolTip("Resumen del vuelo con gráficas, máximos y eventos");
-    m_kml = new QPushButton("KML…", this);
-    m_kml->setToolTip("Trayectoria, apogeo y aterrizaje para Google Earth");
-    m_folder = new QPushButton("Abrir carpeta", this);
-    m_recover = new QPushButton("Recuperar", this);
-    m_recover->setToolTip("Sesión interrumpida (cierre inesperado): crea una copia cerrada a partir de su raw.log, "
-                          "sin modificar la original");
+    m_play->setToolTip(QCoreApplication::translate("SessionsView", "Reproducir la sesión elegida (como «Ver antiguos», Ctrl+O)"));
+    m_export = new QPushButton(QCoreApplication::translate("SessionsView", "Exportar CSV de 17 columnas…"), this);
+    m_export->setToolTip(QCoreApplication::translate("SessionsView", "Formato anterior a la Etapa 1 (raw_telemetry.csv), con precisión completa"));
+    m_report = new QPushButton(QCoreApplication::translate("SessionsView", "Informe PDF…"), this);
+    m_report->setToolTip(QCoreApplication::translate("SessionsView", "Resumen del vuelo con gráficas, máximos y eventos"));
+    m_kml = new QPushButton(QCoreApplication::translate("SessionsView", "KML…"), this);
+    m_kml->setToolTip(QCoreApplication::translate("SessionsView", "Trayectoria, apogeo y aterrizaje para Google Earth"));
+    m_folder = new QPushButton(QCoreApplication::translate("SessionsView", "Abrir carpeta"), this);
+    m_recover = new QPushButton(QCoreApplication::translate("SessionsView", "Recuperar"), this);
+    m_recover->setToolTip(QCoreApplication::translate("SessionsView", "Sesión interrumpida (cierre inesperado): crea una copia cerrada a partir de su raw.log, "
+                          "sin modificar la original"));
     m_record = new QPushButton(this);
-    auto* newSession = new QPushButton("Nueva sesión…", this);
-    newSession->setToolTip("Cierra la sesión actual (sus archivos quedan) y empieza otra («Reiniciar»)");
+    auto* newSession = new QPushButton(QCoreApplication::translate("SessionsView", "Nueva sesión…"), this);
+    newSession->setToolTip(QCoreApplication::translate("SessionsView", "Cierra la sesión actual (sus archivos quedan) y empieza otra («Reiniciar»)"));
     for (QPushButton* b : {refresh, m_play, m_report, m_kml, m_export, m_folder, m_recover})
         buttons->addWidget(b);
     buttons->addStretch();
@@ -112,7 +113,7 @@ SessionsView::SessionsView(WindowManager* windows, QWidget* parent) : QWidget(pa
     connect(m_export, &QPushButton::clicked, this, [this] {
         const QFileInfo src(selectedSamplesPath());
         const QString suggested = src.absolutePath() + "/" + QFileInfo(src.absolutePath()).fileName() + "_legacy17.csv";
-        const QString out = QFileDialog::getSaveFileName(this, "Exportar CSV de 17 columnas", suggested, "CSV (*.csv)");
+        const QString out = QFileDialog::getSaveFileName(this, QCoreApplication::translate("SessionsView", "Exportar CSV de 17 columnas"), suggested, QCoreApplication::translate("SessionsView", "CSV (*.csv)"));
         if (!out.isEmpty())
             exportSelected(out);
     });
@@ -120,9 +121,9 @@ SessionsView::SessionsView(WindowManager* windows, QWidget* parent) : QWidget(pa
         connect(pdf ? m_report : m_kml, &QPushButton::clicked, this, [this, pdf] {
             const QFileInfo src(selectedSamplesPath());
             const QString base = src.fileName() == "samples.csv" ? src.absoluteDir().dirName() : src.completeBaseName();
-            const QString out = QFileDialog::getSaveFileName(this, pdf ? "Guardar informe" : "Guardar KML",
+            const QString out = QFileDialog::getSaveFileName(this, pdf ? QCoreApplication::translate("SessionsView", "Guardar informe") : QCoreApplication::translate("SessionsView", "Guardar KML"),
                                                              src.absolutePath() + "/" + base + (pdf ? ".pdf" : ".kml"),
-                                                             pdf ? "PDF (*.pdf)" : "Google Earth (*.kml)");
+                                                             pdf ? QCoreApplication::translate("SessionsView", "PDF (*.pdf)") : QCoreApplication::translate("SessionsView", "Google Earth (*.kml)"));
             if (!out.isEmpty() && exportFlightSelected(out, pdf))
                 QDesktopServices::openUrl(QUrl::fromLocalFile(out));
         });
@@ -160,8 +161,8 @@ void SessionsView::reload()
             row << new QStandardItem();
         if (m.isEmpty()) {
             row[Start]->setText(dir.fileName());
-            row[Kind]->setText("en vivo");
-            row[State]->setText("sin manifiesto (Etapas 1–2)");
+            row[Kind]->setText(tr("en vivo"));
+            row[State]->setText(tr("sin manifiesto (Etapas 1–2)"));
             row[Duration]->setText("—");
             row[Samples]->setText("—");
         } else {
@@ -175,12 +176,12 @@ void SessionsView::reload()
             interrupted += closed || live ? 0 : 1;
             if (!closed && !live && !recovered)
                 row[Start]->setData(dirPath, Qt::UserRole + 1);   // se puede recuperar
-            row[Start]->setText(start.toUTC().toString("yyyy-MM-dd HH:mm:ss"));
+            row[Start]->setText(start.toUTC().toString(tr("yyyy-MM-dd HH:mm:ss")));
             row[Kind]->setText(kindName(m.value("kind").toString()));
-            row[State]->setText(closed ? QStringLiteral("✔ cerrada")
-                                : live ? QStringLiteral("● en curso")
-                                : recovered ? QStringLiteral("▲ interrumpida (recuperada)")
-                                            : QStringLiteral("▲ interrumpida"));
+            row[State]->setText(closed ? tr("✔ cerrada")
+                                : live ? tr("● en curso")
+                                : recovered ? tr("▲ interrumpida (recuperada)")
+                                            : tr("▲ interrumpida"));
             row[Duration]->setText(closed ? duration(start, end) : QStringLiteral("—"));
             row[Samples]->setText(locale.toString(m.value("counts").toObject().value("samples").toInteger()));
         }
@@ -195,19 +196,19 @@ void SessionsView::reload()
         QList<QStandardItem*> row;
         for (int c = 0; c < ColumnCount; ++c)
             row << new QStandardItem(QStringLiteral("—"));
-        row[Start]->setText(f.lastModified().toUTC().toString("yyyy-MM-dd HH:mm:ss"));
-        row[Kind]->setText("grabación REC");
+        row[Start]->setText(f.lastModified().toUTC().toString(tr("yyyy-MM-dd HH:mm:ss")));
+        row[Kind]->setText(tr("grabación REC"));
         row[State]->setText(m_wm->isRecording() && f.absoluteFilePath() == QFileInfo(m_wm->archivoGrabacion()).absoluteFilePath()
-                                ? QStringLiteral("● grabando") : QStringLiteral("✔ cerrada"));
+                                ? tr("● grabando") : tr("✔ cerrada"));
         row[Size]->setText(locale.formattedDataSize(f.size()));
         row[Folder]->setText("recordings/" + f.fileName());
         row[Start]->setData(f.absoluteFilePath(), Qt::UserRole);
         m_model->appendRow(row);
     }
     m_table->resizeColumnsToContents();
-    m_summary->setText(QStringLiteral("%1 elementos en %2.%3").arg(m_model->rowCount())
+    m_summary->setText(tr("%1 elementos en %2.%3").arg(m_model->rowCount())
                            .arg(QDir::toNativeSeparators(DataPaths::dataRoot()))
-                           .arg(interrupted ? QStringLiteral(" %1 sesiones no se cerraron ordenadamente.").arg(interrupted)
+                           .arg(interrupted ? tr(" %1 sesiones no se cerraron ordenadamente.").arg(interrupted)
                                             : QString()));
     updateButtons();
 }
@@ -248,10 +249,10 @@ bool SessionsView::exportSelected(const QString& outFile)
         return false;
     const SessionTools::Result r = SessionTools::exportLegacy17(path, outFile, false);
     if (r.ok)
-        m_wm->notifications()->post(Theme::Level::Ok, "Exportación",
-                                    QStringLiteral("%1 muestras exportadas a %2").arg(r.samples).arg(QDir::toNativeSeparators(outFile)));
+        m_wm->notifications()->post(Theme::Level::Ok, tr("Exportación"),
+                                    tr("%1 muestras exportadas a %2").arg(r.samples).arg(QDir::toNativeSeparators(outFile)));
     else
-        m_wm->notifications()->post(Theme::Level::Warn, "Exportación", r.error);
+        m_wm->notifications()->post(Theme::Level::Warn, tr("Exportación"), r.error);
     return r.ok;
 }
 
@@ -277,14 +278,14 @@ bool SessionsView::recoverSelected()
         return false;
     const SessionTools::Result r = SessionTools::recover(dir);
     if (r.ok)
-        m_wm->notifications()->post(Theme::Level::Ok, "Sesiones",
-                                    QStringLiteral("Sesión %1 recuperada: %2 muestras en %3")
+        m_wm->notifications()->post(Theme::Level::Ok, tr("Sesiones"),
+                                    tr("Sesión %1 recuperada: %2 muestras en %3")
                                         .arg(QFileInfo(dir).fileName())
                                         .arg(r.samples)
                                         .arg(QDir::toNativeSeparators(r.output)));
     else
-        m_wm->notifications()->post(Theme::Level::Warn, "Sesiones",
-                                    QStringLiteral("No se pudo recuperar %1: %2").arg(QFileInfo(dir).fileName(), r.error));
+        m_wm->notifications()->post(Theme::Level::Warn, tr("Sesiones"),
+                                    tr("No se pudo recuperar %1: %2").arg(QFileInfo(dir).fileName(), r.error));
     reload();
     return r.ok;
 }
@@ -298,7 +299,7 @@ void SessionsView::updateButtons()
     m_report->setEnabled(selected);
     m_kml->setEnabled(selected);
     m_folder->setEnabled(selected);
-    m_record->setText(m_wm->isRecording() ? QStringLiteral("■ Detener grabación") : QStringLiteral("● Grabar"));
+    m_record->setText(m_wm->isRecording() ? tr("■ Detener grabación") : tr("● Grabar"));
     m_record->setProperty("variant", m_wm->isRecording() ? "" : "danger");
     m_record->setEnabled(!m_wm->modoArchivo() || m_wm->isRecording());
     m_record->style()->unpolish(m_record);

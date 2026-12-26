@@ -14,6 +14,7 @@
 #include "infrastructure/publish/MobileServer.h"
 #include "infrastructure/storage/DataPaths.h"
 #include "core/session/SessionClock.h"
+#include <QCoreApplication>
 #include <QApplication>
 #include <QMessageBox>
 #include <QJsonArray>
@@ -35,10 +36,10 @@ WindowManager::WindowManager(QObject* parent) : QObject(parent) {
         if (lost) {
             qWarning().noquote() << QString("No se han recibido datos en %1 s. Deteniendo el contador.")
                                         .arg(m_clock->signalTimeoutMs() / 1000);
-            setSessionTimerText("Señal perdida. Cronómetro detenido.");
-            m_notifications->post(Theme::Level::Warn, "Telemetría",
-                                  QString("Sin datos desde hace %1 s").arg(m_clock->signalTimeoutMs() / 1000),
-                                  "Compruebe la radio y el puerto serie");
+            setSessionTimerText(QCoreApplication::translate("WindowManager", "Señal perdida. Cronómetro detenido."));
+            m_notifications->post(Theme::Level::Warn, QCoreApplication::translate("WindowManager", "Telemetría"),
+                                  QCoreApplication::translate("WindowManager", "Sin datos desde hace %1 s").arg(m_clock->signalTimeoutMs() / 1000),
+                                  QCoreApplication::translate("WindowManager", "Compruebe la radio y el puerto serie"));
         }
     });
 
@@ -79,9 +80,9 @@ WindowManager::WindowManager(QObject* parent) : QObject(parent) {
 void WindowManager::watchInvalidFields(const SensorData& sample) {
     struct Watched { SensorField field; const char* name; const char* unit; };
     static const Watched kWatched[] = {
-        {SensorField::AltDiff, "Altura", "m"},         {SensorField::Latitude, "Latitud", "°"},
-        {SensorField::Longitude, "Longitud", "°"},     {SensorField::Pressure, "Presión", "hPa"},
-        {SensorField::Temperature, "Temperatura", "°C"}, {SensorField::Hdop, "HDOP", ""},
+        {SensorField::AltDiff, QT_TR_NOOP("Altura"), "m"},         {SensorField::Latitude, QT_TR_NOOP("Latitud"), "°"},
+        {SensorField::Longitude, QT_TR_NOOP("Longitud"), "°"},     {SensorField::Pressure, QT_TR_NOOP("Presión"), "hPa"},
+        {SensorField::Temperature, QT_TR_NOOP("Temperatura"), "°C"}, {SensorField::Hdop, "HDOP", ""},
         {SensorField::Roll, "Roll", "°"},              {SensorField::Pitch, "Pitch", "°"},
         {SensorField::Yaw, "Yaw", "°"}};
     constexpr int kSustained = 10;
@@ -93,12 +94,12 @@ void WindowManager::watchInvalidFields(const SensorData& sample) {
         }
         if (++run != kSustained)
             continue;   // una vez por episodio
-        QString action = QStringLiteral("Se guarda en la sesión. Si el valor es correcto, amplíe su rango en la configuración (quality.fields)");
+        QString action = tr("Se guarda en la sesión. Si el valor es correcto, amplíe su rango en la configuración (quality.fields)");
         if (w.field == SensorField::AltDiff)
-            action += QStringLiteral("; para la misión orbital simulada, abra la aplicación con --profile mision_orbital");
-        m_notifications->post(Theme::Level::Warn, "Calidad de datos",
-                              QStringLiteral("%1 fuera del rango admitido (%2 %3): no se dibuja ni se publica")
-                                  .arg(QString::fromUtf8(w.name))
+            action += tr("; para la misión orbital simulada, abra la aplicación con --profile mision_orbital");
+        m_notifications->post(Theme::Level::Warn, tr("Calidad de datos"),
+                              tr("%1 fuera del rango admitido (%2 %3): no se dibuja ni se publica")
+                                  .arg(tr(w.name))
                                   .arg(sample.stored(w.field), 0, 'f', 1)
                                   .arg(QString::fromUtf8(w.unit)).simplified().replace(" )", ")"),
                               action);
@@ -161,25 +162,25 @@ void WindowManager::setSensorManager(SensorManager* manager) {
         connect(m_sensorManager, &SensorManager::linkStateChanged, this, [this](int state, const QString& detail) {
             const QString port = m_sensorManager->currentPort();
             if (state == SensorManager::Reconnecting)
-                m_notifications->post(Theme::Level::Warn, "Puerto serie",
-                                      QString("%1 no responde; se reintenta solo").arg(port),
-                                      detail.isEmpty() ? QString("Revise el cable USB o elija otro puerto")
+                m_notifications->post(Theme::Level::Warn, tr("Puerto serie"),
+                                      tr("%1 no responde; se reintenta solo").arg(port),
+                                      detail.isEmpty() ? tr("Revise el cable USB o elija otro puerto")
                                                        : detail);
             else if (state == SensorManager::Open && m_lastLink == SensorManager::Reconnecting)
-                m_notifications->post(Theme::Level::Ok, "Puerto serie", QString("%1 abierto de nuevo").arg(port));
+                m_notifications->post(Theme::Level::Ok, tr("Puerto serie"), tr("%1 abierto de nuevo").arg(port));
             m_lastLink = state;
         });
         connect(m_sensorManager, &SensorManager::storageError, this, [this](const QString& error) {
             m_storageFailed = true;
-            m_notifications->post(Theme::Level::Crit, "Almacenamiento",
-                                  QString("No se pueden guardar los datos de la sesión: %1").arg(error),
-                                  "Revise el espacio libre y la carpeta de datos (data.dir); la adquisición sigue");
+            m_notifications->post(Theme::Level::Crit, tr("Almacenamiento"),
+                                  tr("No se pueden guardar los datos de la sesión: %1").arg(error),
+                                  tr("Revise el espacio libre y la carpeta de datos (data.dir); la adquisición sigue"));
         });
         connect(m_sensorManager, &SensorManager::replayProgress, this, &WindowManager::replayProgress);
         connect(m_sensorManager, &SensorManager::replayFinished, this, &WindowManager::replayFinished);
         connect(m_sensorManager, &SensorManager::replayFailed, this, [this](const QString& error) {
-            m_notifications->post(Theme::Level::Warn, "Reproducción", error,
-                                  "Elija otra grabación o salga del modo archivo para volver a la recepción en vivo");
+            m_notifications->post(Theme::Level::Warn, tr("Reproducción"), error,
+                                  tr("Elija otra grabación o salga del modo archivo para volver a la recepción en vivo"));
         });
         m_sensorManager->setReplaySpeed(m_replaySpeed);
     }
@@ -489,10 +490,10 @@ bool WindowManager::aplicarPuertoSerie(const QString& port, int baud) {
     const bool opened = m_sensorManager->setSerial(port.trimmed(), baud);
     QString error;
     if (!m_config->saveUserValues(QJsonObject{{"serial.port", port.trimmed()}, {"serial.baud", baud}}, &error))
-        m_notifications->post(Theme::Level::Warn, "Configuración", "No se pudo guardar el puerto: " + error);
+        m_notifications->post(Theme::Level::Warn, tr("Configuración"), tr("No se pudo guardar el puerto: ") + error);
     if (!opened)
-        m_notifications->post(Theme::Level::Warn, "Puerto serie",
-                              QString("No se pudo abrir %1; se seguirá intentando").arg(port.trimmed()),
-                              "Pruebe con otro puerto o reconecte el dispositivo");
+        m_notifications->post(Theme::Level::Warn, tr("Puerto serie"),
+                              tr("No se pudo abrir %1; se seguirá intentando").arg(port.trimmed()),
+                              tr("Pruebe con otro puerto o reconecte el dispositivo"));
     return opened;
 }

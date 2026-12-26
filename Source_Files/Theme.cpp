@@ -1,5 +1,6 @@
 #include "Theme.h"
 
+#include <QCoreApplication>
 #include <QApplication>
 #include <QPalette>
 
@@ -110,12 +111,12 @@ QString levelGlyph(Level level)
 QString levelName(Level level)
 {
     switch (level) {
-    case Level::Ok: return QStringLiteral("Normal");
-    case Level::Warn: return QStringLiteral("Aviso");
-    case Level::Crit: return QStringLiteral("Crítico");
+    case Level::Ok: return QCoreApplication::translate("Theme", "Normal");
+    case Level::Warn: return QCoreApplication::translate("Theme", "Aviso");
+    case Level::Crit: return QCoreApplication::translate("Theme", "Crítico");
     case Level::Off: break;
     }
-    return QStringLiteral("Sin dato");
+    return QCoreApplication::translate("Theme", "Sin dato");
 }
 
 Mode modeFromName(const QString& name)
@@ -207,7 +208,7 @@ QGroupBox { border: 1px solid @border; border-radius: 8px; margin-top: 12px; pad
 QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color: @muted; }
 )");
     const QList<QPair<QString, QString>> tokens = {
-        {"@videoOverlay", QString("rgba(%1, %2, %3, 70)").arg(p.crit.red()).arg(p.crit.green()).arg(p.crit.blue())},
+        {"@videoOverlay", QCoreApplication::translate("Theme", "rgba(%1, %2, %3, 70)").arg(p.crit.red()).arg(p.crit.green()).arg(p.crit.blue())},
         {"@surface2", hex(p.surface2)}, {"@surface", hex(p.surface)}, {"@bg", hex(p.bg)},
         {"@border", hex(p.border)}, {"@text", hex(p.text)}, {"@muted", hex(p.textMuted)},
         {"@onaccent", hex(p.onAccent)}, {"@accent", hex(p.accent)}, {"@oncrit", hex(p.onCrit)},

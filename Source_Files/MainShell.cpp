@@ -4,6 +4,7 @@
 #include "AppCommands.h"
 #include "AttitudeView.h"
 #include "DiagnosticsView.h"
+#include "FitScrollArea.h"
 #include "FlightView.h"
 #include "Graph3DWindow.h"
 #include "NotificationCenter.h"
@@ -14,6 +15,7 @@
 #include "core/bus/TelemetryBus.h"
 #include "infrastructure/process/ProcessSupervisor.h"
 
+#include <QCoreApplication>
 #include <QAction>
 #include <QButtonGroup>
 #include <QCloseEvent>
@@ -23,7 +25,6 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QStackedWidget>
-#include <QScrollArea>
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolButton>
@@ -40,14 +41,14 @@ struct ModuleInfo {
 
 // Orden de la navegación y de los atajos Ctrl+1…8.
 const ModuleInfo kModules[] = {
-    {MainShell::Module::Operation, "◉", "Operación", "Gráficas 2D, servos e indicadores"},
-    {MainShell::Module::Trajectory, "⤴", "Trayectoria", "Trayectoria 3D y cámaras"},
-    {MainShell::Module::Attitude, "✈", "Actitud", "Horizonte artificial, roll, pitch y rumbo"},
-    {MainShell::Module::Viewers, "🗺", "Visores", "Visor de actitud y mapa offline (procesos externos)"},
-    {MainShell::Module::Sessions, "⏺", "Sesiones", "Sesiones guardadas: reproducir, exportar, nueva sesión"},
-    {MainShell::Module::Settings, "⚙", "Configuración", "Puerto serie, operador, tema y otras claves"},
-    {MainShell::Module::Diagnostics, "🩺", "Diagnóstico", "Contadores, procesos, avisos y última trama"},
-    {MainShell::Module::Flight, "🚀", "Modo vuelo", "Lanzamiento y recuperación: fase, lista previa, posición y caída"},
+    {MainShell::Module::Operation, "◉", QT_TRANSLATE_NOOP("MainShell", "Operación"), QT_TRANSLATE_NOOP("MainShell", "Gráficas 2D, servos e indicadores")},
+    {MainShell::Module::Trajectory, "⤴", QT_TRANSLATE_NOOP("MainShell", "Trayectoria"), QT_TRANSLATE_NOOP("MainShell", "Trayectoria 3D y cámaras")},
+    {MainShell::Module::Attitude, "✈", QT_TRANSLATE_NOOP("MainShell", "Actitud"), QT_TRANSLATE_NOOP("MainShell", "Horizonte artificial, roll, pitch y rumbo")},
+    {MainShell::Module::Viewers, "🗺", QT_TRANSLATE_NOOP("MainShell", "Visores"), QT_TRANSLATE_NOOP("MainShell", "Visor de actitud y mapa offline (procesos externos)")},
+    {MainShell::Module::Sessions, "⏺", QT_TRANSLATE_NOOP("MainShell", "Sesiones"), QT_TRANSLATE_NOOP("MainShell", "Sesiones guardadas: reproducir, exportar, nueva sesión")},
+    {MainShell::Module::Settings, "⚙", QT_TRANSLATE_NOOP("MainShell", "Configuración"), QT_TRANSLATE_NOOP("MainShell", "Puerto serie, operador, tema y otras claves")},
+    {MainShell::Module::Diagnostics, "🩺", QT_TRANSLATE_NOOP("MainShell", "Diagnóstico"), QT_TRANSLATE_NOOP("MainShell", "Contadores, procesos, avisos y última trama")},
+    {MainShell::Module::Flight, "🚀", QT_TRANSLATE_NOOP("MainShell", "Modo vuelo"), QT_TRANSLATE_NOOP("MainShell", "Lanzamiento y recuperación: fase, lista previa, posición y caída")},
 };
 
 QString linkName(int state)
@@ -74,10 +75,10 @@ QString processName(int state)
 {
     switch (state) {
     case ProcessSupervisor::Starting:   return QStringLiteral("arrancando");
-    case ProcessSupervisor::Running:    return QStringLiteral("en marcha");
+    case ProcessSupervisor::Running:    return QCoreApplication::translate("MainShell", "en marcha");
     case ProcessSupervisor::Restarting: return QStringLiteral("reiniciando");
-    case ProcessSupervisor::Stopping:   return QStringLiteral("deteniéndose");
-    case ProcessSupervisor::Failed:     return QStringLiteral("falló");
+    case ProcessSupervisor::Stopping:   return QCoreApplication::translate("MainShell", "deteniéndose");
+    case ProcessSupervisor::Failed:     return QCoreApplication::translate("MainShell", "falló");
     default:                            return QStringLiteral("detenido");
     }
 }
@@ -174,22 +175,22 @@ QWidget* MainShell::buildHeader()
     auto* title = new QLabel("XAE_003_Telemetry", header);
     title->setProperty("role", "title");
     m_recButton = new QToolButton(header);
-    m_recButton->setAccessibleName("Grabación");
-    m_recButton->setToolTip("Grabar o detener la grabación (Ctrl+R)");
+    m_recButton->setAccessibleName(tr("Grabación"));
+    m_recButton->setToolTip(tr("Grabar o detener la grabación (Ctrl+R)"));
     connect(m_recButton, &QToolButton::clicked, this, [this] { AppCommands::toggleRecording(m_wm); });
     m_sessionLabel = new QLabel(header);
     m_sessionLabel->setProperty("role", "heading");
     m_sessionLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    m_sessionLabel->setAccessibleName("Tiempo de sesión");
+    m_sessionLabel->setAccessibleName(tr("Tiempo de sesión"));
     m_alertsButton = new QToolButton(header);
     m_alertsButton->setProperty("variant", "ghost");
-    m_alertsButton->setAccessibleName("Avisos");
-    m_alertsButton->setToolTip("Avisos sin reconocer: abre Diagnóstico");
+    m_alertsButton->setAccessibleName(tr("Avisos"));
+    m_alertsButton->setToolTip(tr("Avisos sin reconocer: abre Diagnóstico"));
     connect(m_alertsButton, &QToolButton::clicked, this, [this] { showModule(Module::Diagnostics); });
     m_themeButton = new QToolButton(header);
     m_themeButton->setProperty("variant", "ghost");
-    m_themeButton->setAccessibleName("Tema claro u oscuro");
-    m_themeButton->setToolTip("Cambiar entre el tema oscuro y el claro (se guarda)");
+    m_themeButton->setAccessibleName(tr("Tema claro u oscuro"));
+    m_themeButton->setToolTip(tr("Cambiar entre el tema oscuro y el claro (se guarda)"));
     connect(m_themeButton, &QToolButton::clicked, this, [this] {
         m_wm->setThemeMode(m_wm->themeMode() == Theme::Mode::Dark ? Theme::Mode::Light : Theme::Mode::Dark, true);
     });
@@ -204,19 +205,19 @@ QWidget* MainShell::buildHeader()
 void MainShell::refreshHeader()
 {
     const bool rec = m_wm->isRecording();
-    m_recButton->setText(rec ? QStringLiteral("■ REC %1").arg(m_wm->tiempoGrabacionTexto()) : QStringLiteral("● Grabar"));
+    m_recButton->setText(rec ? tr("■ REC %1").arg(m_wm->tiempoGrabacionTexto()) : tr("● Grabar"));
     m_recButton->setProperty("variant", rec ? "danger" : "");
     m_recButton->setEnabled(!m_wm->modoArchivo());
     m_recButton->style()->unpolish(m_recButton);
     m_recButton->style()->polish(m_recButton);
-    m_sessionLabel->setText(m_wm->modoArchivo() ? QStringLiteral("Archivo: %1").arg(m_wm->archivoActual())
-                                                : QStringLiteral("Sesión %1").arg(m_wm->sessionTimerTexto()));
+    m_sessionLabel->setText(m_wm->modoArchivo() ? tr("Archivo: %1").arg(m_wm->archivoActual())
+                                                : tr("Sesión %1").arg(m_wm->sessionTimerTexto()));
     m_sessionLabel->setToolTip(m_sessionLabel->text());
     int pending = 0;
     for (const Notification& n : m_wm->notifications()->all())
         pending += (!n.acknowledged && (n.level == Theme::Level::Warn || n.level == Theme::Level::Crit)) ? 1 : 0;
-    m_alertsButton->setText(pending > 0 ? QStringLiteral("▲ %1 avisos").arg(pending) : QStringLiteral("Sin avisos"));
-    m_themeButton->setText(m_wm->themeMode() == Theme::Mode::Dark ? QStringLiteral("☀ Claro") : QStringLiteral("☾ Oscuro"));
+    m_alertsButton->setText(pending > 0 ? tr("▲ %1 avisos").arg(pending) : tr("Sin avisos"));
+    m_themeButton->setText(m_wm->themeMode() == Theme::Mode::Dark ? tr("☀ Claro") : tr("☾ Oscuro"));
     if (m_lightThemeAction)
         m_lightThemeAction->setChecked(m_wm->themeMode() == Theme::Mode::Light);
     if (m_recordAction)
@@ -245,9 +246,9 @@ QWidget* MainShell::buildNavRail()
         auto* b = new QToolButton(rail);
         b->setProperty("role", "nav");
         b->setCheckable(true);
-        b->setText(QStringLiteral("%1  %2").arg(QString::fromUtf8(info.glyph), QString::fromUtf8(info.title)));
-        b->setToolTip(QStringLiteral("%1 (Ctrl+%2)").arg(QString::fromUtf8(info.tip)).arg(index + 1));
-        b->setAccessibleName(QString::fromUtf8(info.title));
+        b->setText(QStringLiteral("%1  %2").arg(QString::fromUtf8(info.glyph), tr(info.title)));
+        b->setToolTip(tr("%1 (Ctrl+%2)").arg(tr(info.tip)).arg(index + 1));
+        b->setAccessibleName(tr(info.title));
         b->setToolButtonStyle(Qt::ToolButtonTextOnly);
         b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         m_navGroup->addButton(b, index);
@@ -268,7 +269,7 @@ QToolButton* MainShell::navButton(Module module) const
 QWidget* MainShell::ensurePage(Module module)
 {
     if (const auto* container = m_pages.value(int(module)))
-        return container->widget();
+        return container->content();
     QWidget* page = nullptr;
     switch (module) {
     case Module::Operation:
@@ -284,7 +285,7 @@ QWidget* MainShell::ensurePage(Module module)
         break;
     case Module::Viewers:
         page = new ViewersPanel(m_processes, [this](const QString& name) {
-            return m_viewerStarter ? m_viewerStarter(name) : QStringLiteral("Lanzador no disponible");
+            return m_viewerStarter ? m_viewerStarter(name) : tr("Lanzador no disponible");
         });
         break;
     case Module::Sessions:
@@ -305,16 +306,13 @@ QWidget* MainShell::ensurePage(Module module)
     }
     if (!page) {
         // Sin adquisición no hay vistas de datos: se explica en lugar de dejar un hueco.
-        auto* empty = new QLabel("Esta vista necesita la adquisición en marcha (pulse «Iniciar adquisición»).");
+        auto* empty = new QLabel(tr("Esta vista necesita la adquisición en marcha (pulse «Iniciar adquisición»)."));
         empty->setAlignment(Qt::AlignCenter);
         empty->setProperty("role", "muted");
         page = empty;
     }
     page->setWindowFlags(Qt::Widget);
-    auto* scroll = new QScrollArea(m_stack);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setWidgetResizable(true);
-    scroll->setWidget(page);
+    auto* scroll = new FitScrollArea(page, m_stack);
     m_stack->addWidget(scroll);
     m_pages.insert(int(module), scroll);
     return page;
@@ -326,7 +324,7 @@ void MainShell::showModule(Module module)
     m_stack->setCurrentWidget(m_pages.value(int(module)));
     if (QToolButton* b = navButton(module))
         b->setChecked(true);
-    setWindowTitle(QStringLiteral("XAE_003_Telemetry · %1").arg(QString::fromUtf8(kModules[int(module)].title)));
+    setWindowTitle(tr("XAE_003_Telemetry · %1").arg(tr(kModules[int(module)].title)));
 }
 
 MainShell::Module MainShell::currentModule() const
@@ -341,7 +339,7 @@ MainShell::Module MainShell::currentModule() const
 QWidget* MainShell::modulePage(Module module) const
 {
     const auto* container = m_pages.value(int(module));
-    return container ? container->widget() : nullptr;
+    return container ? container->content() : nullptr;
 }
 
 void MainShell::showView(WindowManager::View view)
@@ -375,27 +373,27 @@ QAction* MainShell::addMenuAction(QMenu* menu, const QString& text, const QStrin
 void MainShell::buildMenus()
 {
     QMenu* file = menuBar()->addMenu("&Archivo");
-    addMenuAction(file, "Reproducir sesión…", "Ctrl+O", [this] { AppCommands::openReplay(this, m_wm); });
-    addMenuAction(file, "Sesiones guardadas", "", [this] { showModule(Module::Sessions); });
+    addMenuAction(file, tr("Reproducir sesión…"), "Ctrl+O", [this] { AppCommands::openReplay(this, m_wm); });
+    addMenuAction(file, tr("Sesiones guardadas"), "", [this] { showModule(Module::Sessions); });
     file->addSeparator();
-    addMenuAction(file, "Salir", "Ctrl+Q", [this] { AppCommands::quit(this, m_wm); });
+    addMenuAction(file, tr("Salir"), "Ctrl+Q", [this] { AppCommands::quit(this, m_wm); });
 
-    QMenu* acq = menuBar()->addMenu("A&dquisición");
-    m_receiveAction = addMenuAction(acq, "Recibir datos", "F5", [this] { AppCommands::toggleReception(m_wm); });
+    QMenu* acq = menuBar()->addMenu(tr("A&dquisición"));
+    m_receiveAction = addMenuAction(acq, tr("Recibir datos"), "F5", [this] { AppCommands::toggleReception(m_wm); });
     m_receiveAction->setCheckable(true);
-    m_recordAction = addMenuAction(acq, "Grabar", "Ctrl+R", [this] { AppCommands::toggleRecording(m_wm); });
+    m_recordAction = addMenuAction(acq, tr("Grabar"), "Ctrl+R", [this] { AppCommands::toggleRecording(m_wm); });
     m_recordAction->setCheckable(true);
-    addMenuAction(acq, "Nueva sesión…", "", [this] { AppCommands::newSession(this, m_wm); });
+    addMenuAction(acq, tr("Nueva sesión…"), "", [this] { AppCommands::newSession(this, m_wm); });
     acq->addSeparator();
-    addMenuAction(acq, "Configurar puerto serie…", "", [this] { m_wm->abrirDialogoSerial(this); });
+    addMenuAction(acq, tr("Configurar puerto serie…"), "", [this] { m_wm->abrirDialogoSerial(this); });
     const bool commands = m_wm->config()->commandsEnabled();
     if (commands)
-        addMenuAction(acq, "Probar el enlace con la aviónica (PING)", "", [this] { m_wm->sendAvionicsCommand(this, "PING"); });
+        addMenuAction(acq, tr("Probar el enlace con la aviónica (PING)"), "", [this] { m_wm->sendAvionicsCommand(this, "PING"); });
     if (commands || m_wm->config()->showCalibration()) {
-        QAction* acc = addMenuAction(acq, "Calibrar acelerómetro", "", [this] { m_wm->sendAvionicsCommand(this, "CAL_ACC"); });
-        QAction* gyro = addMenuAction(acq, "Calibrar giroscopio", "", [this] { m_wm->sendAvionicsCommand(this, "CAL_GYRO"); });
+        QAction* acc = addMenuAction(acq, tr("Calibrar acelerómetro"), "", [this] { m_wm->sendAvionicsCommand(this, "CAL_ACC"); });
+        QAction* gyro = addMenuAction(acq, tr("Calibrar giroscopio"), "", [this] { m_wm->sendAvionicsCommand(this, "CAL_GYRO"); });
         if (!commands) {
-            acc->setToolTip("Sin efecto: las órdenes a la aviónica están desactivadas (commands.enabled)");
+            acc->setToolTip(tr("Sin efecto: las órdenes a la aviónica están desactivadas (commands.enabled)"));
             gyro->setToolTip(acc->toolTip());
         }
     }
@@ -404,32 +402,32 @@ void MainShell::buildMenus()
     int index = 1;
     for (const ModuleInfo& info : kModules) {
         const Module m = info.module;
-        addMenuAction(view, QString::fromUtf8(info.title), QStringLiteral("Ctrl+%1").arg(index++),
+        addMenuAction(view, tr(info.title), QStringLiteral("Ctrl+%1").arg(index++),
                       [this, m] { showModule(m); });
     }
     view->addSeparator();
-    addMenuAction(view, "Pantalla para el público", "", [this] { m_wm->openPublicView(this); });
-    addMenuAction(view, "Vista en el celular…", "", [this] { m_wm->openMobileDialog(this); });
-    addMenuAction(view, "Pausar o seguir las gráficas", "", [this] {
+    addMenuAction(view, tr("Pantalla para el público"), "", [this] { m_wm->openPublicView(this); });
+    addMenuAction(view, tr("Vista en el celular…"), "", [this] { m_wm->openMobileDialog(this); });
+    addMenuAction(view, tr("Pausar o seguir las gráficas"), "", [this] {
         if (auto* w = qobject_cast<Widget*>(ensurePage(Module::Operation)))
             w->toggleFollow();
     });
-    addMenuAction(view, "Pantalla completa", "F11", [this] { isFullScreen() ? showNormal() : showFullScreen(); });
-    m_lightThemeAction = addMenuAction(view, "Tema claro", "", [this] {
+    addMenuAction(view, tr("Pantalla completa"), "F11", [this] { isFullScreen() ? showNormal() : showFullScreen(); });
+    m_lightThemeAction = addMenuAction(view, tr("Tema claro"), "", [this] {
         m_wm->setThemeMode(m_lightThemeAction->isChecked() ? Theme::Mode::Light : Theme::Mode::Dark, true);
     });
     m_lightThemeAction->setCheckable(true);
 
     QMenu* help = menuBar()->addMenu("Ay&uda");
-    addMenuAction(help, "Atajos de teclado", "F1", [this] {
-        QMessageBox::information(this, "Atajos de teclado",
-            "Ctrl+1…8  módulos\nCtrl+R  grabar / detener\nCtrl+O  reproducir una sesión\n"
+    addMenuAction(help, tr("Atajos de teclado"), "F1", [this] {
+        QMessageBox::information(this, tr("Atajos de teclado"),
+            tr("Ctrl+1…8  módulos\nCtrl+R  grabar / detener\nCtrl+O  reproducir una sesión\n"
             "F5  recibir / no recibir datos\nEspacio (en una gráfica)  pausar / seguir\n"
-            "F11  pantalla completa\nCtrl+Q  salir");
+            "F11  pantalla completa\nCtrl+Q  salir"));
     });
-    addMenuAction(help, "Acerca de XAE_003_Telemetry", "", [this] {
+    addMenuAction(help, tr("Acerca de XAE_003_Telemetry"), "", [this] {
         QMessageBox::about(this, "XAE_003_Telemetry",
-                           QString("XAE_003_Telemetry %1\n\nEstación de tierra de telemetría.\n"
+                           tr("XAE_003_Telemetry %1\n\nEstación de tierra de telemetría.\n"
                                    "Aplicación 003 del Semillero XavierianAerospace (XAE).\n\n"
                                    "Licencia GPL-3.0-or-later.").arg(QCoreApplication::applicationVersion()));
     });
@@ -444,16 +442,16 @@ QList<QAction*> MainShell::menuActions() const
 
 void MainShell::buildStatusBar()
 {
-    m_serialSegment = segment(this, "Puerto serie");
-    m_rxSegment = segment(this, "Recepción");
-    m_recSegment = segment(this, "Estado de la grabación");
-    m_viewersSegment = segment(this, "Visores externos");
-    m_tcpSegment = segment(this, "Telemetría TCP");
-    m_rxSegment->setToolTip("Pulsar para recibir o dejar de recibir datos (F5)");
+    m_serialSegment = segment(this, tr("Puerto serie"));
+    m_rxSegment = segment(this, tr("Recepción"));
+    m_recSegment = segment(this, tr("Estado de la grabación"));
+    m_viewersSegment = segment(this, tr("Visores externos"));
+    m_tcpSegment = segment(this, tr("Telemetría TCP"));
+    m_rxSegment->setToolTip(tr("Pulsar para recibir o dejar de recibir datos (F5)"));
     for (QToolButton* s : {m_serialSegment, m_rxSegment, m_recSegment, m_viewersSegment, m_tcpSegment}) {
         statusBar()->addWidget(s);
         if (s != m_rxSegment) {
-            s->setToolTip("Abre Diagnóstico");
+            s->setToolTip(tr("Abre Diagnóstico"));
             connect(s, &QToolButton::clicked, this, [this] { showModule(Module::Diagnostics); });
         }
     }
@@ -465,37 +463,37 @@ void MainShell::refreshStatus()
     SensorManager* manager = m_wm->sensorManager();
     if (manager) {
         const int link = manager->linkState();
-        QString text = QStringLiteral("%1 Serie %2 %3 · %4").arg(Theme::levelGlyph(linkLevel(link)), manager->currentPort())
+        QString text = tr("%1 Serie %2 %3 · %4").arg(Theme::levelGlyph(linkLevel(link)), manager->currentPort())
                            .arg(manager->currentBaud()).arg(linkName(link));
         if (m_wm->modoArchivo())
-            text += QStringLiteral(" · reproduciendo");
+            text += tr(" · reproduciendo");
         else
             text += QStringLiteral(" · %1 Hz").arg(m_rateHz);
         if (m_lastSampleMs >= 0)
-            text += QStringLiteral(" · última %1 s").arg(double(QDateTime::currentMSecsSinceEpoch() - m_lastSampleMs) / 1000.0, 0, 'f', 1);
+            text += tr(" · última %1 s").arg(double(QDateTime::currentMSecsSinceEpoch() - m_lastSampleMs) / 1000.0, 0, 'f', 1);
         m_serialSegment->setText(text);
         setLevel(m_serialSegment, linkLevel(link));
     } else {
-        m_serialSegment->setText(QStringLiteral("○ Serie sin iniciar"));
+        m_serialSegment->setText(tr("○ Serie sin iniciar"));
         setLevel(m_serialSegment, Theme::Level::Off);
     }
     const bool rx = m_wm->isReceivingEnabled();
-    m_rxSegment->setText(m_wm->modoArchivo() ? QStringLiteral("○ Rx (modo archivo)")
-                                             : (rx ? QStringLiteral("✔ Rx activa") : QStringLiteral("▲ Rx en pausa")));
+    m_rxSegment->setText(m_wm->modoArchivo() ? tr("○ Rx (modo archivo)")
+                                             : (rx ? tr("✔ Rx activa") : tr("▲ Rx en pausa")));
     setLevel(m_rxSegment, rx ? Theme::Level::Ok : Theme::Level::Warn);
     if (m_receiveAction)
         m_receiveAction->setChecked(rx);
     const bool rec = m_wm->isRecording();
-    m_recSegment->setText(rec ? QStringLiteral("● REC %1").arg(m_wm->tiempoGrabacionTexto()) : QStringLiteral("○ REC no"));
+    m_recSegment->setText(rec ? tr("● REC %1").arg(m_wm->tiempoGrabacionTexto()) : tr("○ REC no"));
     setLevel(m_recSegment, rec ? Theme::Level::Crit : Theme::Level::Off);
     QStringList viewers;
     for (auto it = m_processStates.cbegin(); it != m_processStates.cend(); ++it)
         viewers << it.key() + ": " + processName(it.value());
     viewers.sort();
-    m_viewersSegment->setText(viewers.isEmpty() ? QStringLiteral("○ Visores: ninguno")
-                                                : QStringLiteral("Visores: ") + viewers.join(", "));
+    m_viewersSegment->setText(viewers.isEmpty() ? tr("○ Visores: ninguno")
+                                                : tr("Visores: ") + viewers.join(", "));
     const int clients = m_clientCounter ? m_clientCounter() : -1;
-    m_tcpSegment->setText(clients < 0 ? QStringLiteral("TCP —") : QStringLiteral("TCP %1 clientes").arg(clients));
+    m_tcpSegment->setText(clients < 0 ? tr("TCP —") : tr("TCP %1 clientes").arg(clients));
     for (QToolButton* s : {m_serialSegment, m_rxSegment, m_recSegment}) {
         s->style()->unpolish(s);
         s->style()->polish(s);
@@ -523,7 +521,7 @@ void MainShell::setTopicClientCounter(std::function<int()> counter)
 void MainShell::closeEvent(QCloseEvent* event)
 {
     if (m_wm->isRecording()
-        && !m_wm->confirm(this, "Salir", "Hay una grabación en curso. Si sale, se cerrará completa.\n¿Desea salir?")) {
+        && !m_wm->confirm(this, tr("Salir"), tr("Hay una grabación en curso. Si sale, se cerrará completa.\n¿Desea salir?"))) {
         event->ignore();
         return;
     }

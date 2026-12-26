@@ -81,6 +81,7 @@ signals:
     void eventConfirmed(const FlightEvent& event);
 
 private:
+    double tilt(const SensorData& sample) const;
     void checkSignal();
     void checkSampleAlarms(const SensorData& sample);
     void raise(Alarm alarm, const QString& detail, const QString& action, Theme::Level level);

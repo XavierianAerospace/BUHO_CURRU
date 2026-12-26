@@ -85,6 +85,8 @@ private slots:
         const quint16 port = freeUdpPort();
         QVERIFY(port);
         VideoSubsystem video;
+        // Sin video nunca llega a ejecutarse: basta con que exista (la CI de Linux no tiene ffmpeg).
+        video.setFfmpegPath(QCoreApplication::applicationFilePath());
         video.start(1, port);
         const auto receiverHasBound = [port] {
             QUdpSocket probe;

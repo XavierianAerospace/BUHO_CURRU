@@ -547,7 +547,9 @@ private slots:
         auto* scroll = dashboard.findChild<QScrollArea*>("dashboardScroll");
         QVERIFY(scroll);
         // Todo el panel de gráficas e indicadores se conserva a su tamaño mínimo.
-        QVERIFY(scroll->widget()->size().expandedTo(scroll->widget()->minimumSizeHint()) == scroll->widget()->size());
+        QTRY_VERIFY2(scroll->widget()->size().expandedTo(scroll->widget()->minimumSizeHint()) == scroll->widget()->size(),
+                     qPrintable(QString("%1x%2 de %3x%4").arg(scroll->widget()->width()).arg(scroll->widget()->height())
+                                    .arg(scroll->widget()->minimumSizeHint().width()).arg(scroll->widget()->minimumSizeHint().height())));
         if (scroll->verticalScrollBar()->maximum() > 0) {
             scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
             QTRY_VERIFY(scroll->widget()->geometry().bottom() < scroll->viewport()->height());

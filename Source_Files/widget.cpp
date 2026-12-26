@@ -1,15 +1,16 @@
 #include "widget.h"
+#include "FitScrollArea.h"
 #include "FlightMonitor.h"
 #include "Graph3DWindow.h"
 #include "core/bus/TelemetryBus.h"
 #include "core/session/SessionClock.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
-#include <QScrollArea>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -53,7 +54,7 @@ Widget::Widget(WindowManager* windows, QWidget* parent)
     checker.setPressureLimits(aviso.first, aviso.second, critica.first, critica.second);
     m_model.setRangeChecker(checker);
 
-    setWindowTitle("XAE_003_Telemetry - Gráficas 2D");
+    setWindowTitle(QCoreApplication::translate("Widget", "XAE_003_Telemetry - Gráficas 2D"));
     setWindowIcon(QIcon(":/assets/logo_xae.png"));
     auto* content = new QWidget();
     auto* grid = new QGridLayout(content);
@@ -75,11 +76,8 @@ Widget::Widget(WindowManager* windows, QWidget* parent)
     if (m_wm->shell()) {
         global->addWidget(content, 1);
     } else {
-        auto* scroll = new QScrollArea(this);
+        auto* scroll = new FitScrollArea(content, this);
         scroll->setObjectName(QStringLiteral("dashboardScroll"));
-        scroll->setFrameShape(QFrame::NoFrame);
-        scroll->setWidgetResizable(true);
-        scroll->setWidget(content);
         global->addWidget(scroll, 1);
     }
 
@@ -113,7 +111,7 @@ void Widget::buildServos(QGridLayout* grid)
     gridServos->setContentsMargins(8, 8, 8, 8);
     gridServos->setSpacing(8);
     for (int i = 0; i < 4; ++i) {
-        QFrame* c = card(QString("Servo %1").arg(i + 1), &labelServos[i]);
+        QFrame* c = card(tr("Servo %1").arg(i + 1), &labelServos[i]);
         c->setMinimumSize(90, 64);
         gridServos->addWidget(c, i / 2, i % 2);
     }
@@ -138,11 +136,11 @@ void Widget::buildStatusPanel(QGridLayout* grid)
     buildIndicators(indicatorsLayout);
     statusBottomLayout->addLayout(indicatorsLayout);
 
-    labelRaw = new QLabel("Paquete: ...");
+    labelRaw = new QLabel(tr("Paquete: ..."));
     labelRaw->setProperty("role", "mono");
     labelRaw->setWordWrap(true);
     labelRaw->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    labelRaw->setAccessibleName("Última trama");
+    labelRaw->setAccessibleName(tr("Última trama"));
     labelRaw->setTextInteractionFlags(Qt::TextSelectableByMouse);
     statusBottomLayout->addWidget(labelRaw);
 
@@ -169,7 +167,7 @@ void Widget::buildTimeWindow(QHBoxLayout* row)
     winSlider->setValue(7);
     winSlider->setTickPosition(QSlider::TicksBelow);
     winSlider->setTickInterval(1);
-    winSlider->setAccessibleName("Ventana de tiempo de las gráficas");
+    winSlider->setAccessibleName(tr("Ventana de tiempo de las gráficas"));
     winLay->addWidget(winText);
     winLay->addWidget(winSlider);
     row->addWidget(winBox);
@@ -180,14 +178,14 @@ void Widget::buildIndicators(QHBoxLayout* row)
 {
     // UI-05: nombres de lo que muestran. «Paracaídas» se quitó: la trama no lo
     // trae (siempre mostraba «—»).
-    row->addWidget(card("Frecuencia", &m_rateLabel));
-    m_rateLabel->setToolTip("Tramas recibidas en el último segundo");
-    row->addWidget(card("Inicio sesión", &m_startLabel));
-    row->addWidget(card("Fecha GPS", &m_gpsDateLabel));
-    row->addWidget(card("Fecha local", &m_localDateLabel));
-    row->addWidget(card("Hora local", &m_localTimeLabel));
-    row->addWidget(card("Puerto", &labelCom));
-    row->addWidget(card("Baudios", &labelBaud));
+    row->addWidget(card(tr("Frecuencia"), &m_rateLabel));
+    m_rateLabel->setToolTip(tr("Tramas recibidas en el último segundo"));
+    row->addWidget(card(tr("Inicio sesión"), &m_startLabel));
+    row->addWidget(card(tr("Fecha GPS"), &m_gpsDateLabel));
+    row->addWidget(card(tr("Fecha local"), &m_localDateLabel));
+    row->addWidget(card(tr("Hora local"), &m_localTimeLabel));
+    row->addWidget(card(tr("Puerto"), &labelCom));
+    row->addWidget(card(tr("Baudios"), &labelBaud));
 }
 
 // Indicadores "Puerto" y "Baudios" (COM-05): estado real del enlace serie.
@@ -303,17 +301,17 @@ void Widget::onFileMode(bool enabled, const QString& fileName)
 {
     modoArchivo_ = enabled;
     if (enabled) {
-        labelCom->setText(" No aplica");
+        labelCom->setText(tr(" No aplica"));
         labelCom->setProperty("fileMode", true);
-        labelBaud->setText(" No aplica");
+        labelBaud->setText(tr(" No aplica"));
         labelBaud->setProperty("fileMode", true);
-        setWindowTitle(QString("XAE_003_Telemetry - Gráficas 2D (CSV: %1)").arg(fileName));
+        setWindowTitle(tr("XAE_003_Telemetry - Gráficas 2D (CSV: %1)").arg(fileName));
     } else {
         labelCom->setProperty("fileMode", false);
         labelCom->setText("...");
         labelBaud->setProperty("fileMode", false);
         labelBaud->setText("...");
-        setWindowTitle("XAE_003_Telemetry - Gráficas 2D");
+        setWindowTitle(tr("XAE_003_Telemetry - Gráficas 2D"));
     }
 }
 
@@ -332,7 +330,7 @@ void Widget::resetCharts()
     for (QLabel* l : {m_rateLabel, m_startLabel, m_gpsDateLabel, m_localDateLabel, m_localTimeLabel})
         l->setText(QStringLiteral("—"));
     m_tramasEnSegundo = 0;
-    labelRaw->setText("Paquete: ...");
+    labelRaw->setText(tr("Paquete: ..."));
     for (QLabel* servo : labelServos)
         servo->setText(QStringLiteral("—"));
     m_model.reset();   // la siguiente muestra vuelve a t = 0

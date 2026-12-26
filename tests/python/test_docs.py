@@ -34,7 +34,7 @@ def notification_sources():
     sources = set()
     for path in (ROOT / "Source_Files").glob("*.cpp"):
         text = path.read_text(encoding="utf-8")
-        for m in re.finditer(r"(?:notifications\(\)|m_notifications|m_center)->post\(\s*Theme::Level::\w+,\s*\"([^\"]+)\"", text):
+        for m in re.finditer(r"(?:notifications\(\)|m_notifications|m_center)->post\(\s*Theme::Level::\w+,\s*(?:tr\(|QCoreApplication::translate\(\"\w+\", )?\"([^\"]+)\"", text):
             sources.add(m.group(1))
     return sources
 

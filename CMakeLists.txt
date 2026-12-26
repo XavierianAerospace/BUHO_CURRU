@@ -131,6 +131,7 @@ add_library(buho_app STATIC
   Header_Files/DiagnosticsView.h
   Header_Files/ViewersPanel.h
   Header_Files/FlightMonitor.h
+  Header_Files/FitScrollArea.h
   Header_Files/VoiceAnnouncer.h
   Header_Files/PreflightChecks.h
   Header_Files/FlightView.h

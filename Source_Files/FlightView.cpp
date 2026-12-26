@@ -1,6 +1,7 @@
 #include "FlightView.h"
 
 #include "CompareView.h"
+#include "FitScrollArea.h"
 #include "FlightReport.h"
 #include "QrLabel.h"
 #include "TopToolbar.h"
@@ -28,7 +29,6 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
-#include <QScrollArea>
 #include <QStorageInfo>
 #include <QStyle>
 #include <QTimer>
@@ -91,11 +91,7 @@ FlightView::FlightView(WindowManager* windows, QWidget* parent)
     panels->addWidget(buildEvents(), 3);
     body->addLayout(panels, 3);
     body->addWidget(buildActions());
-    auto* scroll = new QScrollArea(this);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setWidgetResizable(true);
-    scroll->setWidget(content);
-    outer->addWidget(scroll, 1);
+    outer->addWidget(new FitScrollArea(content, this), 1);
 
     // Las muestras pueden llegar a 200 Hz; la vista se redibuja 10 veces por segundo.
     m_refresh = new QTimer(this);
@@ -249,6 +245,7 @@ QWidget* FlightView::buildRecovery()
         s->setDecimals(decimals);
         s->setSuffix(suffix);
         s->setKeyboardTracking(false);
+        s->setMinimumWidth(112);   // el valor y su unidad, enteros
         connect(s, &QDoubleSpinBox::valueChanged, this, &FlightView::saveLandingInputs);
         return s;
     };
@@ -486,7 +483,7 @@ PreflightChecks::Inputs FlightView::gather() const
     }
     in.minSatellites = QualityRules::fromConfig(*m_wm->config()).minSats();
     in.heightKnown = std::isfinite(m_flight->state().height);
-    in.onPad = m_flight->state().phase == FlightPhase::Pad;
+    in.onPad = m_flight->state().phase == FlightPhase::Pad || m_flight->state().inFlight();
     in.recording = m_wm->isRecording();
     in.storageOk = !m_wm->storageFailed();
     in.freeDiskGb = m_freeDiskGb ? m_freeDiskGb() : -1;

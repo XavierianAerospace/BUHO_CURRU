@@ -18,8 +18,8 @@ bool openReplay(QWidget* parent, WindowManager* wm)
     // Las sesiones están en la carpeta de datos (ARQ-04), no en "../data".
     const QString folder = DataPaths::sessionsDir();
     QDir().mkpath(folder);
-    const QString file = QFileDialog::getOpenFileName(parent, "Abrir sesión o grabación", folder,
-                                                      "Sesiones y grabaciones (*.csv)");
+    const QString file = QFileDialog::getOpenFileName(parent, QCoreApplication::translate("AppCommands", "Abrir sesión o grabación"), folder,
+                                                      QCoreApplication::translate("AppCommands", "Sesiones y grabaciones (*.csv)"));
     return !file.isEmpty() && openReplayFile(wm, file);
 }
 
@@ -31,10 +31,10 @@ bool openReplayFile(WindowManager* wm, const QString& file)
     // Primero se carga; solo si funciona se entra en modo archivo. Antes un
     // archivo ilegible dejaba la recepción desactivada sin aviso (UI-04).
     if (!manager->loadFromCsv(file)) {
-        wm->notifications()->post(Theme::Level::Warn, "Reproducción",
-                                  QString("No se pudo reproducir %1: %2").arg(QFileInfo(file).fileName(),
+        wm->notifications()->post(Theme::Level::Warn, QCoreApplication::translate("AppCommands", "Reproducción"),
+                                  QCoreApplication::translate("AppCommands", "No se pudo reproducir %1: %2").arg(QFileInfo(file).fileName(),
                                                                               manager->lastError()),
-                                  "Elija un samples.csv, una grabación rec_*.csv o un CSV anterior");
+                                  QCoreApplication::translate("AppCommands", "Elija un samples.csv, una grabación rec_*.csv o un CSV anterior"));
         return false;
     }
     wm->setModoArchivo(true, QFileInfo(file).fileName(), QFileInfo(file).absoluteFilePath());
@@ -43,9 +43,9 @@ bool openReplayFile(WindowManager* wm, const QString& file)
 
 bool newSession(QWidget* parent, WindowManager* wm)
 {
-    if (!wm->confirm(parent, "Nueva sesión",
-                     "Se borrarán las gráficas y se cerrará la sesión actual (sus archivos quedan guardados).\n"
-                     "¿Desea continuar?"))
+    if (!wm->confirm(parent, QCoreApplication::translate("AppCommands", "Nueva sesión"),
+                     QCoreApplication::translate("AppCommands", "Se borrarán las gráficas y se cerrará la sesión actual (sus archivos quedan guardados).\n"
+                     "¿Desea continuar?")))
         return false;
     wm->requestReset();
     wm->setModoArchivo(false);
@@ -69,8 +69,8 @@ void toggleReception(WindowManager* wm)
 bool quit(QWidget* parent, WindowManager* wm)
 {
     if (wm->isRecording()
-        && !wm->confirm(parent, "Salir",
-                        "Hay una grabación en curso. Si sale, se cerrará completa.\n¿Desea salir del programa?"))
+        && !wm->confirm(parent, QCoreApplication::translate("AppCommands", "Salir"),
+                        QCoreApplication::translate("AppCommands", "Hay una grabación en curso. Si sale, se cerrará completa.\n¿Desea salir del programa?")))
         return false;
     QCoreApplication::quit();
     return true;

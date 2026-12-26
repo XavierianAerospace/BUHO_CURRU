@@ -1,6 +1,7 @@
 #include "DashboardViewModel.h"
 #include "SensorManager.h"
 
+#include <QCoreApplication>
 #include <QtGlobal>
 
 #include <algorithm>
@@ -11,16 +12,16 @@ const QVector<ChartSpec>& DashboardViewModel::charts()
     static const QVector<ChartSpec> specs = {
         // UI-05 (Etapa 4): HDOP es adimensional (antes «°») y los satélites son un
         // recuento (antes «Conexiones», con 3 decimales).
-        {SensorField::Roll,        "Roll",        "Ángulo",      "°",   0, 0, ChartFamily::Attitude,    2},
-        {SensorField::Pitch,       "Pitch",       "Ángulo",      "°",   0, 1, ChartFamily::Attitude,    2},
-        {SensorField::Yaw,         "Yaw",         "Ángulo",      "°",   0, 2, ChartFamily::Attitude,    2},
-        {SensorField::Satellites,  "Satélites",   "Satélites",   "",    0, 3, ChartFamily::Gnss,        0},
-        {SensorField::Latitude,    "Latitud",     "Grados",      "°",   1, 0, ChartFamily::Gnss,        6},
-        {SensorField::Longitude,   "Longitud",    "Grados",      "°",   1, 1, ChartFamily::Gnss,        6},
-        {SensorField::AltDiff,     "AltDiff",     "Metros",      "m",   1, 2, ChartFamily::Environment, 2},
-        {SensorField::Hdop,        "HDOP",        "Dilución",    "",    1, 3, ChartFamily::Gnss,        2},
-        {SensorField::Pressure,    "Presión",     "Presión",     "hPa", 2, 0, ChartFamily::Environment, 2},
-        {SensorField::Temperature, "Temperatura", "Temperatura", "°C",  2, 1, ChartFamily::Environment, 2},
+        {SensorField::Roll,        "Roll",        QCoreApplication::translate("DashboardViewModel", "Ángulo"),      "°",   0, 0, ChartFamily::Attitude,    2},
+        {SensorField::Pitch,       "Pitch",       QCoreApplication::translate("DashboardViewModel", "Ángulo"),      "°",   0, 1, ChartFamily::Attitude,    2},
+        {SensorField::Yaw,         "Yaw",         QCoreApplication::translate("DashboardViewModel", "Ángulo"),      "°",   0, 2, ChartFamily::Attitude,    2},
+        {SensorField::Satellites,  QCoreApplication::translate("DashboardViewModel", "Satélites"),   QCoreApplication::translate("DashboardViewModel", "Satélites"),   "",    0, 3, ChartFamily::Gnss,        0},
+        {SensorField::Latitude,    QCoreApplication::translate("DashboardViewModel", "Latitud"),     QCoreApplication::translate("DashboardViewModel", "Grados"),      "°",   1, 0, ChartFamily::Gnss,        6},
+        {SensorField::Longitude,   QCoreApplication::translate("DashboardViewModel", "Longitud"),    QCoreApplication::translate("DashboardViewModel", "Grados"),      "°",   1, 1, ChartFamily::Gnss,        6},
+        {SensorField::AltDiff,     "AltDiff",     QCoreApplication::translate("DashboardViewModel", "Metros"),      "m",   1, 2, ChartFamily::Environment, 2},
+        {SensorField::Hdop,        "HDOP",        QCoreApplication::translate("DashboardViewModel", "Dilución"),    "",    1, 3, ChartFamily::Gnss,        2},
+        {SensorField::Pressure,    QCoreApplication::translate("DashboardViewModel", "Presión"),     QCoreApplication::translate("DashboardViewModel", "Presión"),     "hPa", 2, 0, ChartFamily::Environment, 2},
+        {SensorField::Temperature, QCoreApplication::translate("DashboardViewModel", "Temperatura"), QCoreApplication::translate("DashboardViewModel", "Temperatura"), "°C",  2, 1, ChartFamily::Environment, 2},
     };
     return specs;
 }
@@ -44,7 +45,7 @@ DashboardViewModel::SampleUpdate DashboardViewModel::onSample(const SensorData& 
     for (SensorField servo : {SensorField::Servo1, SensorField::Servo2, SensorField::Servo3, SensorField::Servo4})
         update.servos << servoText(d.numeric(servo));
     update.gpsDate = d.date.empty() ? QStringLiteral("—") : QString::fromStdString(d.date);
-    update.packet = QStringLiteral("Paquete: ") + d.serialize();
+    update.packet = QCoreApplication::translate("DashboardViewModel", "Paquete: ") + d.serialize();
     return update;
 }
 
@@ -81,7 +82,7 @@ int DashboardViewModel::windowSecondsAt(int sliderPosition)
 
 QString DashboardViewModel::windowLabel(int seconds)
 {
-    return seconds == 0 ? QStringLiteral("Ventana: Máx") : QStringLiteral("Ventana: %1 s").arg(seconds);
+    return seconds == 0 ? QCoreApplication::translate("DashboardViewModel", "Ventana: Máx") : QCoreApplication::translate("DashboardViewModel", "Ventana: %1 s").arg(seconds);
 }
 
 std::pair<double, double> DashboardViewModel::xRange(double last, int windowSeconds)
@@ -101,21 +102,21 @@ std::pair<double, double> DashboardViewModel::yRangeWith(double min, double max,
 QString DashboardViewModel::rateText(int framesLastSecond, bool fileMode)
 {
     if (fileMode)
-        return QStringLiteral("Archivo");
-    return framesLastSecond > 0 ? QStringLiteral("%1 Hz").arg(framesLastSecond) : QStringLiteral("Sin datos");
+        return QCoreApplication::translate("DashboardViewModel", "Archivo");
+    return framesLastSecond > 0 ? QStringLiteral("%1 Hz").arg(framesLastSecond) : QCoreApplication::translate("DashboardViewModel", "Sin datos");
 }
 
 QString DashboardViewModel::linkText(int linkState, const QString& port)
 {
     switch (linkState) {
     case SensorManager::Open:         return QStringLiteral(" ") + port;
-    case SensorManager::Opening:      return QStringLiteral(" %1 (abriendo)").arg(port);
-    case SensorManager::Reconnecting: return QStringLiteral(" %1 (reconectando)").arg(port);
-    default:                          return QStringLiteral(" %1 (cerrado)").arg(port);
+    case SensorManager::Opening:      return QCoreApplication::translate("DashboardViewModel", " %1 (abriendo)").arg(port);
+    case SensorManager::Reconnecting: return QCoreApplication::translate("DashboardViewModel", " %1 (reconectando)").arg(port);
+    default:                          return QCoreApplication::translate("DashboardViewModel", " %1 (cerrado)").arg(port);
     }
 }
 
 QString DashboardViewModel::reconfiguredText(const QString& port, bool opened)
 {
-    return QStringLiteral(" %1%2").arg(port, opened ? QString() : QStringLiteral(" (error)"));
+    return QStringLiteral(" %1%2").arg(port, opened ? QString() : QCoreApplication::translate("DashboardViewModel", " (error)"));
 }

@@ -16,6 +16,7 @@
 #include "infrastructure/storage/SessionTools.h"
 #include "UiLanguage.h"
 
+#include <QCoreApplication>
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDebug>
@@ -41,7 +42,7 @@ namespace {
 AppConfig cargarConfiguracion(QStringList& avisos, QString* autodiagnostico)
 {
     QCommandLineParser cli;
-    cli.setApplicationDescription("XAE_003_Telemetry: estación de tierra de telemetría, aplicación 003 de XAE");
+    cli.setApplicationDescription(QCoreApplication::translate("main", "XAE_003_Telemetry: estación de tierra de telemetría, aplicación 003 de XAE"));
     const QCommandLineOption ayuda = cli.addHelpOption();
     const QCommandLineOption archivo("config", "Archivo de configuración del usuario.", "ruta");
     const QCommandLineOption perfil("profile", "Perfil de configuración (config/profiles/<nombre>.json).", "nombre");
@@ -79,8 +80,8 @@ ProcessSupervisor* crearSupervisor(QApplication& a, WindowManager* windows)
     QObject::connect(procesos, &ProcessSupervisor::warningReported, &a,
                      [windows](const QString& nombre, const QString& mensaje) {
         windows->notifications()->post(Theme::Level::Warn,
-                                       nombre == QLatin1String("visor") ? QStringLiteral("Visor") : QStringLiteral("Mapa"),
-                                       mensaje, QString("Registro: %1/%2.log").arg(DataPaths::logsDir(), nombre));
+                                       nombre == QLatin1String("visor") ? QCoreApplication::translate("main", "Visor") : QCoreApplication::translate("main", "Mapa"),
+                                       mensaje, QCoreApplication::translate("main", "Registro: %1/%2.log").arg(DataPaths::logsDir(), nombre));
     });
     QObject::connect(procesos, &ProcessSupervisor::finished, &a,
                      [procesos, windows](const QString& nombre, int, bool fallo) {
@@ -89,11 +90,11 @@ ProcessSupervisor* crearSupervisor(QApplication& a, WindowManager* windows)
             procesos->stop(QStringLiteral("mapa"));
         if (!fallo)
             return;
-        const QString texto = QString("El proceso «%1» terminó con error: %2").arg(nombre, procesos->lastError(nombre));
-        const QString registro = QString("Registro: %1/%2.log").arg(DataPaths::logsDir(), nombre);
-        windows->notifications()->post(Theme::Level::Crit, "Proceso externo", texto, registro);
+        const QString texto = QCoreApplication::translate("main", "El proceso «%1» terminó con error: %2").arg(nombre, procesos->lastError(nombre));
+        const QString registro = QCoreApplication::translate("main", "Registro: %1/%2.log").arg(DataPaths::logsDir(), nombre);
+        windows->notifications()->post(Theme::Level::Crit, QCoreApplication::translate("main", "Proceso externo"), texto, registro);
         if (!windows->widget() && !windows->graph3D() && !windows->flightView() && !windows->shell())
-            QMessageBox::warning(nullptr, "Visor externo", texto + "\n\n" + registro);
+            QMessageBox::warning(nullptr, QCoreApplication::translate("main", "Visor externo"), texto + "\n\n" + registro);
     });
     return procesos;
 }
@@ -115,11 +116,11 @@ Servicios iniciarServicios(QApplication& a, const AppConfig& config, WindowManag
             return publisher;
         delete publisher;
         publisher = new DataTopic(bus, config.topicBind(), 0, format, &a);
-        windows->notifications()->post(Theme::Level::Warn, "Telemetría TCP",
+        windows->notifications()->post(Theme::Level::Warn, QCoreApplication::translate("main", "Telemetría TCP"),
             publisher->isListening()
-                ? QString("El puerto %1 no está disponible; esta copia publica en el %2").arg(port).arg(publisher->serverPort())
-                : QString("No se pudo abrir el publicador del puerto %1").arg(port),
-            "Compruebe si otra instancia está abierta y revise el registro.");
+                ? QCoreApplication::translate("main", "El puerto %1 no está disponible; esta copia publica en el %2").arg(port).arg(publisher->serverPort())
+                : QCoreApplication::translate("main", "No se pudo abrir el publicador del puerto %1").arg(port),
+            QCoreApplication::translate("main", "Compruebe si otra instancia está abierta y revise el registro."));
         return publisher;
     };
     auto* topic = startTopic(config.topicPort(), DataTopic::Format::LegacyCsv);
@@ -157,7 +158,7 @@ QString arrancarVisor(const QString& exe, const AppConfig& config, const QString
             const QString port = procesos->environmentValue(QStringLiteral("mapa"), QStringLiteral("FRECCIA_FLASK_PORT"));
             plan.mapUrl = QStringLiteral("http://127.0.0.1:%1/").arg(port);
         } else if (!procesos->start(plan.mapServer)) {
-            plan.mapProblem = QStringLiteral("No se pudo arrancar el servidor del mapa: ") + procesos->lastError("mapa");
+            plan.mapProblem = QCoreApplication::translate("main", "No se pudo arrancar el servidor del mapa: ") + procesos->lastError("mapa");
             plan.mapUrl.clear();
         }
     }
@@ -173,7 +174,7 @@ QString lanzarVisor(const QString& nombre, const AppConfig& config, const Servic
     if (nombre == QLatin1String("visor")) {
         const QString exe = ExternalViewers::findLegacyViewer(config);
         if (exe.isEmpty())
-            return "No se encontró el visor XAE_003_Visor (clave viewer.path o variable BUHO_VIEWER_PATH).";
+            return QCoreApplication::translate("main", "No se encontró el visor XAE_003_Visor (clave viewer.path o variable BUHO_VIEWER_PATH).");
         return arrancarVisor(exe, config, host, puerto, servicios.topicV1->serverPort(), procesos);
     }
     // Solo el servidor del mapa (módulo Visores): sin ventana, lo muestra el visor.
@@ -289,8 +290,8 @@ int main(int argc, char *argv[]) {
     // Etapa 4 (UI-09): tema de la configuración (ui.theme), claro u oscuro.
     windows->setThemeMode(Theme::modeFromName(config.uiTheme()));
     for (const QString& aviso : std::as_const(avisosConfig))
-        windows->notifications()->post(Theme::Level::Warn, "Configuración", aviso,
-                                       "Corrija el archivo de configuración; se usa el valor anterior");
+        windows->notifications()->post(Theme::Level::Warn, QCoreApplication::translate("main", "Configuración"), aviso,
+                                       QCoreApplication::translate("main", "Corrija el archivo de configuración; se usa el valor anterior"));
     ProcessSupervisor* procesos = crearSupervisor(a, windows);
     // TC-DIST-08: sesiones que quedaron abiertas por un cierre inesperado.
     const QStringList sinCerrar = SessionTools::unclosedSessions(DataPaths::sessionsDir());
@@ -298,11 +299,11 @@ int main(int argc, char *argv[]) {
         QStringList nombres;
         for (const QString& s : sinCerrar)
             nombres << QFileInfo(s).fileName();
-        windows->notifications()->post(Theme::Level::Warn, "Sesiones",
-                                       QString("%1 sesión(es) no se cerraron (cierre inesperado): %2")
+        windows->notifications()->post(Theme::Level::Warn, QCoreApplication::translate("main", "Sesiones"),
+                                       QCoreApplication::translate("main", "%1 sesión(es) no se cerraron (cierre inesperado): %2")
                                            .arg(sinCerrar.size())
                                            .arg(nombres.join(", ")),
-                                       "Sus datos están en disco. En Sesiones, «Recuperar» crea una copia cerrada desde raw.log");
+                                       QCoreApplication::translate("main", "Sus datos están en disco. En Sesiones, «Recuperar» crea una copia cerrada desde raw.log"));
     }
 
     InicioWindow inicio(windows);
