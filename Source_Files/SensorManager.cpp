@@ -39,6 +39,7 @@ SensorManager::SensorManager(TelemetryBus* bus, QObject* parent)
     connect(m_worker, &AcquisitionWorker::replayProgress, this, &SensorManager::replayProgress);
     connect(m_worker, &AcquisitionWorker::storageError, this, &SensorManager::storageError);
     connect(m_worker, &AcquisitionWorker::replayFinished, this, &SensorManager::replayFinished);
+    connect(m_worker, &AcquisitionWorker::commandResult, this, &SensorManager::commandResult);
     connect(m_worker, &AcquisitionWorker::replayFailed, this, &SensorManager::replayFailed);
     connect(m_worker, &AcquisitionWorker::diagnosticsReady, this,
             [this](quint64 accepted, quint64 discarded, const QString& directory, const QString& error) {
@@ -225,6 +226,21 @@ void SensorManager::setReplaySpeed(double factor)
 void SensorManager::setReplayPaused(bool paused)
 {
     postToWorker([this, paused] { m_worker->setReplayPaused(paused); });
+}
+
+void SensorManager::setCommandsEnabled(bool enabled)
+{
+    runInWorker([this, enabled] { m_worker->setCommandsEnabled(enabled); });
+}
+
+void SensorManager::sendCommand(const QString& command)
+{
+    postToWorker([this, command] { m_worker->sendCommand(command); });
+}
+
+void SensorManager::flushFiles()
+{
+    runInWorker([this] { m_worker->flushFiles(); });
 }
 
 void SensorManager::endReplay()

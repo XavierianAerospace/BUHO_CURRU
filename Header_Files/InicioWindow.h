@@ -21,6 +21,7 @@ public:
     struct Seleccion {
         bool abrir2D = false;
         bool abrir3D = false;
+        bool abrirVuelo = false;
         QString visor;   // visor encontrado (vacío: no se abre); muestra el mapa 3D y la actitud
     };
 
@@ -36,6 +37,7 @@ private:
     QCheckBox* check2D;
     QCheckBox* check3D;
     QCheckBox* checkPy;
+    QCheckBox* checkFlight;
     QPushButton* btnIniciar;
     QPushButton* btnExit;
     QLabel* gifLabel;

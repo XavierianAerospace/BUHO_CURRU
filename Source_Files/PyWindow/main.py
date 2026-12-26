@@ -407,6 +407,8 @@ def tcp_worker(window):
                     if kind == "session_started" and session != payload:
                         session = payload
                         window.evaluate_js("window.resetTelemetryFromPython?.();")
+                    elif kind == "flight":
+                        window.evaluate_js(f"window.updateFlightFromPython?.({json.dumps(payload)});")
                     elif kind == "telemetry" and coordinates(payload, "latitude", "longitude"):
                         push_telemetry_to_window(window, payload)
         except Exception as exc:

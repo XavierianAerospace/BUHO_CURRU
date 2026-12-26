@@ -45,7 +45,7 @@ const Cesium = {
   // «visible» lo decide la prueba: latitud > 0 = a la vista; < 0 = tras la Tierra.
   EllipsoidalOccluder: class { isPointVisible(p) { return p[1] > 0; } },
   SceneTransforms: { worldToWindowCoordinates: () => created.screen },
-  Color: { CYAN: { withAlpha: () => ({}) }, WHITE: {}, BLACK: { withAlpha: () => ({}) } },
+  Color: { CYAN: { withAlpha: () => ({}) }, WHITE: {}, LIME: {}, ORANGE: { withAlpha: () => ({}) }, BLACK: { withAlpha: () => ({}) } },
   VerticalOrigin: {}, Math: { toRadians: x => x },
   UrlTemplateImageryProvider: class {
     constructor(o) {
@@ -151,6 +151,16 @@ const description = vm.runInContext("rocketEntity.description", context);
 window.updateTelemetryFromPython({ latitude: 4, longitude: 0, altitude: null });
 const missing = { label: labelText(), card: vm.runInContext("rocketEntity.description", context),
                   height: created.lastPosition[2] };
+// Modo vuelo: rampa, caída estimada y, al aterrizar, la posición en tierra.
+const shown = () => Object.fromEntries(Object.entries(vm.runInContext("flightEntities", context))
+  .filter(([, e]) => e.show).map(([id, e]) => [id, [e.position[0], e.position[1], e.ellipse ? e.ellipse.semiMajorAxis : null]]));
+const pad = { lat: 4.6286, lon: -74.0646 };
+window.updateFlightFromPython({ phase: "descent", pad, last_position: { lat: 4.63, lon: -74.06 }, landing: { lat: 4.64, lon: -74.05, radius_m: 80 } });
+const flight = { descent: shown() };
+window.updateFlightFromPython({ phase: "landed", pad, last_position: { lat: 4.65, lon: -74.04 }, landing: null });
+flight.landed = shown();
+window.resetTelemetryFromPython();
+flight.reset = shown();
 const before = renders.count;
 const n = 2000;                       // 2000 s a 1 Hz
 for (let i = 0; i < n; i++) {
@@ -164,7 +174,7 @@ console.log(JSON.stringify({
   rendersPerSample: (renders.count - before) / n,
   samples: samples.length,
   oldest: Math.min(...samples),
-  loop, follow, description, missing,
+  loop, follow, description, missing, flight,
   tile,
   credit: created.credit || null,
   creditDisplay: created.viewer.cesiumWidget.creditContainer.style.display || null,
@@ -220,6 +230,13 @@ def test_missing_values_are_not_shown_as_zero(node, tmp_path):
     assert missing["label"].endswith("Alt —")
     assert "<b>Altura:</b> —" in missing["card"] and "<b>Roll:</b> —" in missing["card"]
     assert missing["height"] == 1       # el punto sigue a la última altura conocida
+
+
+def test_flight_markers_follow_the_phase(node, tmp_path):
+    flight = run_harness(node, tmp_path)["flight"]
+    assert flight["descent"] == {"pad": [-74.0646, 4.6286, None], "landing": [-74.05, 4.64, 80]}
+    assert flight["landed"] == {"pad": [-74.0646, 4.6286, None], "last": [-74.04, 4.65, None]}
+    assert flight["reset"] == {}
 
 
 def test_rocket_card_is_in_spanish(node, tmp_path):

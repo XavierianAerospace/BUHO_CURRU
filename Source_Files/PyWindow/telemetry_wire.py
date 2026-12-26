@@ -97,6 +97,9 @@ def decode_message(line):
         kind = message.get("type")
         if kind == "session_started" and isinstance(message.get("session"), str):
             return kind, message["session"]
+        # Modo vuelo: rampa, última posición y caída estimada, tal cual para el mapa.
+        if kind == "flight" and isinstance(message.get("phase"), str):
+            return kind, {key: message.get(key) for key in ("phase", "pad", "last_position", "landing")}
         fields = message.get("fields")
         if kind != "telemetry" or not isinstance(fields, dict):
             return None, None

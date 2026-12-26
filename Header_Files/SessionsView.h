@@ -32,6 +32,8 @@ public:
 
     bool playSelected();
     bool exportSelected(const QString& outFile);
+    // Informe PDF o KML de la sesión elegida.
+    bool exportFlightSelected(const QString& outFile, bool pdf);
     // Recupera la sesión interrumpida seleccionada (SessionTools::recover).
     bool recoverSelected();
     bool canRecoverSelected() const;
@@ -45,6 +47,8 @@ private:
     QLabel* m_summary = nullptr;
     QPushButton* m_play = nullptr;
     QPushButton* m_export = nullptr;
+    QPushButton* m_report = nullptr;
+    QPushButton* m_kml = nullptr;
     QPushButton* m_folder = nullptr;
     QPushButton* m_recover = nullptr;
     QPushButton* m_record = nullptr;

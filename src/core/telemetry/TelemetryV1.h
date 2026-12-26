@@ -29,6 +29,9 @@ constexpr int kVersion = 1;
 QString fieldQuality(const SensorData& sample, SensorField field);
 
 QJsonObject telemetryObject(const SensorData& sample, const QString& session);
+// Estado del modo vuelo (FlightMonitor::toJson) con la envoltura del contrato.
+QByteArray flight(QJsonObject state, const QString& session);
+
 QByteArray telemetry(const SensorData& sample, const QString& session);
 QByteArray hello(const QDateTime& nowUtc, int heartbeatMs);
 QByteArray sessionStarted(const QString& session, bool replay, const QDateTime& nowUtc);

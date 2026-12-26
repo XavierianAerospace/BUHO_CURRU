@@ -220,6 +220,11 @@ function resetTracking() {
         viewer.entities.remove(rocketEntity);
     }
 
+    for (const id of Object.keys(flightEntities)) {
+        viewer.entities.remove(flightEntities[id]);
+        delete flightEntities[id];
+    }
+
     rocketEntity = null;
     flightPath = null;
     hasInitialFix = false;
@@ -277,6 +282,58 @@ function applyTelemetry(payload) {
 window.updateTelemetryFromPython = function updateTelemetryFromPython(payload) {
     applyTelemetry(payload);
 };
+
+// Modo vuelo: rampa, última posición conocida y zona de caída estimada, sobre el
+// terreno. Se crean al recibir su primer dato y se ocultan cuando dejan de valer.
+const flightEntities = {};
+
+function markerAt(id, point, label, color) {
+    if (!point) {
+        if (flightEntities[id]) {
+            flightEntities[id].show = false;
+        }
+        return null;
+    }
+    const position = Cesium.Cartesian3.fromDegrees(point.lon, point.lat, 0);
+    if (!flightEntities[id]) {
+        flightEntities[id] = viewer.entities.add({
+            name: label,
+            point: { pixelSize: 11, color, outlineColor: Cesium.Color.BLACK, outlineWidth: 1 },
+            label: {
+                text: label,
+                font: "13px sans-serif",
+                fillColor: Cesium.Color.WHITE,
+                showBackground: true,
+                backgroundColor: Cesium.Color.BLACK.withAlpha(0.55),
+                verticalOrigin: Cesium.VerticalOrigin.TOP,
+                pixelOffset: new Cesium.Cartesian2(0, 10)
+            }
+        });
+    }
+    flightEntities[id].show = true;
+    flightEntities[id].position = position;
+    return flightEntities[id];
+}
+
+function applyFlight(flight) {
+    if (!viewer || !flight) {
+        return;
+    }
+    markerAt("pad", flight.pad, "Rampa", Cesium.Color.WHITE);
+    markerAt("last", flight.phase === "landed" ? flight.last_position : null, "En tierra", Cesium.Color.LIME);
+    const landing = markerAt("landing", flight.landing, "Caída estimada", Cesium.Color.ORANGE);
+    if (landing) {
+        landing.ellipse = {
+            semiMajorAxis: flight.landing.radius_m,
+            semiMinorAxis: flight.landing.radius_m,
+            material: Cesium.Color.ORANGE.withAlpha(0.25)
+        };
+        landing.label.text = `Caída estimada (± ${formatFixed(flight.landing.radius_m, 0, " m")})`;
+    }
+    requestRender();
+}
+
+window.updateFlightFromPython = applyFlight;
 
 window.updateRocketFromQt = window.updateTelemetryFromPython;
 

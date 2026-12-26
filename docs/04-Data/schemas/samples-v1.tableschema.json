@@ -9,6 +9,12 @@
   "primaryKey": "seq",
   "x-fieldNames": ["lat", "lon", "gps_date", "gps_time", "t_rel_s", "sats", "hdop", "roll", "pitch", "yaw", "servo1", "servo2", "servo3", "servo4", "alt_rel_m", "press_hpa", "temp_c"],
   "x-reasons": ["out_of_range", "rate_exceeded", "spike", "no_fix", "suspect"],
+  "x-linkFields": [
+    {"name": "batt_v", "type": "number", "description": "Tensión de la batería de aviónica. Las columnas de este grupo van al final y solo en sesiones con la trama ampliada de 21 campos (ICD §2.3).", "x-unit": "V"},
+    {"name": "rssi_dbm", "type": "number", "description": "Intensidad de la señal de radio.", "x-unit": "dBm"},
+    {"name": "deploy", "type": "integer", "description": "Recuperación: 0 seguro, 1 armado, 2 piloto (drogue) fuera, 3 principal fuera, 4 fallo.", "constraints": {"minimum": 0, "maximum": 4}},
+    {"name": "packet", "type": "integer", "description": "Contador de tramas enviadas; un salto son tramas perdidas.", "constraints": {"minimum": 0}}
+  ],
   "fields": [
     {"name": "seq", "type": "integer", "description": "Secuencia de recepción dentro de la sesión (la misma de raw.log). En sesiones convertidas, número de fila.", "constraints": {"required": true, "minimum": 1}},
     {"name": "t_rx_utc", "type": "string", "format": "x-utc-ms", "description": "Hora UTC de recepción en el PC (AAAA-MM-DDThh:mm:ss.zzzZ). Vacía si no se conoce (sesiones convertidas de formatos anteriores).", "constraints": {"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$"}},

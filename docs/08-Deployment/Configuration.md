@@ -48,6 +48,7 @@ Versión del formato. Un archivo con otra versión se ignora entero.
 | `video.ports` | array | `[5600, 5601, 5602, 5603]` | — | — | Puertos UDP de las cámaras 1 a 4. |
 | `video.bind` | string | `"127.0.0.1"` | — | — | Dirección en la que se reciben las cámaras (UDP). 127.0.0.1, el valor de siempre, solo acepta vídeo enviado desde este mismo equipo; para cámaras en la red, la IP de la interfaz que las recibe o 0.0.0.0 (todas las interfaces: cualquier equipo de la red puede enviar vídeo; SEG-03). Una dirección que no es de este equipo deja las cámaras sin vídeo. |
 | `video.ffmpegPath` | string | `""` (vacío) | — | `FRECCIA_FFMPEG_PATH` | Ruta de ffmpeg.exe. Vacío: se busca en el PATH, junto al ejecutable y en C:/ffmpeg/bin. Variable: FRECCIA_FFMPEG_PATH. |
+| `video.record` | boolean | `true` | — | — | Graba también las cámaras conectadas mientras se graba (REC): un archivo .ts por cámara junto al CSV, sin recodificar. |
 
 ## `viewer`
 
@@ -91,6 +92,38 @@ Versión del formato. Un archivo con otra versión se ignora entero.
 | `ui.shell` | boolean | `false` | — | — | Ventana principal con navegación por módulos, cabecera y barra de estado (Etapas 2 y 4, pendiente de la prueba con operadores). false: ventanas separadas, como hasta ahora. |
 | `ui.theme` | string | `"dark"` | `dark` · `light` | — | Tema de la interfaz (Etapa 4): dark (por defecto, estación de tierra) o light. Se cambia también desde la interfaz y se guarda en el archivo del usuario. |
 | `ui.showCalibration` | boolean | `false` | — | — | Muestra las acciones «Calibrar acelerómetro/giroscopio» del menú. No hacen nada hasta que exista el protocolo de comandos hacia el firmware [PENDIENTE]; por eso están ocultas por defecto. |
+| `ui.language` | string | `"es"` | `es` · `en` | — | Idioma de la interfaz: es (español) o en (inglés). Se aplica al reiniciar. |
+
+## `flight`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `flight.liftoffHeightM` | number | `15` | ≥ 2; ≤ 1000 | — | Altura sobre la rampa, en m, que confirma el despegue (con al menos 5 m/s de subida). |
+| `flight.apogeeDropM` | number | `5` | ≥ 1; ≤ 1000 | — | Caída desde la altura máxima, en m, que confirma el apogeo (o el 0,5 % del máximo, si es mayor). |
+| `flight.maxTiltDeg` | number | `30` | ≥ 0; ≤ 180 | — | Inclinación respecto a la rampa, en grados, que avisa durante el ascenso; con 1,5 veces este valor es crítica. 0: sin alarma. |
+| `flight.maxDescentMps` | number | `30` | ≥ 0; ≤ 1000 | — | Velocidad de caída, en m/s, que dispara la alarma «descenso muy rápido». 0: sin alarma. |
+| `flight.signalLostS` | number | `3` | ≥ 1; ≤ 60 | — | Segundos sin datos en vuelo que disparan la alarma «señal perdida». |
+| `flight.minBatteryV` | number | `0` | ≥ 0; ≤ 100 | — | Tensión mínima de la batería de aviónica, en V; por debajo, alarma. Solo con la trama ampliada. 0: sin alarma. |
+| `flight.minDiskGb` | number | `2` | ≥ 0; ≤ 10000 | — | Espacio libre mínimo en la carpeta de datos, en GB, para la lista previa al lanzamiento. |
+| `flight.voice` | boolean | `true` | — | — | Avisos hablados del modo vuelo (voz de Windows). Se cambia también desde la ventana. |
+| `flight.expectedApogeeM` | number | `0` | ≥ 0; ≤ 30000 | — | Apogeo esperado, en m sobre la rampa: permite estimar la caída antes de despegar. 0: sin estimación en la rampa. |
+| `flight.descentRateMps` | number | `6` | ≥ 0.5; ≤ 200 | — | Velocidad de descenso con paracaídas, en m/s, para estimar la caída antes de medirla. |
+| `flight.windSpeedMps` | number | `0` | ≥ 0; ≤ 100 | — | Velocidad del viento, en m/s, para estimar la caída. |
+| `flight.windFromDeg` | number | `0` | ≥ 0; ≤ 360 | — | Rumbo de donde viene el viento, en grados desde el norte. |
+| `flight.checklist` | string | `""` (vacío) | — | — | Comprobaciones manuales de la lista previa, separadas por «\|». Ejemplo: "Radio probada\|Zona despejada". Vacío: solo las automáticas. |
+
+## `mobile`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `mobile.bind` | string | `"0.0.0.0"` | — | — | Dirección en la que escucha la vista de solo lectura para el celular. Solo se abre al pulsar «Vista en el celular» y exige la clave de su código QR. 0.0.0.0: todas las interfaces de la red local. |
+| `mobile.port` | integer | `8088` | ≥ 1; ≤ 65535 | — | Puerto HTTP de la vista para el celular. |
+
+## `commands`
+
+| Clave | Tipo | Por defecto | Límites | Variable | Descripción |
+|---|---|---|---|---|---|
+| `commands.enabled` | boolean | `false` | — | — | Permite enviar a la aviónica las órdenes PING y calibrar sensores (ICD §2.4). Requiere un firmware que las entienda: hasta confirmarlo con aviónica, desactivado. Nunca hay órdenes de ignición ni de paracaídas. |
 
 ## `quality`
 

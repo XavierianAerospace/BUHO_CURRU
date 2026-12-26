@@ -4,7 +4,7 @@
   "description": "Esquema de config/defaults.json, que debe cumplirlo completo. Los perfiles y el archivo del usuario (%APPDATA%\\BUHO_CURRU\\config.json o BUHO_CONFIG) son parciales: solo contienen las claves que cambian, con estos mismos tipos y límites. La aplicación ignora con un aviso cualquier clave desconocida, de otro tipo o fuera de rango.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "serial", "topic", "video", "viewer", "map", "data", "alerts", "session", "ui", "quality"],
+  "required": ["version", "serial", "topic", "video", "viewer", "map", "data", "alerts", "session", "ui", "quality", "flight", "mobile", "commands"],
   "properties": {
     "version": {
       "description": "Versión del formato. Un archivo con otra versión se ignora entero.",
@@ -54,7 +54,7 @@
     "video": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ports", "bind", "ffmpegPath"],
+      "required": ["ports", "bind", "ffmpegPath", "record"],
       "properties": {
         "ports": {
           "description": "Puertos UDP de las cámaras 1 a 4.",
@@ -71,7 +71,8 @@
         "ffmpegPath": {
           "description": "Ruta de ffmpeg.exe. Vacío: se busca en el PATH, junto al ejecutable y en C:/ffmpeg/bin. Variable: FRECCIA_FFMPEG_PATH.",
           "type": "string"
-        }
+        },
+        "record": {"description": "Graba también las cámaras conectadas mientras se graba (REC): un archivo .ts por cámara junto al CSV, sin recodificar.", "type": "boolean"}
       }
     },
     "viewer": {
@@ -169,7 +170,7 @@
     "ui": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["shell", "theme", "showCalibration"],
+      "required": ["shell", "theme", "showCalibration", "language"],
       "properties": {
         "shell": {
           "description": "Ventana principal con navegación por módulos, cabecera y barra de estado (Etapas 2 y 4, pendiente de la prueba con operadores). false: ventanas separadas, como hasta ahora.",
@@ -183,7 +184,45 @@
         "showCalibration": {
           "description": "Muestra las acciones «Calibrar acelerómetro/giroscopio» del menú. No hacen nada hasta que exista el protocolo de comandos hacia el firmware [PENDIENTE]; por eso están ocultas por defecto.",
           "type": "boolean"
-        }
+        },
+        "language": {"description": "Idioma de la interfaz: es (español) o en (inglés). Se aplica al reiniciar.", "type": "string", "enum": ["es", "en"]}
+      }
+    },
+    "flight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["liftoffHeightM", "apogeeDropM", "maxTiltDeg", "maxDescentMps", "signalLostS", "minBatteryV", "minDiskGb", "voice", "expectedApogeeM", "descentRateMps", "windSpeedMps", "windFromDeg", "checklist"],
+      "properties": {
+        "liftoffHeightM": {"description": "Altura sobre la rampa, en m, que confirma el despegue (con al menos 5 m/s de subida).", "type": "number", "minimum": 2, "maximum": 1000},
+        "apogeeDropM": {"description": "Caída desde la altura máxima, en m, que confirma el apogeo (o el 0,5 % del máximo, si es mayor).", "type": "number", "minimum": 1, "maximum": 1000},
+        "maxTiltDeg": {"description": "Inclinación respecto a la rampa, en grados, que avisa durante el ascenso; con 1,5 veces este valor es crítica. 0: sin alarma.", "type": "number", "minimum": 0, "maximum": 180},
+        "maxDescentMps": {"description": "Velocidad de caída, en m/s, que dispara la alarma «descenso muy rápido». 0: sin alarma.", "type": "number", "minimum": 0, "maximum": 1000},
+        "signalLostS": {"description": "Segundos sin datos en vuelo que disparan la alarma «señal perdida».", "type": "number", "minimum": 1, "maximum": 60},
+        "minBatteryV": {"description": "Tensión mínima de la batería de aviónica, en V; por debajo, alarma. Solo con la trama ampliada. 0: sin alarma.", "type": "number", "minimum": 0, "maximum": 100},
+        "minDiskGb": {"description": "Espacio libre mínimo en la carpeta de datos, en GB, para la lista previa al lanzamiento.", "type": "number", "minimum": 0, "maximum": 10000},
+        "voice": {"description": "Avisos hablados del modo vuelo (voz de Windows). Se cambia también desde la ventana.", "type": "boolean"},
+        "expectedApogeeM": {"description": "Apogeo esperado, en m sobre la rampa: permite estimar la caída antes de despegar. 0: sin estimación en la rampa.", "type": "number", "minimum": 0, "maximum": 30000},
+        "descentRateMps": {"description": "Velocidad de descenso con paracaídas, en m/s, para estimar la caída antes de medirla.", "type": "number", "minimum": 0.5, "maximum": 200},
+        "windSpeedMps": {"description": "Velocidad del viento, en m/s, para estimar la caída.", "type": "number", "minimum": 0, "maximum": 100},
+        "windFromDeg": {"description": "Rumbo de donde viene el viento, en grados desde el norte.", "type": "number", "minimum": 0, "maximum": 360},
+        "checklist": {"description": "Comprobaciones manuales de la lista previa, separadas por «|». Ejemplo: \"Radio probada|Zona despejada\". Vacío: solo las automáticas.", "type": "string"}
+      }
+    },
+    "mobile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bind", "port"],
+      "properties": {
+        "bind": {"description": "Dirección en la que escucha la vista de solo lectura para el celular. Solo se abre al pulsar «Vista en el celular» y exige la clave de su código QR. 0.0.0.0: todas las interfaces de la red local.", "type": "string", "minLength": 1},
+        "port": {"description": "Puerto HTTP de la vista para el celular.", "type": "integer", "minimum": 1, "maximum": 65535}
+      }
+    },
+    "commands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": {"description": "Permite enviar a la aviónica las órdenes PING y calibrar sensores (ICD §2.4). Requiere un firmware que las entienda: hasta confirmarlo con aviónica, desactivado. Nunca hay órdenes de ignición ni de paracaídas.", "type": "boolean"}
       }
     },
     "quality": {

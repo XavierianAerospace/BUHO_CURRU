@@ -19,6 +19,11 @@ class NotificationCenter;
 class QTimer;
 class SessionClock;
 class VideoSubsystem;
+class FlightMonitor;
+class FlightView;
+class MobileServer;
+class PublicView;
+class VoiceAnnouncer;
 
 // Coordinación de la aplicación: estado de sesión (grabación, cronómetro, modo
 // archivo, recepción) y registro de ventanas.
@@ -48,12 +53,36 @@ public:
 
     SessionClock* sessionClock() const { return m_clock; }
 
-    enum class View { Dashboard2D, Graphs3D };
+    enum class View { Dashboard2D, Graphs3D, Flight };
     // Abre (o trae al frente) una vista: como pestaña de la ventana principal si
     // existe (ui.shell) o como ventana propia, como hasta ahora.
     void openView(View view);
     void setShell(MainShell* shell);
     MainShell* shell() const;
+
+    // Modo vuelo: fase, alarmas y voz; ventana, pantalla para el público y celular.
+    FlightMonitor* flight() const { return m_flight; }
+    VoiceAnnouncer* voice() const { return m_voice; }
+    FlightView* flightView() const;
+    void registerFlightView(FlightView* view);
+    void openPublicView(QWidget* reference = nullptr);
+    void openMobileDialog(QWidget* parent = nullptr);
+    bool startMobileView(QString* error = nullptr);
+    void stopMobileView();
+    bool mobileRunning() const;
+    QStringList mobileUrls() const;
+    // Servidor de la vista móvil: lo crea main.cpp y arranca apagado.
+    void setMobileServer(MobileServer* server);
+    // Lo que la página del celular muestra ahora mismo.
+    QJsonObject mobileState() const;
+
+    // samples.csv de la sesión en curso, o el archivo que se reproduce; vacío si no hay.
+    QString currentSamplesPath() const;
+    void flushFiles();
+    bool storageFailed() const { return m_storageFailed; }
+
+    // Órdenes a la aviónica: pide confirmación y no las envía con el cohete en vuelo.
+    bool sendAvionicsCommand(QWidget* parent, const QString& command);
 
     void registerWidget(Widget* w);
     void registerGraph3D(Graph3DWindow* g);
@@ -85,7 +114,7 @@ public:
 
     // Mode logic. Al entrar en modo archivo las vistas se vacían: la reproducción
     // empieza su propio eje de tiempo (DAT-13).
-    void setModoArchivo(bool enabled, const QString& fileName = "");
+    void setModoArchivo(bool enabled, const QString& fileName = "", const QString& path = "");
     bool modoArchivo() const { return m_modoArchivo; }
     QString archivoActual() const { return m_archivoActual; }
 
@@ -141,6 +170,15 @@ private:
     std::array<int, static_cast<int>(SensorField::Count)> m_invalidRun{};
     void watchInvalidFields(const SensorData& sample);
     QPointer<MainShell> m_shell;
+    FlightMonitor* m_flight = nullptr;
+    VoiceAnnouncer* m_voice = nullptr;
+    QPointer<FlightView> m_flightView;
+    QPointer<PublicView> m_publicView;
+    MobileServer* m_mobile = nullptr;
+    QString m_replayPath;
+    qint64 m_replayUtcMs = 0;
+    QTimer* m_videoSync = nullptr;
+    bool m_storageFailed = false;
 
     SessionWriter m_recordingWriter;
     QTimer* m_timerGrabacion = nullptr;

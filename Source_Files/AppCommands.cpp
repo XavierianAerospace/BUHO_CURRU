@@ -37,7 +37,7 @@ bool openReplayFile(WindowManager* wm, const QString& file)
                                   "Elija un samples.csv, una grabación rec_*.csv o un CSV anterior");
         return false;
     }
-    wm->setModoArchivo(true, QFileInfo(file).fileName());
+    wm->setModoArchivo(true, QFileInfo(file).fileName(), QFileInfo(file).absoluteFilePath());
     return true;
 }
 

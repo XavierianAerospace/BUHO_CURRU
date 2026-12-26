@@ -61,6 +61,7 @@ constexpr double caption = 9.0;
 constexpr double body = 10.5;
 constexpr double subtitle = 12.0;
 constexpr double title = 15.0;
+constexpr double metric = 19.0;    // valores del modo vuelo
 constexpr double display = 24.0;
 }
 

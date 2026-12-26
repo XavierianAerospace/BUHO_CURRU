@@ -31,10 +31,13 @@
 namespace TelemetryCsv {
 
 extern const char kSamplesHeader[];
+// Columnas añadidas al final cuando la trama es la ampliada (LinkData): batt_v,
+// rssi_dbm, deploy, packet. Sin ellas el archivo es idéntico al de siempre.
+extern const char kLinkColumns[];
 extern const char kRawLogHeader[];
 extern const char kErrorLogHeader[];   // errores_sensores.csv: mismo encabezado de siempre
 
-std::string formatSample(const SensorData& d);
+std::string formatSample(const SensorData& d, bool withLink = false);
 std::string formatRaw(uint64_t seq, int64_t rxUtcMs, int64_t rxMonoNs, const char* status,
                       const QByteArray& line);
 std::string formatError(const SensorData& d, const std::string& detail);

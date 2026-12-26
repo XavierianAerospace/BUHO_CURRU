@@ -132,7 +132,7 @@ bool SessionWriter::openFiles(const QString& directory, const QDateTime& startUt
     }
     if (raw_.is_open())
         raw_ << TelemetryCsv::kRawLogHeader << '\n';
-    samples_ << TelemetryCsv::kSamplesHeader << '\n';
+    samplesHeaderPending_ = true;
     return true;
 }
 
@@ -151,7 +151,7 @@ bool SessionWriter::openRecording(const QDateTime& startUtc, QString* error)
     samplesPath_ = uniquePath(root + "/rec_" + timestampName(startUtc), QStringLiteral(".csv"));
     if (!openStream(samples_, samplesBuf_, samplesPath_, false, error))
         return false;
-    samples_ << TelemetryCsv::kSamplesHeader << '\n';
+    samplesHeaderPending_ = true;
     return true;
 }
 
@@ -214,11 +214,20 @@ void SessionWriter::writeRaw(uint64_t seq, int64_t rxUtcMs, int64_t rxMonoNs, co
     ++rawStatus_[QString::fromLatin1(status)];
 }
 
+void SessionWriter::writeSamplesHeader(bool withLink)
+{
+    samples_ << TelemetryCsv::kSamplesHeader << (withLink ? TelemetryCsv::kLinkColumns : "") << '\n';
+    withLink_ = withLink;
+    samplesHeaderPending_ = false;
+}
+
 void SessionWriter::writeSample(const SensorData& d)
 {
     if (!samples_.is_open())
         return;
-    samples_ << TelemetryCsv::formatSample(d);
+    if (samplesHeaderPending_)
+        writeSamplesHeader(d.link.any());
+    samples_ << TelemetryCsv::formatSample(d, withLink_);
     ++sampleCount_;
 }
 
@@ -266,6 +275,8 @@ void SessionWriter::close()
 void SessionWriter::close(const QDateTime& endUtc)
 {
     const bool wasSession = samples_.is_open() && !sessionId_.isEmpty();
+    if (samples_.is_open() && samplesHeaderPending_)
+        writeSamplesHeader(false);   // sin muestras: queda el encabezado de siempre
     for (std::ofstream* s : {&raw_, &samples_, &errors_, &events_}) {
         if (s->is_open()) {
             s->flush();

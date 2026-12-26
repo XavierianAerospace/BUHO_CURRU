@@ -51,6 +51,14 @@ DataTopic::DataTopic(TelemetryBus* bus, const QString& bind, quint16 port, Forma
     } else if (bus) {
         connect(bus, &TelemetryBus::sessionOpened, this, &DataTopic::onSessionOpened);
         connect(bus, &TelemetryBus::samplePublished, this, &DataTopic::onSampleV1);
+        connect(bus, &TelemetryBus::flightPublished, this, [this](const QJsonObject& flight) {
+            // Con sesión anunciada: el mensaje dice de qué vuelo es. Se guarda para
+            // que un visor que se conecta tarde vea la rampa y la última posición.
+            if (m_session.isEmpty())
+                return;
+            m_lastFlight = TelemetryV1::flight(flight, m_session);
+            sendToAll(m_lastFlight);
+        });
         m_heartbeat = new QTimer(this);
         connect(m_heartbeat, &QTimer::timeout, this, &DataTopic::onHeartbeat);
         m_heartbeat->start(kHeartbeatMs);
@@ -150,6 +158,8 @@ void DataTopic::onNewConnection() {
             client->write(TelemetryV1::hello(QDateTime::currentDateTimeUtc(), kHeartbeatMs));
             if (!m_session.isEmpty())
                 client->write(TelemetryV1::sessionStarted(m_session, m_replay, QDateTime::currentDateTimeUtc()));
+            if (!m_session.isEmpty() && !m_lastFlight.isEmpty())
+                client->write(m_lastFlight);
             client->flush();
         }
         qDebug() << "DataTopic: Nuevo cliente conectado";

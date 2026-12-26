@@ -85,6 +85,11 @@ buho_add_qtest(tst_view_buffers
     LIBS buho_core)
 target_compile_definitions(tst_view_buffers PRIVATE BUHO_SOURCE_ROOT="${BUHO_ROOT}")
 
+# Modo vuelo (2026-12-25): fases, estimación de caída y código QR.
+buho_add_qtest(tst_flight
+    SOURCES cpp/tst_flight.cpp
+    LIBS buho_core)
+
 # Contrato de telemetría v1 (COM-03); referencia compartida con la prueba Python.
 buho_add_qtest(tst_telemetry_v1
     SOURCES cpp/tst_telemetry_v1.cpp
@@ -299,6 +304,22 @@ if(WIN32)
     target_link_libraries(tst_video_mailbox PRIVATE psapi)
 endif()
 set_tests_properties(tst_video_mailbox PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS "performance")
+
+# Modo vuelo en la aplicación: alarmas, ventanas, informe, vista móvil y órdenes.
+buho_add_qtest(tst_flight_app
+    SOURCES
+        cpp/tst_flight_app.cpp
+        cpp/fakes/FakeSerialReader.cpp
+        cpp/fakes/FakeProbes.h
+        ${BUHO_ROOT}/src/infrastructure/serial/SerialReader.h
+    LIBS buho_app)
+target_include_directories(tst_flight_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp/fakes)
+if(WIN32)
+    set_tests_properties(tst_flight_app PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=${BUHO_SYSTEM_FONTS}")
+else()
+    set_tests_properties(tst_flight_app PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
 
 # Autodiagnóstico de la instalación (Etapa 6): la lógica, con los recursos del
 # ejecutable, y el propio XAE_003_Telemetry --self-test del árbol de compilación.

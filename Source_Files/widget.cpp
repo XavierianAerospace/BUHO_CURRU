@@ -1,4 +1,5 @@
 #include "widget.h"
+#include "FlightMonitor.h"
 #include "Graph3DWindow.h"
 #include "core/bus/TelemetryBus.h"
 #include "core/session/SessionClock.h"
@@ -246,6 +247,7 @@ void Widget::onSample(const SensorData& sample)
     // en vivo, las recibidas (DAT-13, DAT-16).
     if (sample.replayed != m_wm->modoArchivo())
         return;
+    m_model.setFlight(m_wm->flight()->alertContext());
     DashboardViewModel::SampleUpdate update = m_model.onSample(sample);
     for (const DashboardViewModel::ChartUpdate& c : update.charts)
         m_panels[c.chart]->addPoint(c, windowSec);

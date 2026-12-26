@@ -64,6 +64,7 @@ Tamaños en puntos (escalan con los ppp de la pantalla; UI-08). Ningún archivo 
 | `body` | 10.5 pt |
 | `subtitle` | 12.0 pt |
 | `title` | 15.0 pt |
+| `metric` | 19.0 pt |
 | `display` | 24.0 pt |
 
 ## Niveles de estado
@@ -83,7 +84,7 @@ Los componentes no son clases nuevas: son widgets de Qt con una propiedad que la
 
 | Propiedad | Valores |
 |---|---|
-| `role` | `banner`, `card`, `heading`, `mono`, `muted`, `nav`, `pill`, `startupAnimation`, `title`, `value`, `videoOverlay` |
+| `role` | `banner`, `card`, `heading`, `hero`, `heroMono`, `metric`, `mono`, `muted`, `nav`, `pill`, `startupAnimation`, `title`, `value`, `videoOverlay` |
 | `variant` | `danger`, `ghost`, `primary` |
 | `level` | `crit`, `off`, `ok`, `warn` |
 

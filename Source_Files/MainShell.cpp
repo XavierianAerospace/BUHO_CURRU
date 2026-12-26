@@ -4,6 +4,7 @@
 #include "AppCommands.h"
 #include "AttitudeView.h"
 #include "DiagnosticsView.h"
+#include "FlightView.h"
 #include "Graph3DWindow.h"
 #include "NotificationCenter.h"
 #include "SessionsView.h"
@@ -37,7 +38,7 @@ struct ModuleInfo {
     const char* tip;
 };
 
-// Orden de la navegación y de los atajos Ctrl+1…7.
+// Orden de la navegación y de los atajos Ctrl+1…8.
 const ModuleInfo kModules[] = {
     {MainShell::Module::Operation, "◉", "Operación", "Gráficas 2D, servos e indicadores"},
     {MainShell::Module::Trajectory, "⤴", "Trayectoria", "Trayectoria 3D y cámaras"},
@@ -46,6 +47,7 @@ const ModuleInfo kModules[] = {
     {MainShell::Module::Sessions, "⏺", "Sesiones", "Sesiones guardadas: reproducir, exportar, nueva sesión"},
     {MainShell::Module::Settings, "⚙", "Configuración", "Puerto serie, operador, tema y otras claves"},
     {MainShell::Module::Diagnostics, "🩺", "Diagnóstico", "Contadores, procesos, avisos y última trama"},
+    {MainShell::Module::Flight, "🚀", "Modo vuelo", "Lanzamiento y recuperación: fase, lista previa, posición y caída"},
 };
 
 QString linkName(int state)
@@ -288,6 +290,12 @@ QWidget* MainShell::ensurePage(Module module)
     case Module::Sessions:
         page = new SessionsView(m_wm);
         break;
+    case Module::Flight: {
+        auto* flight = m_wm->flightView() ? m_wm->flightView() : new FlightView(m_wm);
+        m_wm->registerFlightView(flight);
+        page = flight;
+        break;
+    }
     case Module::Settings:
         page = new SettingsView(m_wm);
         break;
@@ -338,7 +346,8 @@ QWidget* MainShell::modulePage(Module module) const
 
 void MainShell::showView(WindowManager::View view)
 {
-    showModule(view == WindowManager::View::Dashboard2D ? Module::Operation : Module::Trajectory);
+    showModule(view == WindowManager::View::Dashboard2D ? Module::Operation
+               : view == WindowManager::View::Graphs3D  ? Module::Trajectory : Module::Flight);
 }
 
 int MainShell::viewCount() const
@@ -379,12 +388,16 @@ void MainShell::buildMenus()
     addMenuAction(acq, "Nueva sesión…", "", [this] { AppCommands::newSession(this, m_wm); });
     acq->addSeparator();
     addMenuAction(acq, "Configurar puerto serie…", "", [this] { m_wm->abrirDialogoSerial(this); });
-    if (m_wm->config()->showCalibration()) {
-        // Sin efecto hasta que exista el protocolo de comandos [PENDIENTE].
-        QAction* acc = addMenuAction(acq, "Calibrar acelerómetro", "", [] {});
-        QAction* gyro = addMenuAction(acq, "Calibrar giroscopio", "", [] {});
-        acc->setToolTip("Sin efecto: falta el protocolo de comandos hacia el firmware");
-        gyro->setToolTip(acc->toolTip());
+    const bool commands = m_wm->config()->commandsEnabled();
+    if (commands)
+        addMenuAction(acq, "Probar el enlace con la aviónica (PING)", "", [this] { m_wm->sendAvionicsCommand(this, "PING"); });
+    if (commands || m_wm->config()->showCalibration()) {
+        QAction* acc = addMenuAction(acq, "Calibrar acelerómetro", "", [this] { m_wm->sendAvionicsCommand(this, "CAL_ACC"); });
+        QAction* gyro = addMenuAction(acq, "Calibrar giroscopio", "", [this] { m_wm->sendAvionicsCommand(this, "CAL_GYRO"); });
+        if (!commands) {
+            acc->setToolTip("Sin efecto: las órdenes a la aviónica están desactivadas (commands.enabled)");
+            gyro->setToolTip(acc->toolTip());
+        }
     }
 
     QMenu* view = menuBar()->addMenu("&Ver");
@@ -395,6 +408,8 @@ void MainShell::buildMenus()
                       [this, m] { showModule(m); });
     }
     view->addSeparator();
+    addMenuAction(view, "Pantalla para el público", "", [this] { m_wm->openPublicView(this); });
+    addMenuAction(view, "Vista en el celular…", "", [this] { m_wm->openMobileDialog(this); });
     addMenuAction(view, "Pausar o seguir las gráficas", "", [this] {
         if (auto* w = qobject_cast<Widget*>(ensurePage(Module::Operation)))
             w->toggleFollow();
@@ -408,7 +423,7 @@ void MainShell::buildMenus()
     QMenu* help = menuBar()->addMenu("Ay&uda");
     addMenuAction(help, "Atajos de teclado", "F1", [this] {
         QMessageBox::information(this, "Atajos de teclado",
-            "Ctrl+1…7  módulos\nCtrl+R  grabar / detener\nCtrl+O  reproducir una sesión\n"
+            "Ctrl+1…8  módulos\nCtrl+R  grabar / detener\nCtrl+O  reproducir una sesión\n"
             "F5  recibir / no recibir datos\nEspacio (en una gráfica)  pausar / seguir\n"
             "F11  pantalla completa\nCtrl+Q  salir");
     });

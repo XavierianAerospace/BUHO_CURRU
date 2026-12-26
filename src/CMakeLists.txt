@@ -18,6 +18,8 @@ add_library(buho_core STATIC
     core/telemetry/LineFramer.cpp
     core/telemetry/TelemetryV1.h
     core/telemetry/TelemetryV1.cpp
+    core/telemetry/CommandLink.h
+    core/telemetry/CommandLink.cpp
     core/quality/QualityRules.h
     core/quality/QualityRules.cpp
     core/quality/DataCleaner.h
@@ -40,6 +42,15 @@ add_library(buho_core STATIC
     core/view/LocalTangentPlane.cpp
     core/view/RocketMesh.h
     core/view/RocketMesh.cpp
+    core/flight/GeoMath.h
+    core/flight/GeoMath.cpp
+    core/flight/FlightTracker.h
+    core/flight/FlightTracker.cpp
+    core/flight/PhaseAlerts.h
+    core/flight/LandingPredictor.h
+    core/flight/LandingPredictor.cpp
+    core/flight/QrCode.h
+    core/flight/QrCode.cpp
 )
 target_include_directories(buho_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -66,6 +77,8 @@ add_library(buho_storage STATIC
     infrastructure/storage/SessionTools.cpp
     infrastructure/storage/ReplaySource.h
     infrastructure/storage/ReplaySource.cpp
+    infrastructure/storage/FlightAnalysis.h
+    infrastructure/storage/FlightAnalysis.cpp
 )
 target_link_libraries(buho_storage PUBLIC buho_core Qt6::Core)
 buho_enable_warnings(buho_storage)
@@ -100,6 +113,8 @@ buho_enable_warnings(buho_serial)
 add_library(buho_publish STATIC
     infrastructure/publish/DataTopic.h
     infrastructure/publish/DataTopic.cpp
+    infrastructure/publish/MobileServer.h
+    infrastructure/publish/MobileServer.cpp
 )
 target_link_libraries(buho_publish PUBLIC buho_core Qt6::Network)
 buho_enable_warnings(buho_publish)

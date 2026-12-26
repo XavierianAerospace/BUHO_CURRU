@@ -156,6 +156,7 @@ class DataSignals(QObject):
     gps_update = pyqtSignal(float, float)
     map_update = pyqtSignal(object)
     session_changed = pyqtSignal()
+    flight_update = pyqtSignal(object)
     attitude_update = pyqtSignal(float, float, float)
     status = pyqtSignal(str)
 
@@ -165,6 +166,7 @@ class SensorClientWindow(QWidget):
         self.attitude_only = attitude_only
         self._map_loaded = False
         self._map_pending = None
+        self._flight_pending = None
         self.setWindowTitle("XAE_003_Telemetry - Actitud" if attitude_only else
                             "XAE_003_Telemetry - Mapa 3D y ángulo de ataque")
         self.resize(640 if attitude_only else 1200, 720)
@@ -201,6 +203,7 @@ class SensorClientWindow(QWidget):
         self.signals.attitude_update.connect(self.on_attitude_update)
         self.signals.map_update.connect(self.on_map_update)
         self.signals.session_changed.connect(self._reset_map_session)
+        self.signals.flight_update.connect(self._on_flight_update)
         self.signals.status.connect(self.on_status)
 
         # Estado
@@ -394,12 +397,19 @@ class SensorClientWindow(QWidget):
         else:
             self._map_pending = payload
 
+    def _on_flight_update(self, flight):
+        self._flight_pending = flight
+
     def _reset_map_session(self):
         self._map_pending = None
+        self._flight_pending = None
         if self._map_loaded:
             self.map_view.page().runJavaScript("window.resetTelemetryFromPython?.();")
 
     def _flush_map(self):
+        if self._map_loaded and self._flight_pending:
+            flight, self._flight_pending = self._flight_pending, None
+            self.map_view.page().runJavaScript(f"window.updateFlightFromPython?.({json.dumps(flight)});")
         if not (self._map_loaded and self._map_pending):
             return
         payload, self._map_pending = self._map_pending, None
@@ -712,6 +722,8 @@ class SensorClientWindow(QWidget):
                             if kind == "session_started" and payload != session:
                                 session = payload
                                 self.signals.session_changed.emit()
+                            if kind == "flight":
+                                self.signals.flight_update.emit(payload)
                             if kind != "telemetry":
                                 continue
                             gps = coordinates(payload, "latitude", "longitude")

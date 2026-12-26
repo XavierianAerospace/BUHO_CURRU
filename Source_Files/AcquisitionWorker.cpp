@@ -1,5 +1,6 @@
 #include "AcquisitionWorker.h"
 #include "infrastructure/storage/TelemetryCsv.h"
+#include "core/telemetry/CommandLink.h"
 #include "core/telemetry/TelemetryParser.h"
 #include "core/quality/SamplePipeline.h"
 #include "core/bus/TelemetryBus.h"
@@ -67,6 +68,11 @@ AcquisitionWorker::AcquisitionWorker(TelemetryBus* bus, QObject* parent) : QObje
     m_reconnectTimer = new QTimer(this);
     m_reconnectTimer->setSingleShot(true);
     connect(m_reconnectTimer, &QTimer::timeout, this, &AcquisitionWorker::openPort);
+
+    m_commandTimer = new QTimer(this);
+    m_commandTimer->setSingleShot(true);
+    m_commandTimer->setInterval(3000);
+    connect(m_commandTimer, &QTimer::timeout, this, [this] { finishCommand("timeout"); });
 
     // Vaciado periódico de los archivos de la sesión: tras un cierre forzado se
     // pierde como máximo el último segundo (DAT-03).
@@ -204,6 +210,15 @@ void AcquisitionWorker::processRawData(const QByteArray& line) {
     if (payload.endsWith('\n'))
         payload.chop(1);
 
+    // Respuesta de la aviónica a una orden: no es telemetría.
+    if (CommandLink::isReply(payload)) {
+        m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, "reply", payload);
+        const CommandLink::Reply reply = CommandLink::parseReply(payload);
+        if (reply.valid && !m_command.isEmpty() && reply.id == m_commandId && reply.command == m_command)
+            finishCommand(reply.ok ? "ok" : "rejected");
+        return;
+    }
+
     // 0. Bitácora cruda: toda línea recibida, también las que no se procesan (DAT-07).
     if (!receivingEnabled_) {
         m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, "ignored", payload);
@@ -230,6 +245,34 @@ void AcquisitionWorker::processRawData(const QByteArray& line) {
     emit sampleProcessed(sample);
     if (m_bus)
         m_bus->publish(sample);
+}
+
+void AcquisitionWorker::setCommandsEnabled(bool enabled) {
+    m_commandsEnabled = enabled;
+    m_serialReader->setWritable(enabled);
+}
+
+void AcquisitionWorker::sendCommand(const QString& command) {
+    if (!m_command.isEmpty())
+        return;   // una a la vez: la anterior aún espera su respuesta
+    m_command = command;
+    ++m_commandId;
+    const QByteArray line = CommandLink::encode(m_commandId, command);
+    if (!m_commandsEnabled || line.isEmpty() || m_replaying || !m_serialReader->write(line)) {
+        finishCommand("not_sent");
+        return;
+    }
+    logEvent(QStringLiteral("command"), {{"id", m_commandId}, {"command", command}, {"result", "sent"}});
+    m_commandTimer->start();
+}
+
+void AcquisitionWorker::finishCommand(const char* result) {
+    m_commandTimer->stop();
+    const QString command = m_command;
+    m_command.clear();
+    if (CommandLink::allowed().contains(command))
+        logEvent(QStringLiteral("command"), {{"id", m_commandId}, {"command", command}, {"result", result}});
+    emit commandResult(command, QString::fromLatin1(result));
 }
 
 void AcquisitionWorker::logRaw(const char* status, const QByteArray& payload) {

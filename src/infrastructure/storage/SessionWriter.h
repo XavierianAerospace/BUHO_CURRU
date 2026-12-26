@@ -87,6 +87,13 @@ private:
                    QString* error);
     bool writeManifest(const QString& state, QString* error = nullptr);
 
+    void writeSamplesHeader(bool withLink);
+
+    // El encabezado de samples.csv se escribe con la primera muestra: solo lleva las
+    // columnas del enlace si la trama las trae.
+    bool samplesHeaderPending_ = false;
+    bool withLink_ = false;
+
     std::ofstream raw_;
     std::ofstream samples_;
     std::ofstream errors_;

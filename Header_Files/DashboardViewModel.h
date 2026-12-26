@@ -1,6 +1,7 @@
 #ifndef DASHBOARDVIEWMODEL_H
 #define DASHBOARDVIEWMODEL_H
 
+#include "core/flight/PhaseAlerts.h"
 #include "core/quality/RangeChecker.h"
 #include "core/session/Timeline.h"
 #include "core/telemetry/SensorData.h"
@@ -57,10 +58,12 @@ public:
     };
 
     void setRangeChecker(const RangeChecker& checker) { m_checker = checker; }
+    // Fase del vuelo: las alertas dejan de medirse como en un aparato nivelado.
+    void setFlight(const PhaseAlerts::Context& flight) { m_flight = flight; }
     // Calcula lo que muestra la ventana para una muestra.
     SampleUpdate onSample(const SensorData& sample);
     // "Reiniciar" o modo archivo: la siguiente muestra vuelve a t = 0.
-    void reset() { m_timeline.reset(); }
+    void reset() { m_timeline.reset(); m_flight = {}; }
 
     static QString emptyText(const ChartSpec& spec);              // "Roll: — °"
     static QString valueText(const ChartSpec& spec, double value);  // "Roll: 2.500 °"
@@ -85,6 +88,7 @@ public:
 
 private:
     RangeChecker m_checker;
+    PhaseAlerts::Context m_flight;
     Timeline m_timeline;
 };
 

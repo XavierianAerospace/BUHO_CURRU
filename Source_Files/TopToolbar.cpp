@@ -1,6 +1,7 @@
 #include "TopToolbar.h"
 #include "AlertBanner.h"
 #include "AppCommands.h"
+#include "FlightView.h"
 #include "Graph3DWindow.h"
 #include "WindowManager.h"
 #include "widget.h"
@@ -16,7 +17,9 @@
 TopToolbar::TopToolbar(WindowManager* windows, QWidget* parent) : QWidget(parent), m_wm(windows) {
     // Ventana en la que está la barra (para marcar la pantalla actual en el menú).
     if (qobject_cast<Graph3DWindow*>(parent))
-        m_pantalla1Activa = false;
+        m_current = 1;
+    else if (qobject_cast<FlightView*>(parent))
+        m_current = 2;
     setupUI();
     setupConnections();
     setupShortcuts();
@@ -97,13 +100,20 @@ void TopToolbar::setupUI() {
     // UI-07: la pantalla actual va marcada (antes, deshabilitada y pintada de verde).
     action2D->setCheckable(true);
     action3D->setCheckable(true);
+    actionFlight = menu->addAction("Pantalla Modo vuelo");
+    actionFlight->setCheckable(true);
+    menu->addAction("Pantalla para el público", this, [this] { m_wm->openPublicView(window()); });
+    menu->addAction("Vista en el celular…", this, [this] { m_wm->openMobileDialog(window()); });
     menu->addSeparator();
     actionConfigCom = menu->addAction("Configurar puerto serie…");
-    // Sin efecto hasta que exista el protocolo de comandos hacia el firmware
-    // [PENDIENTE]: ocultas salvo con ui.showCalibration (Documento 8 §5.6).
+    // Órdenes a la aviónica (ICD §2.4): con commands.enabled se envían; con solo
+    // ui.showCalibration se ven, sin efecto (el firmware tiene que entenderlas).
+    actionPing = menu->addAction("Probar el enlace con la aviónica (PING)");
     actionCalibrarAcc = menu->addAction("Calibrar acelerómetro");
     actionCalibrarGyro = menu->addAction("Calibrar giroscopio");
-    const bool calibration = m_wm->config()->showCalibration();
+    const bool commands = m_wm->config()->commandsEnabled();
+    const bool calibration = commands || m_wm->config()->showCalibration();
+    actionPing->setVisible(commands);
     actionCalibrarAcc->setVisible(calibration);
     actionCalibrarGyro->setVisible(calibration);
     menu->addSeparator();
@@ -162,6 +172,13 @@ void TopToolbar::setupConnections() {
         m_wm->openView(WindowManager::View::Graphs3D);
         actualizarEstilosMenu();
     });
+    connect(actionFlight, &QAction::triggered, this, [this] {
+        m_wm->openView(WindowManager::View::Flight);
+        actualizarEstilosMenu();
+    });
+    connect(actionPing, &QAction::triggered, this, [this] { m_wm->sendAvionicsCommand(window(), "PING"); });
+    connect(actionCalibrarAcc, &QAction::triggered, this, [this] { m_wm->sendAvionicsCommand(window(), "CAL_ACC"); });
+    connect(actionCalibrarGyro, &QAction::triggered, this, [this] { m_wm->sendAvionicsCommand(window(), "CAL_GYRO"); });
     connect(actionConfigCom, &QAction::triggered, this, [this] { m_wm->abrirDialogoSerial(window()); });
     connect(actionSalir, &QAction::triggered, this, [this] { AppCommands::quit(this, m_wm); });
 }
@@ -185,8 +202,9 @@ void TopToolbar::setupShortcuts() {
 }
 
 void TopToolbar::actualizarEstilosMenu() {
-    action2D->setChecked(m_pantalla1Activa);
-    action3D->setChecked(!m_pantalla1Activa);
+    action2D->setChecked(m_current == 0);
+    action3D->setChecked(m_current == 1);
+    actionFlight->setChecked(m_current == 2);
 }
 
 void TopToolbar::updateRecordingStatus(bool recording) {

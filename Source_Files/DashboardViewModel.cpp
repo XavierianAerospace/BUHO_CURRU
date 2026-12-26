@@ -39,7 +39,7 @@ DashboardViewModel::SampleUpdate DashboardViewModel::onSample(const SensorData& 
             continue;
         // Reglas por campo de la trama, no por el rótulo de la UI (ARQ-06).
         update.charts.push_back({i, t, value, valueText(specs[i], value),
-                                 int(m_checker.check(specs[i].field, value))});
+                                 int(PhaseAlerts::check(m_checker, specs[i].field, value, m_flight))});
     }
     for (SensorField servo : {SensorField::Servo1, SensorField::Servo2, SensorField::Servo3, SensorField::Servo4})
         update.servos << servoText(d.numeric(servo));

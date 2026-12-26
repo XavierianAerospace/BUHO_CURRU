@@ -1,6 +1,7 @@
 #include "SessionsView.h"
 
 #include "AppCommands.h"
+#include "FlightReport.h"
 #include "NotificationCenter.h"
 #include "SensorManager.h"
 #include "WindowManager.h"
@@ -83,6 +84,10 @@ SessionsView::SessionsView(WindowManager* windows, QWidget* parent) : QWidget(pa
     m_play->setToolTip("Reproducir la sesión elegida (como «Ver antiguos», Ctrl+O)");
     m_export = new QPushButton("Exportar CSV de 17 columnas…", this);
     m_export->setToolTip("Formato anterior a la Etapa 1 (raw_telemetry.csv), con precisión completa");
+    m_report = new QPushButton("Informe PDF…", this);
+    m_report->setToolTip("Resumen del vuelo con gráficas, máximos y eventos");
+    m_kml = new QPushButton("KML…", this);
+    m_kml->setToolTip("Trayectoria, apogeo y aterrizaje para Google Earth");
     m_folder = new QPushButton("Abrir carpeta", this);
     m_recover = new QPushButton("Recuperar", this);
     m_recover->setToolTip("Sesión interrumpida (cierre inesperado): crea una copia cerrada a partir de su raw.log, "
@@ -90,7 +95,7 @@ SessionsView::SessionsView(WindowManager* windows, QWidget* parent) : QWidget(pa
     m_record = new QPushButton(this);
     auto* newSession = new QPushButton("Nueva sesión…", this);
     newSession->setToolTip("Cierra la sesión actual (sus archivos quedan) y empieza otra («Reiniciar»)");
-    for (QPushButton* b : {refresh, m_play, m_export, m_folder, m_recover})
+    for (QPushButton* b : {refresh, m_play, m_report, m_kml, m_export, m_folder, m_recover})
         buttons->addWidget(b);
     buttons->addStretch();
     buttons->addWidget(m_record);
@@ -111,6 +116,17 @@ SessionsView::SessionsView(WindowManager* windows, QWidget* parent) : QWidget(pa
         if (!out.isEmpty())
             exportSelected(out);
     });
+    for (const bool pdf : {true, false}) {
+        connect(pdf ? m_report : m_kml, &QPushButton::clicked, this, [this, pdf] {
+            const QFileInfo src(selectedSamplesPath());
+            const QString base = src.fileName() == "samples.csv" ? src.absoluteDir().dirName() : src.completeBaseName();
+            const QString out = QFileDialog::getSaveFileName(this, pdf ? "Guardar informe" : "Guardar KML",
+                                                             src.absolutePath() + "/" + base + (pdf ? ".pdf" : ".kml"),
+                                                             pdf ? "PDF (*.pdf)" : "Google Earth (*.kml)");
+            if (!out.isEmpty() && exportFlightSelected(out, pdf))
+                QDesktopServices::openUrl(QUrl::fromLocalFile(out));
+        });
+    }
     connect(m_folder, &QPushButton::clicked, this, [this] {
         QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(selectedSamplesPath()).absolutePath()));
     });
@@ -239,6 +255,12 @@ bool SessionsView::exportSelected(const QString& outFile)
     return r.ok;
 }
 
+bool SessionsView::exportFlightSelected(const QString& outFile, bool pdf)
+{
+    const QString path = selectedSamplesPath();
+    return !path.isEmpty() && FlightReport::exportFlight(m_wm, path, outFile, pdf);
+}
+
 bool SessionsView::canRecoverSelected() const
 {
     const QModelIndexList rows = m_table->selectionModel()->selectedRows();
@@ -273,6 +295,8 @@ void SessionsView::updateButtons()
     m_recover->setEnabled(canRecoverSelected());
     m_play->setEnabled(selected);
     m_export->setEnabled(selected);
+    m_report->setEnabled(selected);
+    m_kml->setEnabled(selected);
     m_folder->setEnabled(selected);
     m_record->setText(m_wm->isRecording() ? QStringLiteral("■ Detener grabación") : QStringLiteral("● Grabar"));
     m_record->setProperty("variant", m_wm->isRecording() ? "" : "danger");

@@ -2,6 +2,13 @@
 #include "core/config/AppConfig.h"
 
 #include <QDebug>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+
+#include <cmath>
 
 #ifdef HAS_FFMPEG
 extern "C" {
@@ -47,6 +54,11 @@ void VideoSubsystem::start(int camId, quint16 port) {
     connect(vc->manager, &VideoManager::frameReceived, vc->manager,
             [this, vc, camId](const QImage& frame) { offer(vc, camId, frame); }, Qt::DirectConnection);
 
+    connect(vc->manager, &VideoManager::recordingStarted, this,
+            [this, camId](const QString& file, qint64 utc) { onRecordingStarted(camId, file, utc); });
+    if (isRecording())
+        vc->manager->setRecording(QStringLiteral("%1_cam%2").arg(m_recordBase).arg(camId));
+
     m_channels[camId] = vc;
     vc->thread->start();
 }
@@ -63,6 +75,7 @@ void VideoSubsystem::deliver(int camId) {
     if (it == m_channels.constEnd())
         return;   // el canal se detuvo mientras el aviso esperaba
     QImage frame;
+    it.value()->sinceFrame.start();
     if (it.value()->mailbox.take(&frame))
         emit frameReady(camId, frame);
 }
@@ -87,4 +100,113 @@ void VideoSubsystem::stop(int camId) {
     delete vc->manager;
     delete vc->thread;
     delete vc;
+}
+
+int VideoSubsystem::connectedCount() const {
+    int n = 0;
+    for (const VideoChannel* vc : m_channels)
+        n += vc->sinceFrame.isValid() && vc->sinceFrame.elapsed() < 2000 && vc->playing.isEmpty() ? 1 : 0;
+    return n;
+}
+
+void VideoSubsystem::startRecording(const QString& csvPath) {
+#ifdef HAS_FFMPEG
+    qWarning() << "Video: la grabación de cámaras necesita el backend de ffmpeg por consola";
+    Q_UNUSED(csvPath);
+#else
+    const QFileInfo csv(csvPath);
+    m_recordBase = csv.absoluteDir().filePath(csv.completeBaseName());
+    m_recordIndex = QJsonArray();
+    for (auto it = m_channels.cbegin(); it != m_channels.cend(); ++it)
+        it.value()->manager->setRecording(QStringLiteral("%1_cam%2").arg(m_recordBase).arg(it.key()));
+#endif
+}
+
+void VideoSubsystem::stopRecording() {
+    if (!isRecording())
+        return;
+    m_recordBase.clear();
+    for (VideoChannel* vc : std::as_const(m_channels))
+        vc->manager->setRecording(QString());
+}
+
+void VideoSubsystem::onRecordingStarted(int camId, const QString& file, qint64 startUtcMs) {
+    if (!isRecording())
+        return;   // se paró mientras llegaba el aviso
+    m_recordIndex.append(QJsonObject{{"camera", camId}, {"file", QFileInfo(file).fileName()}, {"start_utc_ms", double(startUtcMs)}});
+    QSaveFile out(m_recordBase + QStringLiteral("_video.json"));
+    if (!out.open(QIODevice::WriteOnly)
+        || out.write(QJsonDocument(QJsonObject{{"version", 1}, {"videos", m_recordIndex}}).toJson()) < 0 || !out.commit())
+        qWarning().noquote() << "Video: no se pudo escribir" << out.fileName() << out.errorString();
+}
+
+void VideoSubsystem::loadRecordedVideo(const QString& recordingsDir) {
+    m_recorded.clear();
+    const QDir dir(recordingsDir);
+    for (const QFileInfo& index : dir.entryInfoList({QStringLiteral("*_video.json")}, QDir::Files)) {
+        QFile f(index.absoluteFilePath());
+        if (!f.open(QIODevice::ReadOnly))
+            continue;
+        const QJsonArray videos = QJsonDocument::fromJson(f.readAll()).object().value(QStringLiteral("videos")).toArray();
+        for (const QJsonValue& v : videos) {
+            const QJsonObject o = v.toObject();
+            // Solo el nombre: un índice manipulado no puede abrir otra ruta.
+            const QString file = dir.filePath(QFileInfo(o.value(QStringLiteral("file")).toString()).fileName());
+            const double start = o.value(QStringLiteral("start_utc_ms")).toDouble();
+            if (start > 0 && QFileInfo(file).isFile())
+                m_recorded.push_back({o.value(QStringLiteral("camera")).toInt(), file, qint64(start)});
+        }
+    }
+}
+
+int VideoSubsystem::syncPlayback(qint64 utcMs, double speed, bool paused) {
+    int found = 0;
+    for (auto it = m_channels.cbegin(); it != m_channels.cend(); ++it) {
+        VideoChannel* vc = it.value();
+        // El último archivo de esa cámara que empezó antes de la muestra.
+        const Recorded* best = nullptr;
+        for (const Recorded& r : std::as_const(m_recorded))
+            if (r.camera == it.key() && r.startUtcMs <= utcMs + 500 && (!best || r.startUtcMs > best->startUtcMs))
+                best = &r;
+        const double at = best ? std::max(0.0, double(utcMs - best->startUtcMs) / 1000.0) : 0.0;
+        // Un archivo que terminó hace mucho no es de este vuelo.
+        if (best && double(utcMs - QFileInfo(best->file).lastModified().toMSecsSinceEpoch()) > 5000)
+            best = nullptr;
+        if (!best) {
+            if (!vc->playing.isEmpty()) {
+                vc->playing.clear();
+                vc->manager->setPlayback({});
+            }
+            continue;
+        }
+        ++found;
+        const double rate = speed;
+        if (paused || rate <= 0) {
+            if (vc->playRate != 0.0 || vc->playing.isEmpty()) {
+                vc->playing = best->file;
+                vc->playRate = 0.0;
+                vc->manager->setPlayback({QString(), 0.0, 1.0, true});
+            }
+            continue;
+        }
+        const double expected = vc->playFrom + (vc->sincePlay.isValid() ? double(vc->sincePlay.elapsed()) / 1000.0 : 0.0) * vc->playRate;
+        if (vc->playing == best->file && vc->playRate == rate && std::fabs(expected - at) < 1.0 + 0.5 * rate)
+            continue;
+        vc->playing = best->file;
+        vc->playFrom = at;
+        vc->playRate = rate;
+        vc->sincePlay.start();
+        vc->manager->setPlayback({best->file, at, rate, false});
+    }
+    return found;
+}
+
+void VideoSubsystem::stopPlayback() {
+    for (VideoChannel* vc : std::as_const(m_channels)) {
+        if (vc->playing.isEmpty())
+            continue;
+        vc->playing.clear();
+        vc->playRate = 0.0;
+        vc->manager->setPlayback({});
+    }
 }

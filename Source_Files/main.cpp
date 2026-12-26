@@ -10,6 +10,7 @@
 #include "core/quality/QualityRules.h"
 #include "infrastructure/process/ProcessSupervisor.h"
 #include "infrastructure/publish/DataTopic.h"
+#include "infrastructure/publish/MobileServer.h"
 #include "infrastructure/logging/AppLog.h"
 #include "infrastructure/storage/DataPaths.h"
 #include "infrastructure/storage/SessionTools.h"
@@ -91,7 +92,7 @@ ProcessSupervisor* crearSupervisor(QApplication& a, WindowManager* windows)
         const QString texto = QString("El proceso «%1» terminó con error: %2").arg(nombre, procesos->lastError(nombre));
         const QString registro = QString("Registro: %1/%2.log").arg(DataPaths::logsDir(), nombre);
         windows->notifications()->post(Theme::Level::Crit, "Proceso externo", texto, registro);
-        if (!windows->widget() && !windows->graph3D() && !windows->shell())
+        if (!windows->widget() && !windows->graph3D() && !windows->flightView() && !windows->shell())
             QMessageBox::warning(nullptr, "Visor externo", texto + "\n\n" + registro);
     });
     return procesos;
@@ -127,6 +128,7 @@ Servicios iniciarServicios(QApplication& a, const AppConfig& config, WindowManag
     manager->setSerialDefaults(config.serialPort(), config.serialBaud());
     manager->setQualityRules(QualityRules::fromConfig(config));   // Etapa 3: reglas por perfil
     manager->setSessionOperator(config.sessionOperator());
+    manager->setCommandsEnabled(config.commandsEnabled());
     windows->setSensorManager(manager);
     manager->start();   // hilo de adquisición propio (ARQ-01)
     auto* video = new VideoSubsystem(&a);
@@ -134,6 +136,7 @@ Servicios iniciarServicios(QApplication& a, const AppConfig& config, WindowManag
     video->setFfmpegPath(config.ffmpegPath());
     video->setBindAddress(config.videoBind());
     windows->setVideoSubsystem(video);
+    windows->setMobileServer(new MobileServer(&a));   // apagado hasta que se pida
     return {topic, topicV1};
 }
 
@@ -207,6 +210,8 @@ void abrirVistas(const InicioWindow::Seleccion& sel, const AppConfig& config, Wi
         shell->setViewerStarter([&config, servicios, procesos](const QString& nombre) {
             return lanzarVisor(nombre, config, servicios, procesos);
         });
+        if (sel.abrirVuelo)
+            shell->showView(WindowManager::View::Flight);
         if (sel.abrir3D)
             shell->showView(WindowManager::View::Graphs3D);
         if (sel.abrir2D)
@@ -219,6 +224,8 @@ void abrirVistas(const InicioWindow::Seleccion& sel, const AppConfig& config, Wi
         windows->openView(WindowManager::View::Dashboard2D);
     if (sel.abrir3D)
         windows->openView(WindowManager::View::Graphs3D);
+    if (sel.abrirVuelo)
+        windows->openView(WindowManager::View::Flight);
 }
 
 // "Solo mapa" (UI-03): no queda ninguna ventana Qt abierta y antes la aplicación
@@ -304,7 +311,7 @@ int main(int argc, char *argv[]) {
     QObject::connect(&inicio, &InicioWindow::iniciar, [&](const InicioWindow::Seleccion& sel) {
         const Servicios servicios = iniciarServicios(a, config, windows);
         const int externos = lanzarVisores(sel, config, servicios, procesos);
-        if (sel.abrir2D || sel.abrir3D)
+        if (sel.abrir2D || sel.abrir3D || sel.abrirVuelo)
             abrirVistas(sel, config, windows, procesos, servicios);
         else
             salirConLosVisores(a, procesos, externos);

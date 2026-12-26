@@ -97,7 +97,7 @@ QJsonObject telemetryObject(const SensorData& s, const QString& session)
     fields.insert(QStringLiteral("servo"), servos);
     quality.insert(QStringLiteral("servo"), servoQuality);
 
-    return QJsonObject{
+    QJsonObject message{
         {"v", kVersion},
         {"type", "telemetry"},
         {"session", session},
@@ -111,11 +111,31 @@ QJsonObject telemetryObject(const SensorData& s, const QString& session)
         {"fields", fields},
         {"quality", quality},
     };
+    // Campo añadido, compatible: solo con la trama ampliada (ICD §2.3).
+    if (s.link.any()) {
+        const auto number = [](float v) {
+            return std::isfinite(v) ? QJsonValue(std::round(double(v) * 1000.0) / 1000.0) : QJsonValue(QJsonValue::Null);
+        };
+        message.insert(QStringLiteral("link"), QJsonObject{
+            {"battery_v", number(s.link.batteryV)},
+            {"rssi_dbm", number(s.link.rssiDbm)},
+            {"deploy", s.link.deploy >= 0 ? QJsonValue(s.link.deploy) : QJsonValue(QJsonValue::Null)},
+            {"packet", s.link.packet >= 0 ? QJsonValue(double(s.link.packet)) : QJsonValue(QJsonValue::Null)}});
+    }
+    return message;
 }
 
 QByteArray telemetry(const SensorData& s, const QString& session)
 {
     return line(telemetryObject(s, session));
+}
+
+QByteArray flight(QJsonObject state, const QString& session)
+{
+    state.insert(QStringLiteral("v"), kVersion);
+    state.insert(QStringLiteral("type"), QStringLiteral("flight"));
+    state.insert(QStringLiteral("session"), session);
+    return line(state);
 }
 
 QByteArray hello(const QDateTime& nowUtc, int heartbeatMs)

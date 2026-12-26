@@ -84,6 +84,7 @@ private:
     Format m_format = Format::LegacyCsv;
     QTimer* m_heartbeat = nullptr;
     QString m_session;          // sesión actual (UUID); cambia al reiniciar o al reproducir
+    QByteArray m_lastFlight;   // último mensaje «flight»
     QString m_diskSession;      // session_id de manifest.json; vacío si no hay
     bool m_replay = false;
     quint64 m_lastSeq = 0;

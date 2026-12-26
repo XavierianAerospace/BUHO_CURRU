@@ -55,7 +55,7 @@ def live_copy(tmp_path):
     return target
 
 
-@pytest.mark.parametrize("name", ["live", "reprocessed", "converted"])
+@pytest.mark.parametrize("name", ["live", "reprocessed", "converted", "flight"])
 def test_reference_sessions_satisfy_the_schemas(vs, name):
     errors, warnings = vs.validate(FIXTURES / name)
     assert errors == []
@@ -63,13 +63,17 @@ def test_reference_sessions_satisfy_the_schemas(vs, name):
 
 
 def test_reference_session_covers_every_status_reason_and_event(vs):
-    raw = (FIXTURES / "live" / "raw.log").read_text(encoding="ascii").splitlines()[1:]
+    # «flight» (tst_flight_app, BUHO_KEEP_SESSION) añade la trama ampliada, el CRC, las
+    # órdenes y los eventos del modo vuelo.
+    raw = [line for name in ("live", "flight")
+           for line in (FIXTURES / name / "raw.log").read_text(encoding="ascii").splitlines()[1:]]
     statuses = {line.split("\t")[3] for line in raw}
     assert statuses == set(_read_json(SCHEMAS / "raw-log-v1.tableschema.json")["fields"][3]["constraints"]["enum"])
     quality = " ".join(row[-1] for row in _rows(FIXTURES / "live" / "samples.csv")[1:])
     for reason in ("out_of_range", "rate_exceeded", "spike", "no_fix"):
         assert f":{reason}" in quality
-    events = [json.loads(line) for line in (FIXTURES / "live" / "events.jsonl").read_text(encoding="utf-8").splitlines()]
+    events = [json.loads(line) for name in ("live", "flight")
+              for line in (FIXTURES / name / "events.jsonl").read_text(encoding="utf-8").splitlines()]
     schema = _read_json(SCHEMAS / "session-events-v1.schema.json")
     assert {e["type"] for e in events} == {ref["$ref"].split("/")[-1] for ref in schema["oneOf"]}
 
@@ -98,7 +102,7 @@ def test_flag_columns_use_the_field_names_of_samples_csv():
 def test_rules_in_the_manifest_satisfy_the_config_schema(vs):
     config_schema = _read_json(REPO / "config" / "config.schema.json")
     defaults = _read_json(REPO / "config" / "defaults.json")
-    for name in ("live", "reprocessed", "converted"):
+    for name in ("live", "reprocessed", "converted", "flight"):
         quality = _read_json(FIXTURES / name / "manifest.json")["quality"]
         assert vs.json_errors(config_schema["properties"]["quality"], quality["rules"], config_schema) == []
         assert quality["rules"] == defaults["quality"]

@@ -50,7 +50,7 @@
       "required": ["raw_lines", "raw_status", "samples", "events"],
       "properties": {
         "raw_lines": {"type": "integer", "minimum": 0},
-        "raw_status": {"type": "object", "description": "Líneas de raw.log por estado (ok, empty, incomplete, parse_error, ignored, overlong)."},
+        "raw_status": {"type": "object", "description": "Líneas de raw.log por estado (ok, empty, incomplete, parse_error, crc_error, reply, ignored, overlong)."},
         "samples": {"type": "integer", "minimum": 0},
         "events": {"type": "integer", "minimum": 0}
       }

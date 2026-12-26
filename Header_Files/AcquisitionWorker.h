@@ -69,6 +69,8 @@ public:
     // Operador que figura en el manifiesto de cada sesión (session.operator).
     void setSessionOperator(const QString& name) { m_operator = name.trimmed(); }
     QString sessionId() const { return m_session.sessionId(); }
+    // Órdenes a la aviónica (commands.enabled): antes de start().
+    void setCommandsEnabled(bool enabled);
 
 public slots:
     // Abre el puerto configurado; si falla, reintenta. Antes lo hacía el
@@ -108,6 +110,12 @@ public slots:
     void shutdown();
     void requestDiagnostics();
 
+    // Envía una orden de CommandLink::allowed() y espera su respuesta 3 s; una a la
+    // vez. El resultado llega con commandResult.
+    void sendCommand(const QString& command);
+    // Vacía a disco lo escrito hasta ahora (exportar el vuelo en curso).
+    void flushFiles() { m_session.flush(); }
+
     // Anota un evento en events.jsonl de la sesión abierta (p. ej. la grabación,
     // que lleva WindowManager). Sin sesión abierta no se anota.
     void logEvent(const QString& type, const QJsonObject& data);
@@ -130,6 +138,8 @@ signals:
     void replayProgress(qint64 rows, double seconds, int percent);
     void replayFinished(qint64 rows);
     void replayFailed(const QString& error);
+    // result: ok, rejected (la aviónica dijo ERR), timeout o not_sent.
+    void commandResult(const QString& command, const QString& result);
     void diagnosticsReady(quint64 accepted, quint64 discarded, const QString& directory, const QString& error);
 
 private:
@@ -171,6 +181,11 @@ private:
     bool m_receivingBeforeReplay = true;
     QString m_lastError;
     QString m_operator;
+    void finishCommand(const char* result);
+    bool m_commandsEnabled = false;
+    QTimer* m_commandTimer = nullptr;
+    int m_commandId = 0;
+    QString m_command;   // pendiente de respuesta; vacía si no hay
 };
 
 #endif // ACQUISITIONWORKER_H

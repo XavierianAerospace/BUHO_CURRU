@@ -80,6 +80,11 @@ public slots:
     // 1 = tiempo real; 0 = lo más rápido que acepte la interfaz. Sin esperar al hilo.
     void setReplaySpeed(double factor);
     void setReplayPaused(bool paused);
+    // Órdenes a la aviónica (commands.enabled; antes de start()) y su envío, sin
+    // esperar: el resultado llega con commandResult.
+    void setCommandsEnabled(bool enabled);
+    void sendCommand(const QString& command);
+    void flushFiles();
     // Cierre ordenado: vacía y cierra los archivos y detiene el hilo. Se llama
     // en aboutToQuit y en el destructor (idempotente).
     void shutdown();
@@ -96,6 +101,7 @@ signals:
     void storageError(const QString& error);
     void replayFinished(qint64 rows);
     void replayFailed(const QString& error);
+    void commandResult(const QString& command, const QString& result);
     void diagnosticsReady(quint64 accepted, quint64 discarded, const QString& directory, const QString& error);
 
 private:

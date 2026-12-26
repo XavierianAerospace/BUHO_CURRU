@@ -11,6 +11,9 @@
     {"$ref": "#/$defs/recording_stopped"},
     {"$ref": "#/$defs/replay_started"},
     {"$ref": "#/$defs/replay_finished"},
+    {"$ref": "#/$defs/flight_phase"},
+    {"$ref": "#/$defs/flight_alarm"},
+    {"$ref": "#/$defs/command"},
     {"$ref": "#/$defs/session_closed"}
   ],
   "$defs": {
@@ -109,6 +112,46 @@
         "type": {"const": "replay_finished"},
         "rows": {"type": "integer", "minimum": 0},
         "completed": {"type": "boolean"}
+      }
+    },
+    "flight_phase": {
+      "description": "Modo vuelo: fase confirmada con la telemetría (despegue, apogeo o aterrizaje).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "phase", "t_plus_s", "height_m", "lat", "lon"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "flight_phase"},
+        "phase": {"enum": ["liftoff", "apogee", "landing"]},
+        "t_plus_s": {"type": "number"},
+        "height_m": {"type": "number"},
+        "lat": {"type": ["number", "null"]},
+        "lon": {"type": ["number", "null"]}
+      }
+    },
+    "flight_alarm": {
+      "description": "Modo vuelo: alarma dada al operador.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "alarm", "detail"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "flight_alarm"},
+        "alarm": {"enum": ["signal_lost", "signal_back", "fast_descent", "tilt", "low_battery", "deploy_failure"]},
+        "detail": {"type": "string"}
+      }
+    },
+    "command": {
+      "description": "Orden enviada a la aviónica (commands.enabled) o su respuesta.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "t_utc", "t_mono_ns", "type", "id", "command", "result"],
+      "properties": {
+        "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
+        "type": {"const": "command"},
+        "id": {"type": "integer", "minimum": 1},
+        "command": {"enum": ["PING", "CAL_ACC", "CAL_GYRO"]},
+        "result": {"enum": ["sent", "ok", "rejected", "timeout", "not_sent"]}
       }
     },
     "session_closed": {

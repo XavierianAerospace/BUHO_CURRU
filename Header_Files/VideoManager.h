@@ -5,6 +5,7 @@
 #include <QThread>
 #include <QImage>
 #include <QSize>
+#include <QMutex>
 #include <atomic>
 
 // Receptor UDP de una cámara, en el hilo de su canal (VideoSubsystem): lanza
@@ -38,6 +39,22 @@ public:
     // error de ffmpeg, lo único que va al registro.
     static bool isProblemLine(const QString& ffmpegLine);
 
+    // Grabación (video.record): la próxima vez que arranque ffmpeg copia además el
+    // flujo, sin recodificar, a <base>.ts (<base>_2.ts... si la señal se corta).
+    // Vacío: deja de grabar. Relanza ffmpeg: la imagen salta un instante.
+    void setRecording(const QString& base);
+    // Reproduce `file` desde `offsetS` a `rate` veces su velocidad en lugar de la
+    // cámara; con `hold`, deja la última imagen. Sin argumentos vuelve a la cámara.
+    struct Playback {
+        QString file;
+        double offsetS = 0.0;
+        double rate = 1.0;
+        bool hold = false;
+        bool active() const { return hold || !file.isEmpty(); }
+    };
+    void setPlayback(const Playback& playback);
+    static QStringList ffmpegArguments(const QString& inputUrl, const QString& recordFile, const Playback& playback);
+
 public slots:
     void start();
     void stop();
@@ -46,6 +63,8 @@ signals:
     void frameReceived(const QImage& frame);
     void connectionStatusChanged(bool connected);
     void sourceSizeDetected(const QSize& size);
+    // Empezó un archivo de grabación; `startUtcMs`, la hora de su primera imagen.
+    void recordingStarted(const QString& file, qint64 startUtcMs);
 
 private:
     void runReceptionLoop();
@@ -56,6 +75,17 @@ private:
     bool waitForTraffic();
     bool m_portBusyReported = false;
 
+    struct Request {
+        QString recordBase;
+        Playback playback;
+        int generation = 0;
+    };
+    Request request() const;
+    bool requestChanged(int generation) const { return m_generation.load() != generation; }
+
+    mutable QMutex m_requestMutex;
+    Request m_request;
+    std::atomic_int m_generation{0};
     quint16 m_port;
     QString m_ffmpegPath;
     QString m_bind = QStringLiteral("127.0.0.1");

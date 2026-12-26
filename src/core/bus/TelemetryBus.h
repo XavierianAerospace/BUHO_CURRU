@@ -3,6 +3,7 @@
 
 #include "core/telemetry/SensorData.h"
 
+#include <QJsonObject>
 #include <QObject>
 
 // Bus de telemetría tipado (Etapa 2, ADR-0003; REN-04).
@@ -26,9 +27,14 @@ public:
     // identificador. Vacío: la sesión no se pudo guardar.
     void announceSession(const QString& sessionId);
 
+    // Estado del modo vuelo (fase, máximos, estimación de caída) para el mapa: lo
+    // calcula FlightMonitor y lo publica el contrato v1 como mensaje «flight».
+    void publishFlight(const QJsonObject& flight);
+
 signals:
     void samplePublished(const SensorData& sample);
     void sessionOpened(const QString& sessionId);
+    void flightPublished(const QJsonObject& flight);
 };
 
 #endif // TELEMETRYBUS_H

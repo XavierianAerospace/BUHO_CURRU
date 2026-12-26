@@ -7,7 +7,9 @@ número de tramas y semilla configurables; modo --stdout sin puerto serie; y
 --fields 15 para emular un firmware sin presión ni temperatura. Con --mission
 orbital, una misión completa: despegue desde la Javeriana, órbita de 400 km, dos
 vueltas a la Tierra y aterrizaje en el mismo sitio (para verla entera en la app,
-abra XAE_003_Telemetry con --profile mision_orbital, que admite esa altura).
+abra XAE_003_Telemetry con --profile mision_orbital, que admite esa altura). Con
+--mission sounding, un vuelo de cohete sonda a tiempo real, con paracaídas, para
+probar el modo vuelo.
 
 El original (Others/simulador_serial.py) se retiró en la Etapa 2 (ARQ-05); queda en
 la etiqueta local archive/legacy-2026-11.
@@ -16,12 +18,14 @@ Ejemplos:
     python tools/serial_simulator.py --port COM5
     python tools/serial_simulator.py --stdout --count 5 --seed 1
     python tools/serial_simulator.py --port COM4 --mission orbital
+    python tools/serial_simulator.py --port COM4 --mission sounding --crc
 """
 import argparse
 import datetime
 import math
 import random
 import sys
+import threading
 import time
 
 FECHA = "2025-06-24"
@@ -35,8 +39,8 @@ def generate_lines(seed=None, fields=17, radius=5.0, climb=0.0):
     climb: metros que sube AltDiff en cada trama, sobre el ruido de ±5 m
     (original: 0; con --climb en m/s, climb = m/s × intervalo).
     """
-    if fields not in (15, 17):
-        raise ValueError("fields debe ser 15 o 17")
+    if fields not in (15, 17, 21):
+        raise ValueError("fields debe ser 15, 17 o 21")
     rng = random.Random(seed)
     lat_centro, lon_centro, radio, pasos = 4.65, -74.1, radius, 360
     trama = 0
@@ -70,8 +74,10 @@ def generate_lines(seed=None, fields=17, radius=5.0, climb=0.0):
 
             values = [latitude, longitude, FECHA, HORA, secs, satelites, hdop,
                       f"{roll:.2f}", f"{pitch:.2f}", f"{yaw:.2f}", *servos, alt_diff]
-            if fields == 17:
+            if fields >= 17:
                 values += [pressure, temperature]
+            if fields == 21:
+                values += link_values(rng, trama - 1, 0.0, False, False)
             yield ",".join(str(v) for v in values) + "\r\n"
 
 
@@ -93,7 +99,22 @@ INCLINATION_DEG = 51.6
 PAD_S = 10.0                        # cuenta regresiva en la plataforma
 ASCENT_S = 540.0                    # hasta la inserción en órbita (~9 min)
 REENTRY_S = 900.0                   # del encendido de reentrada al aterrizaje
-LANDED_S = 20.0                     # en tierra tras aterrizar
+LANDED_S = 20.0                     # en tierra tras aterrizar (a tiempo real: la app confirma el aterrizaje)
+
+
+def crc16(text):
+    """CRC-16/CCITT-FALSE, como telemetryCrc16 de la aplicación ("123456789" -> 0x29B1)."""
+    crc = 0xFFFF
+    for byte in text.encode("ascii"):
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021 if crc & 0x8000 else crc << 1) & 0xFFFF
+    return crc
+
+
+def with_crc(line):
+    body = line.rstrip("\r\n")
+    return f"{body}*{crc16(body):04X}\r\n"
 
 
 def _great_circle(lat0, lon0, azimuth, theta):
@@ -164,10 +185,11 @@ def generate_mission_lines(seed=None, fields=17, interval=0.2, speed=5.0, orbit_
 
     Cada trama avanza interval × speed segundos de misión (interval × orbit_speed
     en órbita): con los valores por defecto, unos 8 minutos en total."""
-    if fields not in (15, 17):
-        raise ValueError("fields debe ser 15 o 17")
+    if fields not in (15, 17, 21):
+        raise ValueError("fields debe ser 15, 17 o 21")
     rng = random.Random(seed)
     prof = mission_profile()
+    packet = 0
     start = start or datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     lat0, lon0 = JAVERIANA
     t = 0.0
@@ -200,13 +222,109 @@ def generate_mission_lines(seed=None, fields=17, interval=0.2, speed=5.0, orbit_
         values = [f"{lat:.7f}", f"{lon:.7f}", stamp.strftime("%Y-%m-%d"), stamp.strftime("%H:%M:%S"),
                   f"{t % 60.0:.2f}", rng.randint(9, 12), f"{rng.uniform(0.6, 1.2):.2f}",
                   f"{roll:.2f}", f"{pitch:.2f}", f"{heading:.2f}", *servos, f"{alt + rng.uniform(-1, 1):.1f}"]
-        if fields == 17:
+        if fields >= 17:
             values += [f"{pressure:.3f}", f"{temperature:.2f}"]
+        if fields == 21:
+            values += link_values(rng, packet, t / prof["total_s"], phase == "reentrada" and alt < 5000.0,
+                                  phase == "en tierra" or (phase == "reentrada" and alt < 1000.0))
+            packet += 1
         yield ",".join(str(v) for v in values) + "\r\n"
         if phase == "en tierra" and t >= prof["total_s"]:
             return
-        t += interval * (orbit_speed if phase == "orbita" else speed)
+        t += interval * (orbit_speed if phase == "orbita" else 1.0 if phase == "en tierra" else speed)
 
+
+def link_values(rng, packet, progress, drogue, main):
+    """Los 4 campos de la trama ampliada (ICD §2.3): batería, señal, recuperación y contador."""
+    battery = 8.3 - 1.0 * progress + rng.uniform(-0.02, 0.02)
+    deploy = 3 if main else 2 if drogue else 1
+    return [f"{battery:.2f}", rng.randint(-95, -70), deploy, packet]
+
+
+# --- Vuelo de cohete sonda (--mission sounding) -------------------------------------
+#
+# El vuelo típico de un cohete de semillero, a tiempo real: rampa, motor, subida
+# balística, apogeo, descenso con piloto y con principal, y aterrizaje a la deriva
+# del viento. Ecuaciones del movimiento vertical, sin rozamiento en la subida.
+
+SOUNDING = {"pad_s": 15.0, "burn_s": 3.0, "burn_acc": 40.0, "drogue_mps": 22.0, "main_mps": 6.0,
+            "main_height_m": 200.0, "wind_mps": 4.0, "wind_to_deg": 70.0, "landed_s": 20.0}
+
+
+def sounding_state(t, p=SOUNDING):
+    """(fase, altura en m, velocidad vertical en m/s, segundos de deriva) a los t segundos."""
+    g = 9.80665
+    if t < p["pad_s"]:
+        return "rampa", 0.0, 0.0, 0.0
+    t -= p["pad_s"]
+    v_end = p["burn_acc"] * p["burn_s"]
+    h_end = p["burn_acc"] * p["burn_s"] ** 2 / 2
+    if t < p["burn_s"]:
+        return "motor", p["burn_acc"] * t * t / 2, p["burn_acc"] * t, 0.0
+    t -= p["burn_s"]
+    coast = v_end / g
+    if t < coast:
+        return "subida", h_end + v_end * t - g * t * t / 2, v_end - g * t, 0.0
+    t -= coast
+    apogee = h_end + v_end * v_end / (2 * g)
+    drogue = (apogee - p["main_height_m"]) / p["drogue_mps"]
+    if t < drogue:
+        return "piloto", apogee - p["drogue_mps"] * t, -p["drogue_mps"], t
+    main = p["main_height_m"] / p["main_mps"]
+    if t < drogue + main:
+        return "principal", p["main_height_m"] - p["main_mps"] * (t - drogue), -p["main_mps"], t
+    return ("fin" if t > drogue + main + p["landed_s"] else "en tierra"), 0.0, 0.0, drogue + main
+
+
+def generate_sounding_lines(seed=None, fields=21, interval=0.2, start=None, log=None):
+    """Tramas de un vuelo de cohete sonda desde la Javeriana, a tiempo real (finito)."""
+    if fields not in (15, 17, 21):
+        raise ValueError("fields debe ser 15, 17 o 21")
+    rng = random.Random(seed)
+    start = start or datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+    names = {"rampa": "En la rampa", "motor": "Despegue", "subida": "Fin del motor", "piloto": "Apogeo: paracaídas piloto",
+             "principal": "Paracaídas principal", "en tierra": "Aterrizaje"}
+    n, last = 0, None
+    while True:
+        t = n * interval
+        phase, height, speed, drift_s = sounding_state(t)
+        if phase == "fin":
+            return
+        if phase != last and log:
+            log(names[phase])
+        last = phase
+        theta = SOUNDING["wind_mps"] * drift_s / EARTH_RADIUS_M
+        lat, lon = _great_circle(*JAVERIANA, math.radians(SOUNDING["wind_to_deg"]), theta)
+        lat += rng.gauss(0, 1.0) / 111320.0                    # GPS: 1 m de ruido
+        lon += rng.gauss(0, 1.0) / (111320.0 * math.cos(math.radians(lat)))
+        under_chute = phase in ("piloto", "principal")
+        pitch = 90.0 - (3.0 if height > 0 else 0.0) * rng.random() if not under_chute else rng.uniform(-60, 60)
+        if phase == "en tierra":
+            pitch = 2.0
+        roll = 40.0 * t % 360.0 - 180.0 if phase in ("motor", "subida") else rng.uniform(-3, 3)
+        altitude = height + rng.gauss(0, 0.4)
+        pressure = 1013.25 * math.exp(-(JAVERIANA_ELEVATION_M + height) / 8434.0)
+        stamp = start + datetime.timedelta(seconds=t)
+        values = [f"{lat:.7f}", f"{lon:.7f}", stamp.strftime("%Y-%m-%d"), stamp.strftime("%H:%M:%S"),
+                  f"{t % 60.0:.2f}", rng.randint(9, 12), f"{rng.uniform(0.7, 1.1):.2f}",
+                  f"{roll:.2f}", f"{pitch:.2f}", "35.00", 90.0, 90.0, 90.0, 90.0, f"{altitude:.2f}"]
+        if fields >= 17:
+            values += [f"{pressure:.2f}", f"{18.0 - 0.0065 * height + rng.uniform(-0.1, 0.1):.2f}"]
+        if fields == 21:
+            values += link_values(rng, n, t / 200.0, under_chute, phase in ("principal", "en tierra"))
+        yield ",".join(str(v) for v in values) + "\r\n"
+        n += 1
+
+
+
+def command_reply(line):
+    """Respuesta a una orden de la aplicación (ICD §2.4), como haría la aviónica; None si no lo es."""
+    body, _, crc = line.strip().rpartition("*")
+    parts = body.split(",")
+    if not body.startswith("$XAE,") or len(parts) != 3 or crc.upper() != f"{crc16(body):04X}":
+        return None
+    known = parts[2] in ("PING", "CAL_ACC", "CAL_GYRO")
+    return with_crc(f"#ACK,{parts[1]},{parts[2]},{'OK' if known else 'ERR'}")
 
 
 def parse_args(argv=None):
@@ -218,14 +336,19 @@ def parse_args(argv=None):
     p.add_argument("--interval", type=float, default=0.2, help="segundos entre tramas (original: 0.2)")
     p.add_argument("--count", type=int, default=0, help="número de tramas; 0 = sin límite")
     p.add_argument("--seed", type=int, default=None, help="semilla para resultados reproducibles")
-    p.add_argument("--fields", type=int, choices=(15, 17), default=17)
+    p.add_argument("--fields", type=int, choices=(15, 17, 21), default=None,
+                   help="campos de la trama: 21 añade batería, señal, recuperación y contador (defecto 17; sounding, 21)")
+    p.add_argument("--crc", action="store_true", help="termina cada trama en *HHHH (CRC-16), que la aplicación comprueba")
     p.add_argument("--open-delay", type=float, default=2.0, help="espera tras abrir el puerto (original: 2 s)")
     p.add_argument("--radius", type=float, default=5.0,
                    help="radio de la trayectoria en grados (original: 5; 0.005 son unos 550 m)")
     p.add_argument("--climb", type=float, default=0.0,
                    help="subida de AltDiff en m/s, además del ruido de ±5 m (original: 0)")
-    p.add_argument("--mission", choices=("orbital",), default=None,
-                   help="misión completa en lugar del círculo: orbital = Javeriana, órbita, dos vueltas y aterrizaje")
+    p.add_argument("--answer-commands", action="store_true",
+                   help="responde a las órdenes de la aplicación (commands.enabled), como la aviónica")
+    p.add_argument("--mission", choices=("orbital", "sounding"), default=None,
+                   help="misión completa en lugar del círculo: orbital = Javeriana, órbita, dos vueltas y aterrizaje; "
+                        "sounding = cohete sonda a unos 914 m, con paracaídas y viento, a tiempo real")
     p.add_argument("--speed", type=float, default=5.0,
                    help="misión: segundos de vuelo por segundo real en despegue y regreso (defecto 5)")
     p.add_argument("--orbit-speed", type=float, default=60.0,
@@ -245,15 +368,29 @@ def main(argv=None):
         time.sleep(args.open_delay)
         write = lambda line: ser.write(line.encode())  # noqa: E731
         close = ser.close
+        if args.answer_commands:
+            def answer():
+                while ser.is_open:
+                    try:
+                        reply = command_reply(ser.readline().decode("ascii", "replace"))
+                        if reply:
+                            ser.write(reply.encode())
+                    except (serial.SerialException, TypeError, OSError):
+                        return
+            threading.Thread(target=answer, daemon=True).start()
     try:
-        if args.mission:
-            def log(text):
-                print(text, file=sys.stderr, flush=True)
+        def log(text):
+            print(text, file=sys.stderr, flush=True)
+        if args.fields is None:
+            args.fields = 21 if args.mission == "sounding" else 17
+        if args.mission == "sounding":
+            lines = generate_sounding_lines(args.seed, args.fields, args.interval, log=log)
+        elif args.mission:
             lines = generate_mission_lines(args.seed, args.fields, args.interval, args.speed, args.orbit_speed, log=log)
         else:
             lines = generate_lines(args.seed, args.fields, args.radius, args.climb * args.interval)
         for n, line in enumerate(lines, start=1):
-            write(line)
+            write(with_crc(line) if args.crc else line)
             if args.count and n >= args.count:
                 break
             time.sleep(args.interval)

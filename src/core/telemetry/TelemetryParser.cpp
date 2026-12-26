@@ -42,13 +42,48 @@ bool toCount(const QByteArray& text, int& out)
     return true;
 }
 
+// Los campos de enlace son informativos: uno vacío o ilegible queda sin dato, no
+// descarta la posición ni la altura de la trama.
+LinkData parseLink(const QList<QByteArray>& v)
+{
+    LinkData link;
+    double x = 0;
+    int n = 0;
+    if (toNumber(v[17], x) && x >= 0 && x <= 100) link.batteryV = float(x);
+    if (toNumber(v[18], x) && x >= -200 && x <= 50) link.rssiDbm = float(x);
+    if (toCount(v[19], n) && n >= LinkData::Safe && n <= LinkData::Failure) link.deploy = n;
+    if (toCount(v[20], n) && n >= 0) link.packet = n;
+    return link;
+}
+
 } // namespace
+
+quint16 telemetryCrc16(const QByteArray& bytes)
+{
+    quint16 crc = 0xFFFF;
+    for (char c : bytes) {
+        crc = quint16(crc ^ (quint16(quint8(c)) << 8));
+        for (int i = 0; i < 8; ++i)
+            crc = quint16((crc & 0x8000) ? (crc << 1) ^ 0x1021 : crc << 1);
+    }
+    return crc;
+}
 
 ParseResult parseTelemetryLine(const QByteArray& rawLine, SensorData& out)
 {
     QByteArray line = rawLine.trimmed();
     if (line.isEmpty())
         return {ParseStatus::Empty, -1};
+
+    // Suma de verificación opcional: «...,21.50*A1B2».
+    const int star = line.lastIndexOf('*');
+    if (star >= 0) {
+        bool ok = false;
+        const uint sent = line.mid(star + 1).trimmed().toUInt(&ok, 16);
+        line.truncate(star);
+        if (!ok || sent != telemetryCrc16(line))
+            return {ParseStatus::ChecksumError, -1};
+    }
 
     // Prefijo opcional de emisor ("#ID:", "BUHO:") antes del primer campo
     // (ARQ-06). Antes solo lo toleraban la vista 2D y el mapa Python, y el
@@ -87,6 +122,9 @@ ParseResult parseTelemetryLine(const QByteArray& rawLine, SensorData& out)
         if (!v[16].trimmed().isEmpty() && !toFloat(v[16], s.temperature)) return fail(16);
     }
 
+    if (v.size() == 21)
+        s.link = parseLink(v);
+
     // Copiar solo las mediciones: seq y tiempos de recepción pertenecen al llamador.
     out.latitude = s.latitude;
     out.longitude = s.longitude;
@@ -105,6 +143,7 @@ ParseResult parseTelemetryLine(const QByteArray& rawLine, SensorData& out)
     out.AltDiff = s.AltDiff;
     out.pressure = s.pressure;
     out.temperature = s.temperature;
+    out.link = s.link;
     out.invalidMask = 0;
     out.suspectMask = 0;
     return {ParseStatus::Ok, -1};
@@ -117,6 +156,7 @@ const char* parseStatusName(ParseStatus status)
     case ParseStatus::Empty: return "empty";
     case ParseStatus::Incomplete: return "incomplete";
     case ParseStatus::ParseError: return "parse_error";
+    case ParseStatus::ChecksumError: return "crc_error";
     }
     return "unknown";
 }

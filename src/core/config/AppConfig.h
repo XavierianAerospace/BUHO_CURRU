@@ -87,6 +87,14 @@ public:
     bool shellEnabled() const;
     QString uiTheme() const;          // "dark" o "light"
     bool showCalibration() const;
+    QString uiLanguage() const;       // "es" o "en"
+    bool recordVideo() const;         // video.record
+    double flight(const char* key) const;   // flight.<key>, claves numéricas del modo vuelo
+    QStringList flightChecklist() const;    // flight.checklist, separada por «|»
+    bool flightVoice() const;
+    QString mobileBind() const;
+    quint16 mobilePort() const;
+    bool commandsEnabled() const;
 
 private:
     void merge(QJsonObject& target, const QJsonObject& defaults, const QJsonObject& layerValues,

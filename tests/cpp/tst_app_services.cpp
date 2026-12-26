@@ -673,7 +673,8 @@ private slots:
         QVERIFY(box2D && boxViewer);
         // Una opción por ventana (2026-12-05): gráficas, trayectoria y cámaras, mapa 3D y
         // ángulo de ataque. El mapa 2D y el mapa suelto ya no son opciones.
-        QCOMPARE(inicio.findChildren<QCheckBox*>().size(), 3);
+        QCOMPARE(inicio.findChildren<QCheckBox*>().size(), 4);
+        QVERIFY(hasCheckBoxNamed(inicio, "Modo vuelo (lanzamiento y recuperación)"));   // 2026-12-25
         QVERIFY(hasCheckBoxNamed(inicio, "Trayectoria 3D y cámaras"));
         QVERIFY(hasCheckBoxNamed(inicio, "Mapa 3D y ángulo de ataque"));
         QPushButton* start = nullptr;

@@ -20,7 +20,7 @@ bool SerialReader::start(const QString& portName, int baud) {
     port_->setStopBits(QSerialPort::OneStop);
     port_->setFlowControl(QSerialPort::NoFlowControl);
 
-    if (!port_->open(QIODevice::ReadOnly)) {
+    if (!port_->open(writable_ ? QIODevice::ReadWrite : QIODevice::ReadOnly)) {
         return false;
     }
 
@@ -34,6 +34,10 @@ void SerialReader::stop() {
 }
 
 bool SerialReader::isOpen() const { return port_->isOpen(); }
+
+bool SerialReader::write(const QByteArray& bytes) {
+    return port_->isWritable() && port_->write(bytes) == bytes.size();
+}
 
 QString SerialReader::errorString() const { return port_->errorString(); }
 

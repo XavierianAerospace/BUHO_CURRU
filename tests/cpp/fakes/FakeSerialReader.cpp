@@ -12,6 +12,7 @@ namespace {
 
 QMutex g_mutex;
 QVector<QPair<QString, int>> g_startCalls;
+QVector<QByteArray> g_writes;
 QPointer<SerialReader> g_lastReader;
 std::atomic<bool> g_openSucceeds{false};
 std::atomic<bool> g_open{false};
@@ -34,10 +35,17 @@ QPointer<SerialReader> lastSerialReader()
     return g_lastReader;
 }
 
+QVector<QByteArray> serialWrites()
+{
+    QMutexLocker lock(&g_mutex);
+    return g_writes;
+}
+
 void resetProbes()
 {
     QMutexLocker lock(&g_mutex);
     g_startCalls.clear();
+    g_writes.clear();
     g_openSucceeds = false;
 }
 
@@ -57,6 +65,15 @@ bool SerialReader::start(const QString& portName, int baud)
     }
     g_open = g_openSucceeds.load();
     return g_open;
+}
+
+bool SerialReader::write(const QByteArray& bytes)
+{
+    if (!g_open || !writable_)
+        return false;
+    QMutexLocker lock(&g_mutex);
+    g_writes.append(bytes);
+    return true;
 }
 
 void SerialReader::stop() { g_open = false; }

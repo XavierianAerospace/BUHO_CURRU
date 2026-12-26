@@ -25,9 +25,9 @@ class QToolButton;
 //   - Cabecera: grabación (botón con su tiempo), tiempo de sesión o archivo en
 //     reproducción, tema claro/oscuro y acceso a los avisos.
 //   - Franja de avisos del centro de notificaciones (UI-02).
-//   - Navegación lateral con 7 módulos (Ctrl+1…7): Operación (gráficas 2D),
+//   - Navegación lateral con 8 módulos (Ctrl+1…8): Operación (gráficas 2D),
 //     Trayectoria y cámaras (vista 3D), Actitud, Visores y mapa, Sesiones,
-//     Configuración y Diagnóstico. Las vistas se crean al abrirlas.
+//     Configuración, Diagnóstico y Modo vuelo. Las vistas se crean al abrirlas.
 //   - Menús Archivo, Adquisición, Ver y Ayuda con los atajos del Documento 8 §6.
 //   - Barra de estado con métricas reales; cada segmento abre Diagnóstico y el
 //     de recepción la pausa o la reanuda.
@@ -37,7 +37,7 @@ class MainShell : public QMainWindow {
     Q_OBJECT
 
 public:
-    enum class Module { Operation, Trajectory, Attitude, Viewers, Sessions, Settings, Diagnostics };
+    enum class Module { Operation, Trajectory, Attitude, Viewers, Sessions, Settings, Diagnostics, Flight };
 
     MainShell(WindowManager* windows, ProcessSupervisor* processes, QWidget* parent = nullptr);
 

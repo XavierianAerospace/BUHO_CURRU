@@ -1,5 +1,6 @@
 """Pruebas de las herramientas parametrizadas de tools/ (PRU-02)."""
 import itertools
+import json
 import socket
 import threading
 
@@ -149,3 +150,41 @@ def test_orbital_profile_only_relaxes_known_quality_keys():
             kind = lambda v: "número" if isinstance(v, (int, float)) else type(v).__name__  # noqa: E731
             assert kind(value) == kind(fields[name][key]), (name, key)   # JSON: 400 y 0.05 son números
     assert profile["quality"]["fields"]["alt_rel_m"]["range"][1] >= 400000
+
+
+def test_crc_matches_the_application(simulator):
+    assert simulator.crc16("123456789") == 0x29B1   # el mismo valor de referencia que tst_flight_app
+    line = simulator.with_crc("a,b,c\r\n")
+    assert line == f"a,b,c*{simulator.crc16('a,b,c'):04X}\r\n"
+
+
+def test_sounding_flight_is_physical_and_ends_on_the_ground(simulator):
+    phases = []
+    lines = list(simulator.generate_sounding_lines(seed=2, log=phases.append))
+    assert phases == ["En la rampa", "Despegue", "Fin del motor", "Apogeo: paracaídas piloto", "Paracaídas principal",
+                      "Aterrizaje"]
+    rows = [line.strip().split(",") for line in lines]
+    assert {len(r) for r in rows} == {21}
+    heights = [float(r[14]) for r in rows]
+    assert 905 < max(heights) < 920                 # 180 m con motor + 120²/2g
+    assert abs(heights[-1]) < 3
+    assert [int(r[20]) for r in rows] == list(range(len(rows)))
+    assert [int(r[19]) for r in rows][0] == 1 and int(rows[-1][19]) == 3
+    jumps = [abs(b - a) / 0.2 for a, b in zip(heights, heights[1:])]
+    assert max(jumps) < 130                         # sin saltos: 120 m/s más el ruido
+
+
+def test_simulator_answers_commands_like_the_avionics(simulator):
+    order = simulator.with_crc("$XAE,7,PING")
+    assert simulator.command_reply(order) == simulator.with_crc("#ACK,7,PING,OK")
+    assert simulator.command_reply(simulator.with_crc("$XAE,8,IGNITE")) == simulator.with_crc("#ACK,8,IGNITE,ERR")
+    assert simulator.command_reply("$XAE,7,PING*0000") is None
+    assert simulator.command_reply("basura") is None
+
+
+def test_flight_message_reaches_the_viewers():
+    flight = {"v": 1, "type": "flight", "session": "s", "phase": "descent", "pad": {"lat": 4.6, "lon": -74.0},
+              "last_position": None, "landing": None, "height_m": 120.0}
+    kind, payload = decode_message(json.dumps(flight))
+    assert kind == "flight"
+    assert payload == {"phase": "descent", "pad": {"lat": 4.6, "lon": -74.0}, "last_position": None, "landing": None}

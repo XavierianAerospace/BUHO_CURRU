@@ -16,3 +16,8 @@ void TelemetryBus::announceSession(const QString& sessionId)
 {
     emit sessionOpened(sessionId);
 }
+
+void TelemetryBus::publishFlight(const QJsonObject& flight)
+{
+    emit flightPublished(flight);
+}

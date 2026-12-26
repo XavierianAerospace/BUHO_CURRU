@@ -122,6 +122,11 @@ def table_errors(schema, rows, name, allow_missing=()):
     fields = schema["fields"]
     expected = [f["name"] for f in fields]
     header = rows[0]
+    # Trama ampliada (ICD §2.3): las columnas del enlace, todas y al final.
+    link = schema.get("x-linkFields", [])
+    if link and header[len(expected):] == [f["name"] for f in link]:
+        fields = fields + link
+        expected = [f["name"] for f in fields]
     if header != expected:
         trimmed = [f for f in fields if f["name"] not in allow_missing]
         if header == [f["name"] for f in trimmed]:

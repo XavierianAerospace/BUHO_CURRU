@@ -90,6 +90,15 @@ add_library(buho_app STATIC
   Source_Files/ViewersPanel.cpp
   Source_Files/UiLanguage.cpp
   Source_Files/GeoAxisFormatter.cpp
+  Source_Files/FlightMonitor.cpp
+  Source_Files/VoiceAnnouncer.cpp
+  Source_Files/PreflightChecks.cpp
+  Source_Files/FlightView.cpp
+  Source_Files/QrLabel.cpp
+  Source_Files/FlightReport.cpp
+  Source_Files/CompareView.cpp
+  Source_Files/PublicView.cpp
+  Source_Files/MobileDialog.cpp
 
   Header_Files/widget.h
   Header_Files/SensorManager.h
@@ -121,6 +130,15 @@ add_library(buho_app STATIC
   Header_Files/SettingsView.h
   Header_Files/DiagnosticsView.h
   Header_Files/ViewersPanel.h
+  Header_Files/FlightMonitor.h
+  Header_Files/VoiceAnnouncer.h
+  Header_Files/PreflightChecks.h
+  Header_Files/FlightView.h
+  Header_Files/QrLabel.h
+  Header_Files/FlightReport.h
+  Header_Files/CompareView.h
+  Header_Files/PublicView.h
+  Header_Files/MobileDialog.h
 )
 target_include_directories(buho_app PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/Header_Files
@@ -180,6 +198,7 @@ target_link_libraries(buho_app PUBLIC
     buho_core
     buho_storage
     buho_process
+    buho_publish
     Qt::Charts
     Qt::Core
     Qt::Gui
@@ -191,15 +210,19 @@ target_link_libraries(buho_app PUBLIC
     Qt::OpenGLWidgets
     OpenGL::GL
 )
+if(WIN32)
+    # Avisos hablados (SAPI) y tono de alarma del modo vuelo.
+    target_link_libraries(buho_app PUBLIC ole32 oleaut32 uuid winmm)
+endif()
 
 if(BUHO_FFMPEG_TARGET)
     target_link_libraries(buho_app PUBLIC ${BUHO_FFMPEG_TARGET})
     target_compile_definitions(buho_app PRIVATE HAS_FFMPEG)
 endif()
 
-# Orden de enlace: la app usa los adaptadores de serie y publicación, que no
-# declara como dependencia para que las pruebas puedan sustituirlos.
-target_link_libraries(XAE_003_Telemetry PRIVATE buho_app buho_serial buho_publish buho_logging)
+# Orden de enlace: la app usa el adaptador de serie, que no declara como
+# dependencia para que las pruebas puedan sustituirlo.
+target_link_libraries(XAE_003_Telemetry PRIVATE buho_app buho_serial buho_logging)
 
 # Instalación y paquetes (Etapa 6, BLD-01). Antes, install() apuntaba a
 # examples/charts/GUI_FRECCIA (copiado de un ejemplo de Qt) y no copiaba

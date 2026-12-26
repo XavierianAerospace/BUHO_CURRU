@@ -20,6 +20,21 @@ enum class SensorField : int {
 
 constexpr uint32_t fieldBit(SensorField f) { return 1u << static_cast<int>(f); }
 
+// Estado del enlace y de la aviónica, de la trama ampliada de 21 campos (ICD §2.3).
+// No son mediciones de vuelo: no pasan por las reglas de calidad ni van en la trama
+// CSV del puerto 5000. Un valor que el firmware no envía queda «sin dato».
+struct LinkData {
+    // Etapa de recuperación que informa la aviónica.
+    enum Deploy { DeployUnknown = -1, Safe = 0, Armed = 1, Drogue = 2, Main = 3, Failure = 4 };
+
+    float batteryV = std::numeric_limits<float>::quiet_NaN();
+    float rssiDbm = std::numeric_limits<float>::quiet_NaN();
+    int deploy = DeployUnknown;
+    int64_t packet = -1;          // contador de tramas enviadas; un salto son tramas perdidas
+
+    bool any() const { return std::isfinite(batteryV) || std::isfinite(rssiDbm) || deploy >= 0 || packet >= 0; }
+};
+
 // Una muestra de telemetría.
 //
 // Desde la Etapa 1 los valores recibidos NUNCA se sustituyen (DAT-01/04/05/06):
@@ -47,6 +62,7 @@ struct SensorData {
     float AltDiff = kNaNf;
     float pressure = kNaNf;       // opcional en la trama (15 campos: ausente)
     float temperature = kNaNf;    // opcional en la trama
+    LinkData link;                // solo en la trama ampliada
 
     // Calidad (máscaras de bits por SensorField).
     uint32_t invalidMask = 0;   // valor fuera del rango físico: se guarda, no se publica

@@ -43,6 +43,10 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
     checkPy->setToolTip("Mapa 3D Cesium sin conexión y modelo 3D de actitud del cohete. El mapa necesita "
                         "Python, TileServer-GL y un archivo .mbtiles (claves map.*); sin ellos el visor "
                         "se abre igual y explica qué falta");
+    checkFlight = new QCheckBox("Modo vuelo (lanzamiento y recuperación)");
+    checkFlight->setToolTip("Fase del vuelo, altura máxima, velocidades, lista previa al lanzamiento, última posición "
+                            "con código QR y estimación de caída");
+    connect(checkFlight, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
     connect(check2D, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
     connect(check3D, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
     connect(checkPy, &QCheckBox::stateChanged, this, &InicioWindow::checkSelection);
@@ -56,6 +60,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
         Seleccion s;
         s.abrir2D = check2D->isChecked();
         s.abrir3D = check3D->isChecked();
+        s.abrirVuelo = checkFlight->isChecked();
         QStringList problemas;
         if (checkPy->isChecked()) {
             s.visor = ExternalViewers::findLegacyViewer(*m_wm->config());
@@ -68,7 +73,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
             // Antes el fallo solo quedaba en el log y, con solo el visor, la
             // aplicación se cerraba sin explicación (UI-03). Si falta el mapa 3D,
             // el visor se abre igual y lo explica en su lugar.
-            if (!s.abrir2D && !s.abrir3D && s.visor.isEmpty()) {
+            if (!s.abrir2D && !s.abrir3D && !s.abrirVuelo && s.visor.isEmpty()) {
                 QMessageBox::critical(this, "Visor no disponible", problemas.join("\n\n"));
                 return;   // la ventana de inicio sigue abierta
             }
@@ -87,6 +92,7 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
     controlesLayout->addWidget(check2D);
     controlesLayout->addWidget(check3D);
     controlesLayout->addWidget(checkPy);
+    controlesLayout->addWidget(checkFlight);
     controlesLayout->addSpacing(10);
     controlesLayout->addWidget(btnIniciar);
     controlesLayout->addWidget(btnExit);
@@ -125,7 +131,8 @@ InicioWindow::InicioWindow(WindowManager* windows, QWidget* parent) : QWidget(pa
 }
 
 void InicioWindow::checkSelection() {
-    btnIniciar->setEnabled(check2D->isChecked() || check3D->isChecked() || checkPy->isChecked());
+    btnIniciar->setEnabled(check2D->isChecked() || check3D->isChecked() || checkPy->isChecked()
+                           || checkFlight->isChecked());
 }
 
 // Etapa 4 (UI-09): los colores y tipos vienen del tema de la aplicación; aquí

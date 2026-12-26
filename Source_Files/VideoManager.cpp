@@ -1,6 +1,8 @@
 #include "VideoManager.h"
 #include "VideoDecoder.h"
+#include <QDateTime>
 #include <QDebug>
+#include <QFileInfo>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -177,11 +179,51 @@ bool VideoManager::waitForTraffic() {
         return false;
     }
     m_portBusyReported = false;
-    while (m_running.load()) {
+    const int generation = m_generation.load();
+    while (m_running.load() && !requestChanged(generation)) {
         if (socket.waitForReadyRead(200))
             return true;   // al salir se cierra el socket y ffmpeg abre el puerto
     }
     return false;
+}
+
+void VideoManager::setRecording(const QString& base) {
+    QMutexLocker lock(&m_requestMutex);
+    m_request.recordBase = base;
+    m_request.generation = ++m_generation;
+}
+
+void VideoManager::setPlayback(const Playback& playback) {
+    QMutexLocker lock(&m_requestMutex);
+    m_request.playback = playback;
+    m_request.generation = ++m_generation;
+}
+
+VideoManager::Request VideoManager::request() const {
+    QMutexLocker lock(&m_requestMutex);
+    return m_request;
+}
+
+QStringList VideoManager::ffmpegArguments(const QString& inputUrl, const QString& recordFile, const Playback& playback) {
+    // Con el informe (info) para leer la resolución de origen; al registro solo van
+    // los avisos y errores, como antes con «warning».
+    QStringList args{"-hide_banner", "-loglevel", "level+info", "-nostats"};
+    if (playback.file.isEmpty()) {
+        args << "-timeout" << "3000000" << "-i" << inputUrl;
+    } else {
+        args << "-readrate" << QString::number(playback.rate, 'f', 2)
+             << "-ss" << QString::number(playback.offsetS, 'f', 3) << "-i" << playback.file;
+    }
+    if (!recordFile.isEmpty())
+        args << "-map" << "0:v:0" << "-c" << "copy" << "-f" << "mpegts" << "-y" << recordFile;
+    // Un archivo acelerado sale a 30 imágenes por segundo de reloj, no de video.
+    const QString fps = playback.file.isEmpty() ? QStringLiteral("fps=30")
+                                                : QStringLiteral("fps=%1").arg(30.0 / std::max(0.1, playback.rate), 0, 'f', 3);
+    args << "-map" << "0:v:0" << "-an" << "-sn" << "-dn"
+         << "-vf" << fps + QStringLiteral(",scale=640:360:force_original_aspect_ratio=decrease,"
+                                          "pad=640:360:(ow-iw)/2:(oh-ih)/2,setsar=1")
+         << "-pix_fmt" << "rgb24" << "-f" << "rawvideo" << "pipe:1";
+    return args;
 }
 
 void VideoManager::runFfmpegCliLoop() {
@@ -197,36 +239,29 @@ void VideoManager::runFfmpegCliLoop() {
     constexpr int bytesPerPixel = 3;
     const int frameSize = outputWidth * outputHeight * bytesPerPixel;
     const QString inputUrl = cliInputUrl(m_bind, m_port);
-    const QString videoFilter =
-        QString("fps=30,scale=%1:%2:force_original_aspect_ratio=decrease,"
-                "pad=%1:%2:(ow-iw)/2:(oh-ih)/2,setsar=1")
-            .arg(outputWidth)
-            .arg(outputHeight);
+    bool receiving = false;   // había señal: al grabar o dejar de grabar no se vuelve a esperar
 
     qInfo() << "Starting VideoManager FFmpeg CLI receiver on port" << m_port << "using" << ffmpegPath;
 
     while (m_running.load()) {
-        if (!waitForTraffic())
+        const Request wanted = request();
+        const bool playing = wanted.playback.active();
+        if (wanted.playback.hold) {
+            waitBeforeRetry(50);
             continue;
+        }
+        if (!playing && !receiving && !waitForTraffic())
+            continue;
+        QString recordFile;
+        if (!playing && !wanted.recordBase.isEmpty()) {
+            recordFile = wanted.recordBase + QStringLiteral(".ts");
+            for (int part = 2; QFileInfo::exists(recordFile); ++part)
+                recordFile = QStringLiteral("%1_%2.ts").arg(wanted.recordBase).arg(part);
+        }
         QProcess process;
         process.setProcessChannelMode(QProcess::SeparateChannels);
 
-        const QStringList args = {
-            "-hide_banner",
-            // Con el informe (info) para leer la resolución de origen; al
-            // registro solo van los avisos y errores, como antes con «warning».
-            "-loglevel", "level+info",
-            "-nostats",
-            "-timeout", "3000000",
-            "-i", inputUrl,
-            "-an",
-            "-sn",
-            "-dn",
-            "-vf", videoFilter,
-            "-pix_fmt", "rgb24",
-            "-f", "rawvideo",
-            "pipe:1"
-        };
+        const QStringList args = ffmpegArguments(inputUrl, recordFile, wanted.playback);
 
         process.start(ffmpegPath, args);
         if (!process.waitForStarted(3000)) {
@@ -241,7 +276,7 @@ void VideoManager::runFfmpegCliLoop() {
         bool connected = false;
         bool sizeKnown = false;
 
-        while (m_running.load() && process.state() != QProcess::NotRunning) {
+        while (m_running.load() && process.state() != QProcess::NotRunning && !requestChanged(wanted.generation)) {
             process.waitForReadyRead(100);
 
             pendingLog.append(process.readAllStandardError());
@@ -276,13 +311,26 @@ void VideoManager::runFfmpegCliLoop() {
 
                 if (!connected) {
                     connected = true;
-                    qInfo().noquote() << QStringLiteral("Video: llega señal al puerto %1").arg(m_port);
+                    if (!playing)
+                        qInfo().noquote() << QStringLiteral("Video: llega señal al puerto %1").arg(m_port);
+                    if (!recordFile.isEmpty())
+                        emit recordingStarted(recordFile, QDateTime::currentMSecsSinceEpoch());
                     emit connectionStatusChanged(true);
                 }
                 emit frameReceived(image.copy());
             }
         }
 
+        const bool changed = m_running.load() && requestChanged(wanted.generation);
+        receiving = changed && connected && !playing;
+        if (process.state() != QProcess::NotRunning) {
+            // En Windows ffmpeg no atiende terminate(): «q» por su entrada cierra bien
+            // el archivo de grabación. El .ts se lee igual si no llega a tiempo.
+            process.write("q");
+            process.closeWriteChannel();
+            if (!recordFile.isEmpty())
+                process.waitForFinished(800);
+        }
         if (process.state() != QProcess::NotRunning) {
             process.terminate();
             if (!process.waitForFinished(1000)) {
@@ -293,6 +341,14 @@ void VideoManager::runFfmpegCliLoop() {
 
         emit connectionStatusChanged(false);
 
+        if (changed)
+            continue;
+        if (playing) {
+            // Fin del archivo: queda la última imagen hasta que se pida otra cosa.
+            while (m_running.load() && !requestChanged(wanted.generation))
+                QThread::msleep(50);
+            continue;
+        }
         if (m_running.load()) {
             qInfo().noquote() << QStringLiteral("Video: sin señal en el puerto %1; a la espera").arg(m_port);
             if (!connected)

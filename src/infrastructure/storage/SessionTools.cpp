@@ -225,8 +225,10 @@ Result reprocess(const QString& sessionDir, const QualityRules& rules, const QSt
         }
         ++r.rawLines;
         const QByteArray status = line.status.toLatin1();
-        if (line.status == QLatin1String("ignored") || line.status == QLatin1String("overlong")) {
-            // En vivo no se procesaron: recepción desactivada o línea truncada.
+        if (line.status == QLatin1String("ignored") || line.status == QLatin1String("overlong")
+            || line.status == QLatin1String("reply")) {
+            // En vivo no se procesaron: recepción desactivada, línea truncada o
+            // respuesta de la aviónica a una orden.
             writer.writeRaw(line.seq, line.rxUtcMs, line.rxMonoNs, status.constData(), line.payload);
             continue;
         }

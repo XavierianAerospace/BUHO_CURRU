@@ -12,7 +12,8 @@
   "video": {
     "ports": [5600, 5601, 5602, 5603],
     "bind": "127.0.0.1",
-    "ffmpegPath": ""
+    "ffmpegPath": "",
+    "record": true
   },
   "viewer": {
     "path": ""
@@ -39,7 +40,30 @@
   "ui": {
     "shell": false,
     "theme": "dark",
-    "showCalibration": false
+    "showCalibration": false,
+    "language": "es"
+  },
+  "flight": {
+    "liftoffHeightM": 15,
+    "apogeeDropM": 5,
+    "maxTiltDeg": 30,
+    "maxDescentMps": 30,
+    "signalLostS": 3,
+    "minBatteryV": 0,
+    "minDiskGb": 2,
+    "voice": true,
+    "expectedApogeeM": 0,
+    "descentRateMps": 6,
+    "windSpeedMps": 0,
+    "windFromDeg": 0,
+    "checklist": ""
+  },
+  "mobile": {
+    "bind": "0.0.0.0",
+    "port": 8088
+  },
+  "commands": {
+    "enabled": false
   },
   "quality": {
     "rateMinDtS": 0.02,

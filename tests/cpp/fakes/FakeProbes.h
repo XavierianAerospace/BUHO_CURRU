@@ -6,6 +6,7 @@
 // protegido (mutex o atómico).
 #pragma once
 
+#include <QByteArray>
 #include <QPair>
 #include <QPointer>
 #include <QString>
@@ -27,6 +28,9 @@ std::atomic<bool>& serialOpenSucceeds();
 // Último SerialReader creado: permite emitir sus señales (dataReceived,
 // lineTooLong, linkError) para simular el hardware. Se anula al destruirse.
 QPointer<SerialReader> lastSerialReader();
+
+// Lo escrito en el puerto (órdenes a la aviónica), en orden.
+QVector<QByteArray> serialWrites();
 
 void resetProbes();
 

@@ -6,7 +6,8 @@
     {"$ref": "#/$defs/hello"},
     {"$ref": "#/$defs/session_started"},
     {"$ref": "#/$defs/telemetry"},
-    {"$ref": "#/$defs/heartbeat"}
+    {"$ref": "#/$defs/heartbeat"},
+    {"$ref": "#/$defs/flight"}
   ],
   "$defs": {
     "utc": {
@@ -73,6 +74,17 @@
             "temp_c": {"$ref": "#/$defs/number_or_null"}
           }
         },
+        "link": {
+          "type": "object",
+          "description": "Solo con la trama ampliada de 21 campos (ICD §2.3): estado del enlace y de la aviónica.",
+          "required": ["battery_v", "rssi_dbm", "deploy", "packet"],
+          "properties": {
+            "battery_v": {"$ref": "#/$defs/number_or_null"},
+            "rssi_dbm": {"$ref": "#/$defs/number_or_null"},
+            "deploy": {"type": ["integer", "null"], "minimum": 0, "maximum": 4, "description": "0 seguro, 1 armado, 2 piloto fuera, 3 principal fuera, 4 fallo."},
+            "packet": {"type": ["integer", "null"], "minimum": 0}
+          }
+        },
         "quality": {
           "type": "object",
           "required": ["lat", "lon", "sats", "hdop", "roll", "pitch", "yaw", "servo", "alt_rel_m", "press_hpa", "temp_c"],
@@ -90,6 +102,39 @@
             "temp_c": {"$ref": "#/$defs/quality"}
           }
         }
+      }
+    },
+    "position": {
+      "type": "object",
+      "required": ["lat", "lon"],
+      "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}}
+    },
+    "flight": {
+      "description": "Modo vuelo: fase, datos derivados y estimación de caída, como mucho cada 500 ms y en cada cambio de fase. Lo que no se puede calcular es null.",
+      "type": "object",
+      "required": ["v", "type", "session", "phase", "t_plus_s", "height_m", "max_height_m", "vertical_speed_mps", "distance_m", "bearing_deg", "pad", "last_position", "landing"],
+      "properties": {
+        "v": {"const": 1},
+        "type": {"const": "flight"},
+        "session": {"type": "string"},
+        "phase": {"enum": ["unknown", "pad", "ascent", "descent", "landed"]},
+        "t_plus_s": {"$ref": "#/$defs/number_or_null"},
+        "height_m": {"$ref": "#/$defs/number_or_null"},
+        "max_height_m": {"$ref": "#/$defs/number_or_null"},
+        "vertical_speed_mps": {"$ref": "#/$defs/number_or_null"},
+        "distance_m": {"$ref": "#/$defs/number_or_null"},
+        "bearing_deg": {"$ref": "#/$defs/number_or_null"},
+        "pad": {"oneOf": [{"$ref": "#/$defs/position"}, {"type": "null"}]},
+        "last_position": {"oneOf": [{"$ref": "#/$defs/position"}, {"type": "null"}]},
+        "landing": {"oneOf": [{"type": "null"}, {
+          "type": "object",
+          "required": ["lat", "lon", "radius_m", "eta_s", "basis"],
+          "properties": {
+            "lat": {"type": "number"}, "lon": {"type": "number"},
+            "radius_m": {"type": "number", "minimum": 0}, "eta_s": {"type": "number", "minimum": 0},
+            "basis": {"enum": ["configured", "ballistic", "measured"]}
+          }
+        }]}
       }
     },
     "heartbeat": {

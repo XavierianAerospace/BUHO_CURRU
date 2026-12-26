@@ -60,13 +60,15 @@ private:
 
     QAction* action2D = nullptr;
     QAction* action3D = nullptr;
+    QAction* actionFlight = nullptr;
+    QAction* actionPing = nullptr;
     QAction* actionConfigCom = nullptr;
     QAction* actionCalibrarAcc = nullptr;
     QAction* actionCalibrarGyro = nullptr;
     QAction* actionSalir = nullptr;
     QList<QAction*> m_shortcuts;
 
-    bool m_pantalla1Activa = true;
+    int m_current = 0;   // ventana en la que está: 0 gráficas, 1 trayectoria, 2 modo vuelo
 };
 
 #endif // TOPTOOLBAR_H

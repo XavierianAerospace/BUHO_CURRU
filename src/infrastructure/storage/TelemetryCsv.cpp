@@ -16,6 +16,7 @@ namespace TelemetryCsv {
 const char kSamplesHeader[] =
     "seq,t_rx_utc,t_rx_mono_ns,gps_date,gps_time,t_rel_s,lat,lon,sats,hdop,roll,pitch,yaw,"
     "servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,suspect,quality";
+const char kLinkColumns[] = ",batt_v,rssi_dbm,deploy,packet";
 const char kRawLogHeader[] = "seq\tt_rx_utc\tt_rx_mono_ns\tstatus\tline";
 const char kErrorLogHeader[] = "Latitud,Longitud,Fecha,HoraCompleta,Satélites,HDOP,ERROR";
 const char kLegacy17Header[] =
@@ -280,12 +281,18 @@ bool readV1Row(const QStringList& v, const QHash<QString, int>& col, SensorData&
     s.invalidMask |= parseMask(cell("invalid"));
     s.suspectMask = parseMask(cell("suspect"));
     parseQuality(cell("quality"), s);   // vacía en archivos anteriores a la Etapa 3
+    double x = 0;
+    if (cellNumber(cell("batt_v"), x)) s.link.batteryV = float(x);
+    if (cellNumber(cell("rssi_dbm"), x)) s.link.rssiDbm = float(x);
+    bool ok = false;
+    if (const int deploy = cell("deploy").toInt(&ok); ok) s.link.deploy = deploy;
+    if (const qlonglong packet = cell("packet").toLongLong(&ok); ok) s.link.packet = packet;
     return true;
 }
 
 } // namespace
 
-std::string formatSample(const SensorData& d)
+std::string formatSample(const SensorData& d, bool withLink)
 {
     std::string out;
     out.reserve(256);
@@ -312,6 +319,18 @@ std::string formatSample(const SensorData& d)
     appendMask(out, d.suspectMask);
     out += ',';
     appendQuality(out, d);
+    if (withLink) {
+        out += ',';
+        appendNumber(out, d.link.batteryV);
+        out += ',';
+        appendNumber(out, d.link.rssiDbm);
+        out += ',';
+        if (d.link.deploy >= 0)
+            appendNumber(out, d.link.deploy);
+        out += ',';
+        if (d.link.packet >= 0)
+            appendNumber(out, d.link.packet);
+    }
     out += '\n';
     return out;
 }

@@ -156,6 +156,29 @@ bool checkLimits(const QString& key, const QJsonValue& v, QString* why)
         *why = QStringLiteral("debe ser un entero entre 1 y 3600");
         return false;
     }
+    // Modo vuelo, vista móvil: [clave, mínimo, máximo, ¿entero?].
+    struct Limit { const char* key; double lo; double hi; bool integer; };
+    static const Limit kLimits[] = {
+        {"flight.liftoffHeightM", 2, 1000, false},   {"flight.apogeeDropM", 1, 1000, false},
+        {"flight.maxTiltDeg", 0, 180, false},        {"flight.maxDescentMps", 0, 1000, false},
+        {"flight.signalLostS", 1, 60, false},        {"flight.minBatteryV", 0, 100, false},
+        {"flight.minDiskGb", 0, 10000, false},       {"flight.expectedApogeeM", 0, 30000, false},
+        {"flight.descentRateMps", 0.5, 200, false},  {"flight.windSpeedMps", 0, 100, false},
+        {"flight.windFromDeg", 0, 360, false},       {"mobile.port", 1, 65535, true},
+    };
+    for (const Limit& limit : kLimits) {
+        if (key != QLatin1String(limit.key))
+            continue;
+        if (limit.integer ? integerIn(v, limit.lo, limit.hi) : numberIn(v, limit.lo, limit.hi)) return true;
+        *why = QStringLiteral("debe ser un %1 entre %2 y %3")
+                   .arg(limit.integer ? QStringLiteral("entero") : QStringLiteral("número")).arg(limit.lo).arg(limit.hi);
+        return false;
+    }
+    if (key == QLatin1String("ui.language")) {
+        if (v.toString() == QLatin1String("es") || v.toString() == QLatin1String("en")) return true;
+        *why = QStringLiteral("debe ser es o en");
+        return false;
+    }
     if (key == QLatin1String("ui.theme")) {
         if (v.toString() == QLatin1String("dark") || v.toString() == QLatin1String("light")) return true;
         *why = QStringLiteral("debe ser dark o light");
@@ -512,5 +535,28 @@ int AppConfig::signalTimeoutMs() const { return value(QStringLiteral("session.si
 bool AppConfig::shellEnabled() const { return value(QStringLiteral("ui.shell")).toBool(); }
 
 QString AppConfig::uiTheme() const { return value(QStringLiteral("ui.theme")).toString(); }
+
+double AppConfig::flight(const char* key) const { return value(QStringLiteral("flight.") + QLatin1String(key)).toDouble(); }
+
+QStringList AppConfig::flightChecklist() const
+{
+    QStringList items;
+    for (const QString& item : value(QStringLiteral("flight.checklist")).toString().split(QLatin1Char('|')))
+        if (!item.trimmed().isEmpty())
+            items << item.trimmed();
+    return items;
+}
+
+bool AppConfig::flightVoice() const { return value(QStringLiteral("flight.voice")).toBool(); }
+
+QString AppConfig::mobileBind() const { return value(QStringLiteral("mobile.bind")).toString().trimmed(); }
+
+quint16 AppConfig::mobilePort() const { return quint16(value(QStringLiteral("mobile.port")).toInt()); }
+
+bool AppConfig::commandsEnabled() const { return value(QStringLiteral("commands.enabled")).toBool(); }
+
+bool AppConfig::recordVideo() const { return value(QStringLiteral("video.record")).toBool(); }
+
+QString AppConfig::uiLanguage() const { return value(QStringLiteral("ui.language")).toString(); }
 
 bool AppConfig::showCalibration() const { return value(QStringLiteral("ui.showCalibration")).toBool(); }

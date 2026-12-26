@@ -145,6 +145,9 @@ QFrame[role="card"] QLabel { background-color: transparent; }
 QLabel[role="muted"] { color: @muted; font-size: @captionpt; }
 QLabel[role="value"] { font-size: @subtitlept; font-weight: 600; font-family: "Cascadia Mono", "Consolas", monospace; }
 QLabel[role="title"] { font-size: @titlept; font-weight: 600; }
+QLabel[role="metric"] { font-size: @metricpt; font-weight: 600; }
+QLabel[role="hero"] { font-size: @displaypt; font-weight: 600; }
+QLabel[role="heroMono"] { font-size: @displaypt; font-weight: 600; font-family: "Cascadia Mono", "Consolas", monospace; }
 QLabel[role="heading"] { font-size: @subtitlept; font-weight: 600; }
 QLabel[role="mono"] { font-family: "Cascadia Mono", "Consolas", monospace; font-size: @captionpt; background-color: @surface2; border: 1px solid @border; border-radius: 4px; padding: 4px; }
 QLabel[role="videoOverlay"] { background-color: @videoOverlay; color: @oncrit; font-size: @titlept; font-weight: bold; border: 2px solid @crit; }
@@ -212,6 +215,7 @@ QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; color:
         {"@warn", hex(p.warn)}, {"@crit", hex(p.crit)}, {"@focus", hex(p.focus)},
         {"@captionpt", QString::number(Type::caption) + "pt"}, {"@bodypt", QString::number(Type::body) + "pt"},
         {"@subtitlept", QString::number(Type::subtitle) + "pt"}, {"@titlept", QString::number(Type::title) + "pt"},
+        {"@metricpt", QString::number(Type::metric) + "pt"}, {"@displaypt", QString::number(Type::display) + "pt"},
     };
     for (const auto& t : tokens)
         qss.replace(t.first, t.second);
