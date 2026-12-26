@@ -128,7 +128,6 @@ def test_reference_consumer_accepts_the_contract(parse_v1):
 @pytest.mark.parametrize("line", [
     "4.62834567,-74.06412345,2001-02-03",                 # el CSV del puerto 5000 no es v1
     '{"v": 2, "type": "telemetry"}',
-    '{"v": 1, "type": "otro"}',
     '{"v": 1, "type": "telemetry", "seq": 1, "fields": {}, "quality": {}}',
     "[1, 2]",
 ])

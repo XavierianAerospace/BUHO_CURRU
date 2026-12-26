@@ -23,6 +23,7 @@
 #include "core/quality/SamplePipeline.h"
 #include "core/telemetry/CommandLink.h"
 #include "core/telemetry/TelemetryParser.h"
+#include "infrastructure/serial/SerialReader.h"
 #include "infrastructure/publish/MobileServer.h"
 #include "infrastructure/storage/FlightAnalysis.h"
 #include "infrastructure/storage/SessionTools.h"
@@ -391,6 +392,7 @@ private slots:
     {
         Rig rig({{"commands", QJsonObject{{"enabled", true}}}, {"flight", QJsonObject{{"minBatteryV", 7.4}}}});
         QTRY_COMPARE(rig.manager.linkState(), int(SensorManager::Open));
+        emit lastSerialReader()->partialLine("0.90,90,90,90,90,0.00,744.50,18.00,8.1,-80,1,0");   // trama empezada
         rig.manager.processRawData(frame(0) + "\n");
         QByteArray bad = frame(0);
         bad[3] = bad[3] == '6' ? '7' : '6';

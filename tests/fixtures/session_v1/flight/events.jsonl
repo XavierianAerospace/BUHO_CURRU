@@ -1,8 +1,8 @@
-{"baud":115200,"link":"open","port":"COM3","receiving":true,"replaying":false,"seq":1,"t_mono_ns":7335300,"t_utc":"2026-12-26T01:59:02.370Z","type":"session_opened"}
-{"command":"PING","id":1,"result":"sent","seq":2,"t_mono_ns":7887600,"t_utc":"2026-12-26T01:59:02.370Z","type":"command"}
-{"command":"PING","id":1,"result":"ok","seq":3,"t_mono_ns":63588700,"t_utc":"2026-12-26T01:59:02.426Z","type":"command"}
-{"height_m":0,"lat":4.6286,"lon":-74.0646,"phase":"liftoff","seq":4,"t_mono_ns":64856500,"t_plus_s":0,"t_utc":"2026-12-26T01:59:02.427Z","type":"flight_phase"}
-{"height_m":412.2,"lat":4.6286,"lon":-74.0646,"phase":"apogee","seq":5,"t_mono_ns":65848000,"t_plus_s":9,"t_utc":"2026-12-26T01:59:02.429Z","type":"flight_phase"}
-{"alarm":"fast_descent","detail":"Descenso muy rápido: 60 m/s","seq":6,"t_mono_ns":65898300,"t_utc":"2026-12-26T01:59:02.429Z","type":"flight_alarm"}
-{"detail":"","seq":7,"state":"closed","t_mono_ns":66355100,"t_utc":"2026-12-26T01:59:02.430Z","type":"link"}
-{"reason":"shutdown","seq":8,"t_mono_ns":66385200,"t_utc":"2026-12-26T01:59:02.430Z","type":"session_closed"}
+{"baud":115200,"link":"open","port":"COM3","receiving":true,"replaying":false,"seq":1,"t_mono_ns":6563100,"t_utc":"2026-12-26T06:42:24.189Z","type":"session_opened"}
+{"command":"PING","id":1,"result":"sent","seq":2,"t_mono_ns":6980700,"t_utc":"2026-12-26T06:42:24.189Z","type":"command"}
+{"command":"PING","id":1,"result":"ok","seq":3,"t_mono_ns":63150300,"t_utc":"2026-12-26T06:42:24.246Z","type":"command"}
+{"height_m":0,"lat":4.6286,"lon":-74.0646,"phase":"liftoff","seq":4,"t_mono_ns":64039300,"t_plus_s":0,"t_utc":"2026-12-26T06:42:24.247Z","type":"flight_phase"}
+{"height_m":411.3,"lat":4.6286,"lon":-74.0646,"phase":"apogee","seq":5,"t_mono_ns":65092800,"t_plus_s":8.7,"t_utc":"2026-12-26T06:42:24.248Z","type":"flight_phase"}
+{"alarm":"fast_descent","detail":"Descenso muy rápido: 60 m/s","seq":6,"t_mono_ns":65147600,"t_utc":"2026-12-26T06:42:24.248Z","type":"flight_alarm"}
+{"detail":"","seq":7,"state":"closed","t_mono_ns":65541300,"t_utc":"2026-12-26T06:42:24.248Z","type":"link"}
+{"reason":"shutdown","seq":8,"t_mono_ns":65571100,"t_utc":"2026-12-26T06:42:24.248Z","type":"session_closed"}
