@@ -4,6 +4,7 @@
 #include "core/telemetry/SensorData.h"
 #include "infrastructure/serial/SerialReader.h"
 #include "core/quality/DataCleaner.h"
+#include "core/quality/SamplePipeline.h"
 #include "infrastructure/storage/SessionWriter.h"
 
 #include <deque>
@@ -185,7 +186,7 @@ private:
     QString m_lastError;
     QString m_operator;
     void finishCommand(const char* result);
-    bool m_crcExpected = false;   // esta sesión ya trajo tramas con CRC válido
+    CrcPolicy m_crc;   // esta sesión ya trajo tramas con CRC válido
     bool m_commandsEnabled = false;
     QTimer* m_commandTimer = nullptr;
     int m_commandId = 0;

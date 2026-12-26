@@ -66,6 +66,7 @@ public:
     static QString compassName(double bearingDeg);
     // "T+ 00:01:23", "T− ..." no existe: sin despegue, "T+ —".
     static QString missionTime(double tPlusS);
+    static QString missionTime(const FlightState& state);   // con «≈» si no se vio el despegue
     static QString metres(double value, int decimals = 0);   // "1 234 m", "12,3 km" o "—"
     QJsonObject toJson() const;
 

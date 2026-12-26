@@ -158,14 +158,17 @@ void FlightMonitor::announceEvent(const FlightEvent& e)
 {
     QString text = eventName(e.type);
     static const char* const ids[] = {"liftoff", "apogee", "landing"};
-    if (e.type == FlightEvent::Type::Apogee)
+    if (e.withdrawn)
+        text = e.type == FlightEvent::Type::Apogee ? tr("Apogeo descartado: el cohete sigue subiendo")
+                                                   : tr("Aterrizaje descartado: el cohete sigue bajando");
+    else if (e.type == FlightEvent::Type::Apogee)
         text = tr("Apogeo: %1").arg(metres(e.height));
     else if (e.type == FlightEvent::Type::Landing && state().positionKnown && state().padKnown)
         text = tr("Aterrizaje a %1 de la rampa, rumbo %2").arg(metres(state().distance), compassName(state().bearing));
-    m_notifications->post(Theme::Level::Ok, tr("Vuelo"), text);
+    m_notifications->post(e.withdrawn ? Theme::Level::Warn : Theme::Level::Ok, tr("Vuelo"), text);
     if (m_log)
         m_log(QStringLiteral("flight_phase"),
-              QJsonObject{{"phase", ids[int(e.type)]}, {"t_plus_s", number(e.tPlusS, 2)}, {"height_m", number(e.height, 1)},
+              QJsonObject{{"phase", ids[int(e.type)]}, {"withdrawn", e.withdrawn}, {"uncertainty_s", number(e.uncertaintyS, 1)}, {"t_plus_s", number(e.tPlusS, 2)}, {"height_m", number(e.height, 1)},
                           {"lat", e.positionKnown ? number(e.position.latitude, 7) : QJsonValue(QJsonValue::Null)},
                           {"lon", e.positionKnown ? number(e.position.longitude, 7) : QJsonValue(QJsonValue::Null)}});
     if (m_announce)
@@ -281,6 +284,11 @@ QString FlightMonitor::compassName(double bearing)
     const QString names[] = {tr("norte"), tr("noreste"), tr("este"), tr("sureste"),
                              tr("sur"), tr("suroeste"), tr("oeste"), tr("noroeste")};
     return names[GeoMath::compassIndex(bearing)];
+}
+
+QString FlightMonitor::missionTime(const FlightState& s)
+{
+    return (s.liftoffUncertaintyS > 0 ? QStringLiteral("≈ ") : QString()) + missionTime(s.tPlusS);
 }
 
 QString FlightMonitor::missionTime(double t)

@@ -699,10 +699,13 @@ Pedido del equipo: revisar los cambios sin confirmar del 2026-12-12 y añadir la
 | R-221 | Informe PDF, KML y comparación | PDF de 2 páginas revisado a la vista; KML bien formado con sus 4 marcas; OpenRocket en pies convertido a metros y alineado por el despegue | ✅ |
 | R-222 | Vista del celular | Sin clave, 403; otra ruta, 404; POST, 405; petición de 9 KB, 400; clave nueva en cada arranque | ✅ en este equipo; ⚠️ falta con un teléfono real y el Firewall |
 | R-223 | Revisión independiente del código nuevo (3 revisores y un verificador que intentó refutar cada hallazgo) | 25 defectos confirmados y corregidos. Los de cálculo, protocolo, archivos y órdenes tienen prueba de regresión; los de presentación se comprobaron leyendo el código. Los más serios: referencia de la rampa que no se recuperaba, estimación de caída con un GPS antiguo y el video desfasado | ✅ `7f7651b` |
-| R-224 | Interfaz en inglés | 582 textos; `update_translations.py --check` sin pendientes; recorrido en pantalla | ✅ |
+| R-225 | Segunda revisión independiente, sobre las correcciones (2 revisores y un verificador) | 18 defectos confirmados y corregidos, entre ellos un cierre inesperado con cohetes de dos etapas, introducido al corregir la primera ronda. Las pruebas nuevas del seguimiento fallan con el código anterior | ✅ |
+| R-226 | 2 000 vuelos aleatorios contra el seguimiento | De 1 a 200 Hz, con ruido, tramas perdidas, entrega a bloques, cortes de señal, piloto y principal, y térmicas. Los que pasan de 40 m y no pierden la señal al despegar: secuencia, altura máxima y hora de despegue correctas en todos; 4 con un pico de velocidad de caída, con una radio que retiene un segundo entero | ✅ |
+| R-224 | Interfaz en inglés | 589 textos; `update_translations.py --check` sin pendientes; recorrido en pantalla | ✅ |
 
 **Pendiente de validación:**
 
+- Vuelos de menos de unos 40 m: con los valores por defecto (`flight.liftoffHeightM`, 15 m) pueden no detectarse.
 - Todo el modo vuelo con un vuelo real: los umbrales vienen de vuelos calculados, no de sesiones de vuelo.
 - La trama ampliada y las órdenes (ICD §2.3 y §2.4) con el equipo de aviónica: hoy solo las habla el simulador.
 - La vista del celular con teléfonos reales en la red del lanzamiento, y la voz con el ruido del campo.

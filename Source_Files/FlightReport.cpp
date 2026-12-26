@@ -99,7 +99,7 @@ void chart(QPainter& p, const QRectF& area, const FlightAnalysis& f, const QStri
     p.setClipRect(plot);
     p.setPen(QPen(kMuted, 2, Qt::DashLine));
     for (const FlightEvent& e : f.events)
-        p.drawLine(QPointF(x(e.tPlusS), plot.top()), QPointF(x(e.tPlusS), plot.bottom()));
+        p.drawLine(QPointF(x(e.atS - f.zeroS), plot.top()), QPointF(x(e.atS - f.zeroS), plot.bottom()));
     QPainterPath path;
     const int columns = int(plot.width() / 2);
     int column = -1;
@@ -279,13 +279,18 @@ bool FlightReport::writePdf(const FlightAnalysis& f, const QString& outFile, QSt
         {tr("Batería mínima"), num(f.minBatteryV, 2, " V")},
         {tr("Señal de radio mínima"), num(f.minRssiDbm, 0, " dBm")}}, half + 60, half, yy);
     yy = std::max(left, right) + 30;
-    if (!f.flew()) {
+    const auto caution = [&](const QString& text) {
         p.setFont(font(9));
         p.setPen(QColor(0x8F, 0x5F, 0x00));
-        p.drawText(QRectF(0, yy, W, 45), Qt::AlignLeft | Qt::AlignVCenter,
-                   tr("▲ No se detectó un despegue en este archivo: los tiempos cuentan desde la primera muestra."));
+        p.drawText(QRectF(0, yy, W, 45), Qt::AlignLeft | Qt::AlignVCenter, text);
         yy += 55;
-    }
+    };
+    if (!f.flew())
+        caution(tr("▲ No se detectó un despegue en este archivo: los tiempos cuentan desde la primera muestra."));
+    if (s.liftoffUncertaintyS > 0)
+        caution(tr("▲ No había señal al despegar: los tiempos son aproximados y pueden fallar hasta %L1 s.").arg(s.liftoffUncertaintyS, 0, 'f', 0));
+    if (s.maxHeightUncertain)
+        caution(tr("▲ No había señal en el apogeo: la altura máxima real pudo ser mayor que la recibida."));
     const auto sum = [](const QMap<QString, int>& m) {
         QStringList parts;
         for (auto it = m.cbegin(); it != m.cend(); ++it)

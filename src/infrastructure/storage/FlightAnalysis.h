@@ -38,6 +38,7 @@ struct FlightAnalysis {
     qint64 samples = 0;
     int skippedRows = 0;
     double durationS = 0.0;
+    double zeroS = 0.0;             // reloj del t = 0 de las gráficas (despegue o primera muestra)
     bool assumedRate = false;       // sin hora de recepción: tiempos supuestos a 5 Hz
     QMap<QString, int> invalid;     // por campo: muestras fuera de rango
     QMap<QString, int> suspect;     // por campo: muestras dudosas

@@ -152,7 +152,9 @@ conectados, procesos externos y la lista de avisos con **Reconocer todo**.
 Para el día del lanzamiento. Se abre desde la ventana de inicio, el menú ☰ o el menú lateral.
 
 - **Fase y T+**: *En la rampa → Ascenso → Descenso → En tierra*, deducidas de la altura recibida. El apogeo se
-  confirma cuando el cohete lleva 1 segundo cayendo; el aterrizaje, tras 8 segundos quieto.
+  confirma cuando el cohete lleva 1 segundo cayendo; el aterrizaje, tras 8 segundos quieto (24 si aún está lejos del
+  suelo). Si un apogeo o un aterrizaje resultan no serlo, se retiran y se avisa. «≈» y «o más» indican que no había
+  señal en ese momento. Para vuelos de menos de unos 40 m, baje `flight.liftoffHeightM`.
 - **Datos clave**: altura sobre la rampa, máxima, velocidades, distancia y rumbo desde la rampa, satélites. Si el
   firmware envía la trama ampliada, también batería, señal de radio, recuperación y tramas perdidas. «—» es que no
   se conoce: no se inventa ningún valor.

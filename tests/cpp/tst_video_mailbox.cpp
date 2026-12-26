@@ -111,6 +111,9 @@ private slots:
         QCOMPARE(VideoManager::parseSourceSize(
                      "[info]   Stream #0:0[0x100]: Video: h264 (Constrained Baseline) ([27][0][0][0] / 0x001B), yuv420p, 640x480, 30 tbr"),
                  QSize(640, 480));
+        QCOMPARE(VideoManager::parseSourceSize("[Parsed_showinfo_2 @ 0001] [info] n:   0 pts: 495000 fmt:yuv420p cl:left sar:1/1 s:1280x720 i:P iskey:1"),
+                 QSize(1280, 720));
+        QVERIFY(!VideoManager::parseSourceSize("[info]   Stream #0:0: Video: rawvideo (RGB[24] / 0x18424752), rgb24, 640x360 [SAR 1:1]").isValid());
         QVERIFY(!VideoManager::parseSourceSize("[info]   Stream #0:1[0x101]: Audio: aac, 48000 Hz, stereo").isValid());
         QVERIFY(!VideoManager::parseSourceSize("[info] Input #0, mpegts, from 'udp://127.0.0.1:0':").isValid());
 

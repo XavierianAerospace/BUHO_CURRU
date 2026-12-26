@@ -94,6 +94,7 @@ private:
     // columnas del enlace si la trama las trae.
     bool samplesHeaderPending_ = false;
     bool withLink_ = false;
+    qint64 linkRetryAt_ = 0;   // muestra desde la que se vuelve a intentar addLinkColumns()
 
     std::ofstream raw_;
     std::ofstream samples_;

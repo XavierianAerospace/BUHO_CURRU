@@ -99,7 +99,8 @@ solo la envía `tools/serial_simulator.py --fields 21`. Con exactamente 21 campo
 Un campo vacío o ilegible de estos cuatro queda sin dato y no descarta la trama. Cualquier trama (también las de 15 y 17)
 puede terminar en `*HHHH`: el CRC-16/CCITT-FALSE (polinomio 0x1021, inicio 0xFFFF; `123456789` → `29B1`), en
 hexadecimal, de todo lo anterior al asterisco. Si no coincide, la línea queda en `raw.log` como `crc_error`. Desde la
-primera trama con un CRC válido, las que no lo traen se rechazan igual: son tramas cortadas.
+primera trama con un CRC válido, las que no lo traen se rechazan igual: son tramas cortadas. Tras 10 seguidas sin CRC se
+entiende que habla otro transmisor y deja de exigirse.
 
 Lo primero que llega tras abrir el puerto, hasta el primer fin de línea, puede ser una trama empezada: queda en
 `raw.log` como `partial` y no se interpreta.
@@ -168,7 +169,7 @@ Ejemplo de la Etapa 1 con presión ausente (trama de 15 campos) y latitud fuera 
 | Parámetro | Valor |
 |---|---|
 | Puertos | cam1 5600, cam2 5601, cam3 5602, cam4 5603 (`Graph3DWindow.cpp:82-85`) — la documentación indica 5616 para la cuarta (COM-06) |
-| Contenedor/códec esperados | MPEG-TS con H.264 (comando de referencia: `ffmpeg -f dshow … -vcodec libx264 -preset ultrafast -tune zerolatency -b:v 2M -f mpegts udp://127.0.0.1:5600`) |
+| Contenedor/códec esperados | MPEG-TS con H.264 (comando de referencia: `ffmpeg -f dshow … -vcodec libx264 -preset ultrafast -tune zerolatency -g 30 -b:v 2M -f mpegts udp://127.0.0.1:5600`). Un fotograma clave por segundo (`-g 30`) hace que la imagen aparezca antes al conectar. Otro contenedor puede verse en vivo, pero su grabación no se puede reproducir sincronizada |
 | Bind | Modo lib: `udp://0.0.0.0:p`; modo CLI: `udp://127.0.0.1:0?localport=p` (escucha en todas las interfaces) |
 | Salida a la UI | Modo CLI: RGB24 640×360 a 30 fps con *letterbox*; modo lib: resolución nativa |
 | Timeout | CLI 3 s; lib: ninguno efectivo (COM-08, hipótesis) |

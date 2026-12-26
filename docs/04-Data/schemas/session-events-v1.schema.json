@@ -123,7 +123,9 @@
         "seq": {"$ref": "#/$defs/seq"}, "t_utc": {"$ref": "#/$defs/utc"}, "t_mono_ns": {"$ref": "#/$defs/mono"},
         "type": {"const": "flight_phase"},
         "phase": {"enum": ["liftoff", "apogee", "landing"]},
-        "t_plus_s": {"type": "number"},
+        "t_plus_s": {"type": ["number", "null"], "description": "Desde el despegue; null si no se conoce."},
+        "withdrawn": {"type": "boolean", "description": "true: aquella fase resultó no serlo y se retira."},
+        "uncertainty_s": {"type": "number", "minimum": 0, "description": "Mayor que 0: sin señal en ese momento; hora y altura aproximadas."},
         "height_m": {"type": ["number", "null"], "description": "Sobre la rampa; null si la aplicación se abrió en pleno vuelo."},
         "lat": {"type": ["number", "null"]},
         "lon": {"type": ["number", "null"]}

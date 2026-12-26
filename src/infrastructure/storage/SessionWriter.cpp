@@ -251,8 +251,11 @@ void SessionWriter::addLinkColumns()
     if (ok)
         std::filesystem::rename(std::filesystem::path(temporary.toStdWString()), std::filesystem::path(samplesPath_.toStdWString()), error);
     if (!ok || error) {
+        // Otro programa tiene el archivo abierto, o no hay disco: copiarlo entero con
+        // cada muestra atascaría la adquisición. Se reintenta más tarde.
         QFile::remove(temporary);
         withLink_ = false;
+        linkRetryAt_ = sampleCount_ + 1000;
     }
     samples_.clear();
     openStream(samples_, samplesBuf_, samplesPath_, /*append=*/true, nullptr);
@@ -264,7 +267,7 @@ void SessionWriter::writeSample(const SensorData& d)
         return;
     if (samplesHeaderPending_)
         writeSamplesHeader(d.link.any());
-    else if (!withLink_ && d.link.any())
+    else if (!withLink_ && d.link.any() && sampleCount_ >= linkRetryAt_)
         addLinkColumns();
     samples_ << TelemetryCsv::formatSample(d, withLink_);
     ++sampleCount_;

@@ -80,8 +80,8 @@ FlightView::FlightView(WindowManager* windows, QWidget* parent)
 
     auto* content = new QWidget();
     auto* body = new QVBoxLayout(content);
-    body->setContentsMargins(8, 8, 8, 8);
-    body->setSpacing(8);
+    body->setContentsMargins(8, 6, 8, 6);
+    body->setSpacing(6);
     body->addWidget(buildHero());
     body->addWidget(buildCards(), 2);
     auto* panels = new QHBoxLayout();
@@ -127,7 +127,7 @@ QWidget* FlightView::buildHero()
     auto* hero = new QFrame(this);
     hero->setProperty("role", "card");
     auto* lay = new QGridLayout(hero);
-    lay->setContentsMargins(16, 8, 16, 8);
+    lay->setContentsMargins(16, 4, 16, 4);
     m_phase = new QLabel(hero);
     m_phase->setProperty("role", "hero");
     m_phase->setAccessibleName(tr("Fase del vuelo"));
@@ -153,7 +153,7 @@ void FlightView::addCard(const QString& name, QGridLayout* grid, int row, int co
     auto* frame = new QFrame(this);
     frame->setProperty("role", "card");
     auto* lay = new QVBoxLayout(frame);
-    lay->setContentsMargins(12, 8, 12, 8);
+    lay->setContentsMargins(12, 4, 12, 4);
     lay->setSpacing(0);
     auto* title = new QLabel(name, frame);
     title->setProperty("role", "muted");
@@ -176,7 +176,7 @@ QWidget* FlightView::buildCards()
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(8);
     auto* grid = new QGridLayout();
-    grid->setSpacing(8);
+    grid->setSpacing(6);
     const QString names[] = {tr("Altura"), tr("Altura máxima"), tr("Velocidad vertical"), tr("Velocidad máxima"),
                              tr("Distancia a la rampa"), tr("Rumbo al cohete"), tr("Satélites"), tr("Caída estimada")};
     for (int i = 0; i < 8; ++i)
@@ -375,7 +375,8 @@ void FlightView::refreshCards()
 {
     const FlightState& s = m_flight->state();
     m_phase->setText(FlightMonitor::phaseName(s.phase));
-    m_clock->setText(FlightMonitor::missionTime(s.tPlusS));
+    m_clock->setText(FlightMonitor::missionTime(s));
+    m_clock->setToolTip(s.liftoffUncertaintyS > 0 ? tr("No había señal al despegar: puede fallar hasta %L1 s").arg(s.liftoffUncertaintyS, 0, 'f', 0) : QString());
     // Los cuatro pasos: los hechos con ✔, el actual en negrita.
     const QString steps[] = {tr("Rampa"), tr("Ascenso"), tr("Descenso"), tr("En tierra")};
     QStringList line;
@@ -403,6 +404,8 @@ void FlightView::refreshCards()
     for (const FlightEvent& e : m_flight->events())
         if (e.type == FlightEvent::Type::Apogee)
             setCard(tr("Altura máxima"), FlightMonitor::metres(s.maxHeight), tr("apogeo en %1").arg(FlightMonitor::missionTime(e.tPlusS)));
+    if (s.maxHeightUncertain)
+        setCard(tr("Altura máxima"), FlightMonitor::metres(s.maxHeight), tr("o más: sin señal en el apogeo"));
     setCard(tr("Velocidad vertical"), speed(s.verticalSpeed),
             !std::isfinite(s.verticalSpeed) ? QString() : s.verticalSpeed > 0.5 ? tr("subiendo") : s.verticalSpeed < -0.5 ? tr("bajando") : tr("estable"));
     setCard(tr("Velocidad máxima"), speed(s.maxVerticalSpeed),
@@ -536,6 +539,12 @@ void FlightView::refreshChecklist()
 
 void FlightView::onFlightEvent(const FlightEvent& e)
 {
+    if (e.withdrawn) {
+        m_events->clear();
+        for (const FlightEvent& valid : m_flight->events())
+            onFlightEvent(valid);
+        return;
+    }
     const QString clock = e.utcMs > 0 ? QDateTime::fromMSecsSinceEpoch(e.utcMs).toString(QStringLiteral("HH:mm:ss")) : QStringLiteral("—");
     QString line = QStringLiteral("%1  %2  %3").arg(clock, FlightMonitor::missionTime(e.tPlusS), FlightMonitor::eventName(e.type));
     if (e.type == FlightEvent::Type::Apogee)

@@ -1,6 +1,6 @@
 {
     "app": {
-        "commit": "7f7651b4f7a7",
+        "commit": "76d05c487aa5",
         "name": "BUHO_CURRU"
     },
     "counts": {
@@ -14,7 +14,7 @@
         },
         "samples": 1
     },
-    "ended_utc": "2026-12-26T06:42:24.248Z",
+    "ended_utc": "2026-12-26T07:14:50.836Z",
     "files": {
         "events": {
             "format": "buho-events",
@@ -164,12 +164,12 @@
     },
     "schema": "buho-session-manifest",
     "schema_version": 1,
-    "session_id": "afa76eb8-7fb0-4878-a436-19c5f79493a8",
+    "session_id": "b87eb9ca-1cc2-4a71-b9bd-2963efeab1ec",
     "source": {
         "baud": 115200,
         "kind": "serial",
         "port": "COM3"
     },
-    "started_utc": "2026-12-26T06:42:24.182Z",
+    "started_utc": "2026-12-26T07:14:50.771Z",
     "state": "closed"
 }

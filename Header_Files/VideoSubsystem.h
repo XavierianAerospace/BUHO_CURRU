@@ -73,7 +73,7 @@ private:
         QString playing;
         double playFrom = 0.0;
         double playRate = 0.0;    // 0: quieto
-        qint64 playedUtcMs = 0;   // la muestra con la que se lanzó
+        qint64 playedUtcMs = 0;   // la última muestra vista
         QElapsedTimer sincePlay;
     };
 

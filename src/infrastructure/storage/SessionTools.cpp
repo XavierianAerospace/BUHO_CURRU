@@ -213,7 +213,7 @@ Result reprocess(const QString& sessionDir, const QualityRules& rules, const QSt
     };
 
     DataCleaner cleaner(rules);
-    bool crcExpected = false;
+    CrcPolicy crc;
     SessionWriter writer;
     QDateTime start = parseUtc(original.value(QStringLiteral("started_utc")).toString());
     RawLine line;
@@ -237,7 +237,7 @@ Result reprocess(const QString& sessionDir, const QualityRules& rules, const QSt
         s.seq = line.seq;
         s.rxUtcMs = line.rxUtcMs;
         s.rxMonoNs = line.rxMonoNs;
-        const PipelineResult p = validateLine(line.payload, s, cleaner, &crcExpected);
+        const PipelineResult p = validateLine(line.payload, s, cleaner, &crc);
         writer.writeRaw(line.seq, line.rxUtcMs, line.rxMonoNs, parseStatusName(p.status), line.payload);
         if (p.accepted()) {
             writer.writeSample(s);

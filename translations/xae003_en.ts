@@ -630,6 +630,14 @@ TCP clients: %3</translation>
         <source>noroeste</source>
         <translation>northwest</translation>
     </message>
+    <message>
+        <source>Apogeo descartado: el cohete sigue subiendo</source>
+        <translation>Apogee withdrawn: the rocket is still climbing</translation>
+    </message>
+    <message>
+        <source>Aterrizaje descartado: el cohete sigue bajando</source>
+        <translation>Landing withdrawn: the rocket is still descending</translation>
+    </message>
 </context>
 <context>
     <name>FlightReport</name>
@@ -812,6 +820,14 @@ TCP clients: %3</translation>
     <message>
         <source>de recepción</source>
         <translation>reception time</translation>
+    </message>
+    <message>
+        <source>▲ No había señal al despegar: los tiempos son aproximados y pueden fallar hasta %L1 s.</source>
+        <translation>▲ No signal at liftoff: the times are approximate and may be off by up to %L1 s.</translation>
+    </message>
+    <message>
+        <source>▲ No había señal en el apogeo: la altura máxima real pudo ser mayor que la recibida.</source>
+        <translation>▲ No signal at apogee: the real maximum height may be greater than the one received.</translation>
     </message>
 </context>
 <context>
@@ -1137,6 +1153,14 @@ TCP clients: %3</translation>
     <message>
         <source>Google Earth (*.kml)</source>
         <translation>Google Earth (*.kml)</translation>
+    </message>
+    <message>
+        <source>No había señal al despegar: puede fallar hasta %L1 s</source>
+        <translation>No signal at liftoff: it may be off by up to %L1 s</translation>
+    </message>
+    <message>
+        <source>o más: sin señal en el apogeo</source>
+        <translation>or more: no signal at apogee</translation>
     </message>
 </context>
 <context>
@@ -2740,6 +2764,14 @@ Send it?</translation>
     <message>
         <source>Sesión reiniciada: la grabación sigue en un archivo nuevo</source>
         <translation>Session restarted: the recording continues in a new file</translation>
+    </message>
+    <message>
+        <source>No se está grabando: %1</source>
+        <translation>Not recording: %1</translation>
+    </message>
+    <message>
+        <source>Revise el espacio libre y la carpeta de datos (data.dir); la sesión se guarda aparte</source>
+        <translation>Check the free space and the data folder (data.dir); the session is saved separately</translation>
     </message>
 </context>
 <context>

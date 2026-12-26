@@ -139,6 +139,7 @@ De 105 hallazgos, 94 están resueltos en la rama con prueba o verificación; 11 
 
 ### 23. Modo vuelo, recuperación, video grabado e inglés (2026-12-26)
 
+- Vuelos de menos de unos 40 m: con los valores por defecto (`flight.liftoffHeightM`, 15 m) pueden no detectarse.
 - Todo el modo vuelo con un vuelo real: los umbrales vienen de vuelos calculados, no de sesiones de vuelo.
 - La trama ampliada y las órdenes (ICD §2.3 y §2.4) con el equipo de aviónica: hoy solo las habla el simulador.
 - La vista del celular con teléfonos reales en la red del lanzamiento, y la voz con el ruido del campo.

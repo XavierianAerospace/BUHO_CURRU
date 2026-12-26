@@ -228,7 +228,7 @@ void AcquisitionWorker::processRawData(const QByteArray& line) {
     }
     // 1. Parser estricto y 2. calidad: marca inválidos y dudosos sin cambiar
     // ningún valor (DAT-01/04/05/06). El reproceso de raw.log usa la misma función.
-    const PipelineResult result = validateLine(payload, sample, cleaner, &m_crcExpected);
+    const PipelineResult result = validateLine(payload, sample, cleaner, &m_crc);
     m_session.writeRaw(sample.seq, sample.rxUtcMs, sample.rxMonoNs, parseStatusName(result.status), payload);
     if (!result.accepted()) {
         // Línea vacía, incompleta o ilegible: queda en raw.log, nunca como datos en cero (DAT-08).
@@ -290,7 +290,7 @@ void AcquisitionWorker::clearData() {
     stopReplay(false);
     m_history.clear();
     cleaner.reset();
-    m_crcExpected = false;
+    m_crc = CrcPolicy();
     m_seq = 0;
     // Sin registro en ceros (DAT-10): el reinicio se comunica a las vistas con
     // sessionCleared, que les llega después de cualquier muestra anterior.

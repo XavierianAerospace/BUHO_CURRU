@@ -6,6 +6,7 @@
 #include <QImage>
 #include <QSize>
 #include <QFile>
+#include <QElapsedTimer>
 #include <QMutex>
 #include <atomic>
 
@@ -41,6 +42,7 @@ public:
     // true si la línea (con el nivel delante, «[warning] …») es un aviso o un
     // error de ffmpeg, lo único que va al registro.
     static bool isProblemLine(const QString& ffmpegLine);
+    static double streamClockS(const QByteArray& datagram);
 
     // Grabación (video.record): guarda lo que llega de la cámara, tal cual y sin
     // recodificar, en <base>.ts (<base>_2.ts... si la señal se corta). Vacío: deja de
@@ -91,6 +93,8 @@ private:
     QFile m_recording;          // hilo de video
     QString m_recordingBase;
     bool m_recordFailed = false;
+    double m_streamClockS = -1.0;   // último reloj del emisor y cuándo llegó
+    QElapsedTimer m_sinceStreamClock;
     quint16 m_port;
     QString m_ffmpegPath;
     QString m_bind = QStringLiteral("127.0.0.1");

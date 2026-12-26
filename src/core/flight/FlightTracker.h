@@ -23,7 +23,8 @@
 //   Descent  desde el apogeo hasta el aterrizaje
 //   Landed   sin movimiento vertical sostenido después del descenso
 //
-// Las fases solo avanzan (salvo un «apogeo» que resulta no serlo); un vuelo nuevo empieza con reset() («Reiniciar»).
+// Las fases solo avanzan, salvo un apogeo o un aterrizaje que resultan no serlo: el evento
+// se retira y se avisa. Un vuelo nuevo empieza con reset() («Reiniciar»).
 enum class FlightPhase { Unknown = 0, Pad, Ascent, Descent, Landed };
 
 // Umbrales (AppConfig: flight.*).
@@ -43,9 +44,11 @@ struct FlightState {
     FlightPhase phase = FlightPhase::Unknown;
     double nowS = kNaN;             // reloj de la última muestra (s)
     double liftoffS = kNaN;         // reloj del despegue
+    double liftoffUncertaintyS = 0.0;   // >0: no había señal al despegar; la hora puede fallar esto
     double tPlusS = kNaN;           // tiempo desde el despegue
     double height = kNaN;           // m sobre la rampa
     double maxHeight = kNaN;        // m sobre la rampa (desde la rampa)
+    bool maxHeightUncertain = false;    // sin señal en el máximo: el real pudo ser mayor
     double verticalSpeed = kNaN;    // m/s, positiva hacia arriba
     double maxVerticalSpeed = kNaN; // m/s, en el ascenso
     double maxDescentSpeed = kNaN;  // m/s, positiva hacia abajo
@@ -72,8 +75,10 @@ struct FlightEvent {
     enum class Type { Liftoff, Apogee, Landing };
     Type type = Type::Liftoff;
     double atS = 0.0;               // reloj de la muestra
-    double tPlusS = 0.0;
+    double tPlusS = FlightState::kNaN;  // NaN: no se conoce el despegue
     double height = 0.0;            // m sobre la rampa
+    double uncertaintyS = 0.0;      // >0: sin señal en ese momento (hora y altura aproximadas)
+    bool withdrawn = false;         // devuelto por update(): aquel evento resultó no serlo
     int64_t utcMs = 0;
     bool positionKnown = false;
     GeoMath::Point position;
@@ -86,7 +91,7 @@ public:
     void setRules(const FlightRules& rules) { m_rules = rules; }
     const FlightRules& rules() const { return m_rules; }
 
-    // Procesa una muestra; devuelve los eventos que confirma (casi siempre, ninguno).
+    // Procesa una muestra; devuelve los eventos que confirma o retira (casi siempre, ninguno).
     std::vector<FlightEvent> update(const SensorData& sample);
     void reset();
 
@@ -103,14 +108,21 @@ public:
     double tiltDeg(const SensorData& sample) const;
 
 private:
-    struct Height { double t; double altitude; int64_t utcMs; };
+    struct Height { double t; double altitude; int64_t utcMs; double gap; std::size_t source; };   // gap: desde la llegada anterior;
+                                             // source: cuántas muestras atrás se midió esa altura
     struct Fix { double t; GeoMath::Point point; };
 
     void updatePosition(const SensorData& sample, double t);
     void updateHeight(const SensorData& sample, double t);
     void settle(const SensorData& sample, double altitude, double t, double dt);
-    double slope(double seconds, bool* uneven = nullptr) const;
-    bool steady(double seconds, double limitMps) const;
+    double slope(double seconds) const;
+    bool steady(double seconds, double limitMps, double sinceS) const;
+    void spreadBurst();
+    double period() const;
+    bool longGap(double t) const;
+    FlightEvent liftoff(double verticalSpeed);
+    void confirm(const FlightEvent& event);
+    void withdraw(FlightEvent::Type type);
     double peakAltitude(double* atS) const;
     FlightEvent makeEvent(FlightEvent::Type type, double t, double height, int64_t utcMs) const;
 
@@ -131,6 +143,18 @@ private:
     double m_fallingSince = FlightState::kNaN;   // ...y desde cuándo
     bool m_moving = false;           // sin fase aún, pero ya en movimiento
     double m_movingSince = FlightState::kNaN;
+    std::vector<FlightEvent> m_new;  // confirmados o retirados con esta muestra
+    double m_lastArrivalS = FlightState::kNaN;
+    double m_periodTime = 0.0, m_periodCount = 0.0;
+    double m_gapS = 0.0;             // último corte: duración y final
+    double m_gapEndS = FlightState::kNaN;
+    bool m_away = false;             // en la rampa, pero tras un corte ya no a su altura
+    double m_awaySince = FlightState::kNaN;
+    double m_lastPadS = FlightState::kNaN;   // última muestra a la altura de la rampa
+    int64_t m_lastPadUtcMs = 0;
+    double m_descentS = FlightState::kNaN;   // confirmación de la caída
+    double m_confirmedPeak = 0.0;            // y el máximo de entonces
+    double m_landedS = 0.0, m_landedAltitude = 0.0;
 };
 
 #endif // BUHO_CORE_FLIGHT_FLIGHTTRACKER_H

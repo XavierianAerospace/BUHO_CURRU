@@ -219,7 +219,7 @@ private slots:
     void truncatedFrameIsRejectedOnceCrcIsSeen()
     {
         DataCleaner cleaner;
-        bool crc = false;
+        CrcPolicy crc;
         SensorData s;
         const QByteArray good = frame(723.69);
         const QByteArray cut = good.left(good.indexOf("723.69") + 1);   // «...,90,7»
@@ -228,6 +228,11 @@ private slots:
         s = SensorData();
         QCOMPARE(validateLine(cut, s, cleaner, &crc).status, ParseStatus::ChecksumError);
         QVERIFY(std::isnan(s.AltDiff));                                 // y no deja nada en la muestra
+        // Otro transmisor, sin CRC: tras unas cuantas seguidas deja de exigirse.
+        int rejected = 0;
+        while (!validateLine(cut, s, cleaner, &crc).accepted() && rejected < 100)
+            ++rejected;
+        QCOMPARE(rejected, CrcPolicy::kMaxMissing - 2);
     }
 
     // La trama ampliada que empieza tarde no pierde sus columnas.
@@ -783,10 +788,53 @@ private slots:
     {
         const QStringList live = VideoManager::ffmpegArguments({});
         QVERIFY(live.contains("pipe:0") && live.last() == "pipe:1");
+        QVERIFY(!live.contains("nobuffer"));   // tiraba el primer fotograma clave
         const QStringList play = VideoManager::ffmpegArguments({"b.ts", 12.5, 2.0, false});
         QVERIFY(!play.contains("pipe:0"));
         QCOMPARE(play[play.indexOf("-ss") + 1], QString("12.500"));
         QCOMPARE(play[play.indexOf("-readrate") + 1], QString("2.00"));
+    }
+
+    // La cámara se reinicia mientras se graba: su reloj vuelve a cero, y el resto va a
+    // otro archivo con su propia hora de inicio.
+    void cameraRestartSplitsTheRecording()
+    {
+        const auto packet = [](double clock) {
+            QByteArray p(188, char(0xFF));
+            const quint64 pcr = quint64(clock * 90000);
+            const uchar head[] = {0x47, 0x01, 0x00, 0x30, 7, 0x10, uchar(pcr >> 25), uchar(pcr >> 17), uchar(pcr >> 9), uchar(pcr >> 1),
+                                  uchar(pcr << 7), 0};
+            return QByteArray(reinterpret_cast<const char*>(head), int(sizeof head)) + p.mid(int(sizeof head));
+        };
+        QVERIFY(std::fabs(VideoManager::streamClockS(packet(50.25)) - 50.25) < 1e-4);
+        QCOMPARE(VideoManager::streamClockS(QByteArray(1316, 'x')), -1.0);
+        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        if (ffmpeg.isEmpty())
+            QSKIP("ffmpeg no está instalado");
+        Workspace ws;
+        QVERIFY(QDir().mkpath(ws.path("rec")));
+        QUdpSocket probe;
+        QVERIFY(probe.bind(QHostAddress::LocalHost, 0));
+        const quint16 port = probe.localPort();
+        probe.close();
+        VideoSubsystem video;
+        video.setFfmpegPath(ffmpeg);
+        video.start(1, port);
+        video.startRecording(ws.path("rec/rec_B.csv"));
+        QUdpSocket camera;
+        const auto count = [&] { return QDir(ws.path("rec")).entryList({"rec_B_cam1*.ts"}).size(); };
+        double clock = 50;
+        const auto send = [&] { camera.writeDatagram(packet(clock += 0.02), QHostAddress::LocalHost, port); QTest::qWait(20); };
+        for (int i = 0; i < 300 && count() == 0; ++i) send();
+        for (int i = 0; i < 25; ++i) send();
+        QCOMPARE(count(), 1);
+        clock = 0;
+        for (int i = 0; i < 100 && count() == 1; ++i) send();
+        QCOMPARE(count(), 2);
+        for (int i = 0; i < 25; ++i) send();
+        QCOMPARE(count(), 2);
+        video.stopRecording();
+        video.stopAll();
     }
 
     // Con ffmpeg de verdad (si está instalado): se graba lo que llega por UDP y se

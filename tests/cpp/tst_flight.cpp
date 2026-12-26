@@ -340,6 +340,171 @@ private slots:
         QVERIFY(radiusFresh > 0 && radiusStale > radiusFresh);
     }
 
+    // Segunda revisión (2026-12-26)
+
+    // Dos etapas: la segunda enciende después de confirmarse el apogeo de la primera.
+    void secondStageWithdrawsTheApogee()
+    {
+        const auto height = [](double t) {   // apogeo a 100 m, cae 3,5 s, sube a 300 y baja
+            t -= 5;
+            if (t < 0) return 0.0;
+            if (t < 5) return 100 - 4 * (5 - t) * (5 - t);
+            if (t < 8.5) return 100 - 4 * (t - 5) * (t - 5);
+            if (t < 13.5) return 51 + 49.8 * (t - 8.5);
+            return std::max(0.0, 300 - 8 * (t - 13.5));
+        };
+        FlightTracker tracker;
+        QStringList seen;
+        for (int i = 0; i < 700; ++i)
+            for (const FlightEvent& e : tracker.update(at(i / 10.0, height(i / 10.0))))
+                seen << QStringList{"despegue", "apogeo", "aterrizaje"}[int(e.type)] + (e.withdrawn ? " retirado" : "");
+        QVERIFY2(seen == (QStringList{"despegue", "apogeo", "apogeo retirado", "apogeo", "aterrizaje"}), qPrintable(seen.join(", ")));
+        QCOMPARE(tracker.events().size(), std::size_t(3));
+        QVERIFY(std::fabs(tracker.events()[1].height - 300) < 10);   // pico en punta: la mediana de 1 s lo recorta
+    }
+
+    // La señal se corta al despegar. Vuelve subiendo: hora aproximada, y se dice.
+    // Vuelve cayendo: sin horas inventadas y sin mover la rampa detrás del cohete.
+    void signalLostAtLiftoff_data()
+    {
+        QTest::addColumn<double>("until");
+        QTest::addColumn<int>("events");
+        QTest::newRow("vuelve subiendo") << 15.0 << 3;
+        QTest::newRow("vuelve cayendo") << 26.0 << 1;
+    }
+    void signalLostAtLiftoff()
+    {
+        QFETCH(double, until);
+        QFETCH(int, events);
+        FlightTracker tracker;
+        for (int i = 0; i / 5.0 < Profile::landS() + 15; ++i) {
+            const double t = i / 5.0;
+            if (t > 8 && t < until)
+                continue;
+            const GeoMath::Point p = Profile::position(t);
+            tracker.update(at(t, Profile::height(t), p.latitude, p.longitude));
+        }
+        const FlightState& s = tracker.state();
+        QCOMPARE(s.phase, FlightPhase::Landed);
+        QCOMPARE(int(tracker.events().size()), events);
+        QVERIFY(std::fabs(s.distance - 5 * Profile::apogee() / 8) < 5);
+        if (events == 3) {
+            QVERIFY(std::fabs(s.liftoffS - 10) < 2.5);
+            QVERIFY(s.liftoffUncertaintyS > 6 && s.liftoffUncertaintyS < 8);
+            QVERIFY(!s.maxHeightUncertain);
+        } else {
+            QVERIFY(std::isnan(s.liftoffS) && std::isnan(tracker.events()[0].tPlusS));
+            QVERIFY(s.maxHeightUncertain && s.maxHeight > 400);
+        }
+    }
+
+    // Se corta subiendo y vuelve con el cohete ya en tierra, con altímetro de 1 m.
+    void signalBackOnTheGround()
+    {
+        FlightTracker tracker;
+        for (int i = 0; i / 5.0 < Profile::landS() + 40; ++i) {
+            const double t = i / 5.0;
+            if (t > 15 && t < Profile::landS() + 3)
+                continue;
+            tracker.update(at(t, std::round(Profile::height(t))));
+        }
+        QCOMPARE(tracker.state().phase, FlightPhase::Landed);
+        QCOMPARE(tracker.events().size(), std::size_t(3));
+        QVERIFY(tracker.state().maxHeightUncertain && tracker.events()[1].uncertaintyS > 30);
+    }
+
+    // El USB entrega en bloques de 16 ms, o la radio retiene un segundo entero: las
+    // velocidades son las del vuelo, no las de la entrega.
+    void deliveryDoesNotChangeTheSpeed_data()
+    {
+        QTest::addColumn<double>("hz");
+        QTest::addColumn<double>("block");
+        for (double hz : {50.0, 100.0, 200.0})
+            QTest::newRow(qPrintable(QString("USB a %1 Hz").arg(hz))) << hz << 0.016;
+        for (double hz : {5.0, 10.0, 20.0})
+            QTest::newRow(qPrintable(QString("radio a %1 Hz").arg(hz))) << hz << 1.0;
+    }
+    void deliveryDoesNotChangeTheSpeed()
+    {
+        QFETCH(double, hz);
+        QFETCH(double, block);
+        FlightTracker tracker;
+        double fastest = 0;
+        for (int i = 0; i / hz < Profile::landS() + 15; ++i) {
+            const double t = i / hz, arrival = std::ceil(t / block) * block + (i % 64) * 1e-6;
+            tracker.update(at(arrival, Profile::height(t)));
+            if (tracker.state().phase == FlightPhase::Descent && t > 25)
+                fastest = std::max(fastest, -tracker.state().verticalSpeed);
+        }
+        QCOMPARE(tracker.state().phase, FlightPhase::Landed);
+        const double top = tracker.state().maxVerticalSpeed;
+        QVERIFY2(top > 85 && top < 115, qPrintable(QString::number(top)));
+        QVERIFY2(fastest < 16, qPrintable(QString::number(fastest)));
+    }
+
+    // Una trama perdida en el descenso no parece un tirón de velocidad.
+    void aLostFrameDoesNotChangeTheSpeed()
+    {
+        FlightTracker tracker;
+        for (int i = 0; i / 5.0 < Profile::landS() - 1; ++i) {
+            const double t = i / 5.0;
+            if (i % 11 == 3)
+                continue;
+            tracker.update(at(t, Profile::height(t)));
+            if (t > 25)
+                QVERIFY2(std::fabs(tracker.state().verticalSpeed + 8) < 0.2, qPrintable(QString::number(tracker.state().verticalSpeed)));
+        }
+    }
+
+    // Un paracaídas muy grande: el apogeo no es un aterrizaje.
+    void slowDescentIsNotALanding_data()
+    {
+        QTest::addColumn<double>("rate");
+        for (double rate : {1.5, 2.0, 3.0})
+            QTest::newRow(qPrintable(QString::number(rate))) << rate;
+    }
+    void slowDescentIsNotALanding()
+    {
+        QFETCH(double, rate);
+        QRandomGenerator rng(3);
+        FlightTracker tracker;
+        const double up = std::sqrt(2 * 300 / Profile::g), land = 10 + up + 300 / rate;
+        for (int i = 0; i / 5.0 < land + 15; ++i) {
+            const double t = i / 5.0 - 10;
+            const double h = t < 0 ? 0 : t < up ? 300 - Profile::g * (up - t) * (up - t) / 2 : std::max(0.0, 300 - rate * (t - up));
+            tracker.update(at(i / 5.0, h + 0.6 * rng.generateDouble() - 0.3));
+            QVERIFY2(tracker.state().phase != FlightPhase::Landed || i / 5.0 > land - 4, qPrintable(QString::number(i / 5.0)));
+        }
+        QCOMPARE(tracker.state().phase, FlightPhase::Landed);
+    }
+
+    // Quieto en una térmica el tiempo suficiente para darlo por aterrizado: al seguir
+    // bajando se retira, y cuenta el de verdad.
+    void falseLandingIsWithdrawn()
+    {
+        FlightTracker tracker;
+        int withdrawn = 0;
+        for (int i = 0; i / 5.0 < 150; ++i) {
+            const double t = i / 5.0;
+            const double h = t < 21 ? Profile::height(t) : t < 51 ? Profile::height(21) : std::max(0.0, Profile::height(21) - 8 * (t - 51));
+            for (const FlightEvent& e : tracker.update(at(t, h)))
+                withdrawn += e.withdrawn;
+        }
+        QCOMPARE(withdrawn, 1);
+        QCOMPARE(tracker.state().phase, FlightPhase::Landed);
+        QCOMPARE(tracker.events().size(), std::size_t(3));
+        QVERIFY(std::fabs(tracker.events()[2].height) < 1);
+    }
+
+    void truncatedCounterIsNotARestart()
+    {
+        PacketCounter c;
+        double t = 0;
+        for (int64_t p = 2900; p < 3200; ++p)
+            c.add(p == 3000 ? 300 : p, t += 0.1);
+        QCOMPARE(c.lost, int64_t(1));   // la dañada cuenta como una
+    }
+
     void packetCounterIgnoresCorruptJumps()
     {
         PacketCounter c;

@@ -114,7 +114,7 @@ FlightAnalysis analyze(const QString& path, const FlightRules& rules)
         p.temperature = s.numeric(SensorField::Temperature);
         p.pitch = s.numeric(SensorField::Pitch);
         p.roll = s.numeric(SensorField::Roll);
-        p.positionKnown = st.positionKnown && st.positionS == clock;
+        p.positionKnown = st.positionKnown && st.positionS == st.nowS;   // de esta muestra
         p.position = st.position;
         out.points.push_back(p);
     }
@@ -127,7 +127,7 @@ FlightAnalysis analyze(const QString& path, const FlightRules& rules)
     out.state = tracker.state();
     out.events = tracker.events();
     out.durationS = last - first;
-    const double zero = out.flew() ? out.state.liftoffS : first;
+    const double zero = out.zeroS = out.flew() ? out.state.liftoffS : first;
     const double pad = std::isfinite(out.state.padAltitude) ? out.state.padAltitude : 0.0;
     for (FlightAnalysis::Point& p : out.points) {
         p.t -= zero;
@@ -205,7 +205,8 @@ bool writeKml(const FlightAnalysis& f, const QString& outFile, QString* error)
             continue;
         const QString name = e.type == FlightEvent::Type::Liftoff ? text("Despegue")
                              : e.type == FlightEvent::Type::Apogee ? text("Apogeo") : text("Aterrizaje");
-        pin(name, QStringLiteral("T+ %1 s · %2 m").arg(e.tPlusS, 0, 'f', 1).arg(e.height, 0, 'f', 1), e.position, e.height);
+        const QString height = QStringLiteral("%1 m").arg(e.height, 0, 'f', 1);
+        pin(name, std::isfinite(e.tPlusS) ? QStringLiteral("T+ %1 s · ").arg(e.tPlusS, 0, 'f', 1) + height : height, e.position, e.height);
     }
     if (f.state.phase != FlightPhase::Landed)
         pin(text("Última posición"), QStringLiteral("%1, %2").arg(track.last()->position.latitude, 0, 'f', 7)
@@ -309,7 +310,7 @@ FlightAnalysis readOpenRocket(const QString& path)
     }
     FlightEvent e;
     e.type = FlightEvent::Type::Apogee;
-    e.tPlusS = apogee;
+    e.atS = e.tPlusS = apogee;
     e.height = out.state.maxHeight;
     out.events.push_back(e);
     out.durationS = out.points.last().t - out.points.first().t;

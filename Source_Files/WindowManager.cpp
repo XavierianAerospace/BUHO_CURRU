@@ -160,7 +160,8 @@ void WindowManager::setSensorManager(SensorManager* manager) {
             if (m_recording) {
                 detenerGrabacion();
                 iniciarGrabacion();
-                m_notifications->post(Theme::Level::Ok, tr("Grabación"), tr("Sesión reiniciada: la grabación sigue en un archivo nuevo"));
+                if (m_recording)   // si no se pudo, iniciarGrabacion() ya avisó
+                    m_notifications->post(Theme::Level::Ok, tr("Grabación"), tr("Sesión reiniciada: la grabación sigue en un archivo nuevo"));
             }
             m_invalidRun.fill(0);
             emit dataResetRequested();
@@ -303,7 +304,7 @@ QJsonObject WindowManager::mobileState() const {
     const bool ok = m_modoArchivo || (age >= 0 && age < 3);
     return QJsonObject{
         {"phase", FlightMonitor::phaseName(s.phase)},
-        {"clock", FlightMonitor::missionTime(s.tPlusS)},
+        {"clock", FlightMonitor::missionTime(s)},
         {"link", m_modoArchivo ? tr("Reproducción de un archivo") : age < 0 ? tr("Sin telemetría")
                                                                               : tr("Última trama hace %1 s").arg(age, 0, 'f', 0)},
         {"linkOk", ok},
@@ -370,6 +371,8 @@ void WindowManager::iniciarGrabacion() {
     QString error;
     if (!m_recordingWriter.openRecording(QDateTime::currentDateTimeUtc(), &error)) {
         qWarning() << "WindowManager: no se pudo iniciar la grabación:" << error;
+        m_notifications->post(Theme::Level::Crit, tr("Grabación"), tr("No se está grabando: %1").arg(error),
+                              tr("Revise el espacio libre y la carpeta de datos (data.dir); la sesión se guarda aparte"));
         return;
     }
     if (m_video && m_config->recordVideo())

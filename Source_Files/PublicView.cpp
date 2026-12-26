@@ -71,7 +71,7 @@ void PublicView::paintEvent(QPaintEvent*)
     const double w = width() - 2 * m;
     p.drawPixmap(QRectF(m, m, 13 * u, 13 * u), m_logo, m_logo.rect());
     text(QRectF(m + 16 * u, m, w / 2, 13 * u), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("XAE_003"), 7, ink, true);
-    text(QRectF(m + w / 2, m, w / 2, 13 * u), Qt::AlignRight | Qt::AlignVCenter, FlightMonitor::missionTime(s.tPlusS), 11, ink, true);
+    text(QRectF(m + w / 2, m, w / 2, 13 * u), Qt::AlignRight | Qt::AlignVCenter, FlightMonitor::missionTime(s), 11, ink, true);
 
     text(QRectF(m, 22 * u, w, 12 * u), Qt::AlignLeft | Qt::AlignVCenter, FlightMonitor::phaseName(s.phase), 9, accent, true);
     const auto metric = [&](double x, const QString& title, const QString& value) {

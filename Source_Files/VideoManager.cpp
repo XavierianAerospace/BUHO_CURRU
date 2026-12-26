@@ -108,7 +108,13 @@ QString VideoManager::cliInputUrl(const QString& bind, quint16 port) {
 }
 
 QSize VideoManager::parseSourceSize(const QString& line) {
-    if (!line.contains(QStringLiteral("Stream #")) || !line.contains(QStringLiteral("Video:")))
+    // Al entrar a mitad de la señal ffmpeg aún no sabe el tamaño; lo dice showinfo con
+    // el primer fotograma. La línea «rawvideo» es la salida, siempre de 640×360.
+    static const QRegularExpression shown(QStringLiteral("showinfo.*\\bs:(\\d{2,5})x(\\d{2,5})\\b"));
+    const QRegularExpressionMatch frame = shown.match(line);
+    if (frame.hasMatch())
+        return QSize(frame.captured(1).toInt(), frame.captured(2).toInt());
+    if (!line.contains(QStringLiteral("Stream #")) || !line.contains(QStringLiteral("Video:")) || line.contains(QStringLiteral("rawvideo")))
         return QSize();
     static const QRegularExpression size(QStringLiteral("(?<![0-9A-Za-z])(\\d{2,5})x(\\d{2,5})(?![0-9A-Za-z])"));
     const QRegularExpressionMatch m = size.match(line.mid(line.indexOf(QStringLiteral("Video:"))));
@@ -207,8 +213,9 @@ QStringList VideoManager::ffmpegArguments(const Playback& playback) {
     QStringList args{"-hide_banner", "-loglevel", "level+info", "-nostats"};
     if (playback.file.isEmpty()) {
         // La cámara llega por la entrada estándar (la recibe VideoManager). Sin estos
-        // límites ffmpeg analiza 5 s de video antes de dar la primera imagen.
-        args << "-fflags" << "nobuffer" << "-analyzeduration" << "1000000" << "-probesize" << "1000000" << "-i" << "pipe:0";
+        // límites ffmpeg analiza 5 s de video antes de dar la primera imagen. (Con
+        // «-fflags nobuffer» tiraba lo analizado, con el primer fotograma clave.)
+        args << "-analyzeduration" << "1000000" << "-probesize" << "1000000" << "-i" << "pipe:0";
     } else {
         args << "-readrate" << QString::number(playback.rate, 'f', 2)
              << "-ss" << QString::number(playback.offsetS, 'f', 3) << "-i" << playback.file;
@@ -217,10 +224,20 @@ QStringList VideoManager::ffmpegArguments(const Playback& playback) {
     const QString fps = playback.file.isEmpty() ? QStringLiteral("fps=30")
                                                 : QStringLiteral("fps=%1").arg(30.0 / std::max(0.1, playback.rate), 0, 'f', 3);
     args << "-map" << "0:v:0" << "-an" << "-sn" << "-dn"
-         << "-vf" << fps + QStringLiteral(",scale=640:360:force_original_aspect_ratio=decrease,"
+         << "-vf" << QStringLiteral("split[a][b];[a]select=eq(n\\,0),showinfo,nullsink;[b]") + fps + QStringLiteral(",scale=640:360:force_original_aspect_ratio=decrease,"
                                           "pad=640:360:(ow-iw)/2:(oh-ih)/2,setsar=1")
          << "-pix_fmt" << "rgb24" << "-f" << "rawvideo" << "pipe:1";
     return args;
+}
+
+// Reloj del emisor (PCR de MPEG-TS, en segundos) si el datagrama lo trae; si no, -1.
+double VideoManager::streamClockS(const QByteArray& packet) {
+    for (qsizetype i = 0; i + 188 <= packet.size() && packet[i] == '\x47'; i += 188) {
+        const auto byte = [&](qsizetype n) { return quint64(quint8(packet[i + n])); };
+        if ((byte(3) & 0x20) && byte(4) >= 7 && (byte(5) & 0x10))
+            return double(byte(6) << 25 | byte(7) << 17 | byte(8) << 9 | byte(9) << 1 | byte(10) >> 7) / 90000.0;
+    }
+    return -1.0;
 }
 
 // Escribe lo recibido en el archivo de grabación pedido, desde el primer paquete:
@@ -232,6 +249,18 @@ void VideoManager::record(const QByteArray& packet, const QString& base) {
     }
     if (base.isEmpty())
         return;
+    // La cámara se reinició: su reloj volvió atrás o saltó. En un mismo archivo no se
+    // podría buscar después el instante de cada dato.
+    const double clock = streamClockS(packet);
+    if (clock >= 0) {
+        if (m_recording.isOpen() && m_streamClockS >= 0) {
+            const double advance = clock - m_streamClockS;
+            if (advance < -0.5 || advance > double(m_sinceStreamClock.elapsed()) / 1000.0 + 2.0)
+                m_recording.close();
+        }
+        m_streamClockS = clock;
+        m_sinceStreamClock.start();
+    }
     if (!m_recording.isOpen()) {
         QString file = base + QStringLiteral(".ts");
         for (int part = 2; QFileInfo::exists(file); ++part)
@@ -242,6 +271,11 @@ void VideoManager::record(const QByteArray& packet, const QString& base) {
             m_recordingBase = QString();   // se vuelve a intentar con el próximo paquete
             return;
         }
+        if (clock < 0)
+            m_streamClockS = -1;   // el reloj del archivo anterior no sirve de referencia
+        if (!packet.startsWith('\x47'))
+            qWarning().noquote() << QStringLiteral("Video: la cámara del puerto %1 no envía MPEG-TS; la grabación no se podrá "
+                                                   "reproducir sincronizada").arg(m_port);
         emit recordingStarted(file, QDateTime::currentMSecsSinceEpoch());
     }
     if (m_recording.write(packet) != packet.size() && !m_recordFailed) {

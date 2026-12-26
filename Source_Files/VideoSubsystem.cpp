@@ -194,12 +194,13 @@ int VideoSubsystem::syncPlayback(qint64 utcMs, double speed, bool paused) {
         const double expected = vc->playFrom + (vc->sincePlay.isValid() ? double(vc->sincePlay.elapsed()) / 1000.0 : 0.0) * vc->playRate;
         const bool same = vc->playing == best->file && vc->playRate == speed;
         // Los datos no avanzan (hueco en la telemetría): el video sigue por su cuenta.
-        if (same && (utcMs == vc->playedUtcMs || std::fabs(expected - at) < 1.0 + 0.5 * speed))
+        const bool stalled = utcMs == vc->playedUtcMs;
+        vc->playedUtcMs = utcMs;
+        if (same && (stalled || std::fabs(expected - at) < 1.0 + 0.5 * speed))
             continue;
         vc->playing = best->file;
         vc->playFrom = at;
         vc->playRate = speed;
-        vc->playedUtcMs = utcMs;
         vc->sincePlay.start();
         vc->manager->setPlayback({best->file, at, speed, false});
         emit playbackChanged(it.key(), true, false);
