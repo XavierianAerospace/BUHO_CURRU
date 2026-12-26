@@ -1,5 +1,6 @@
 #include "ChartPanel.h"
 
+#include <QFontMetricsF>
 #include <QGraphicsEllipseItem>
 #include <QGraphicsSimpleTextItem>
 #include <QKeyEvent>
@@ -76,8 +77,8 @@ void ChartPanel::buildChart()
 
     m_axisX = new QValueAxis();
     m_axisY = new QValueAxis();
-    m_axisX->setTitleText(tr("Tiempo (s)"));
-    m_axisY->setTitleText(DashboardViewModel::axisTitle(m_spec));
+    m_axisX->setTitleText(axisTitle(Qt::Horizontal));
+    m_axisY->setTitleText(axisTitle(Qt::Vertical));
     for (QValueAxis* axis : {m_axisX, m_axisY})
         axis->setRange(0, 1);
     m_chart->addAxis(m_axisX, Qt::AlignBottom);
@@ -98,7 +99,14 @@ void ChartPanel::buildChart()
     m_badge->setFont(f);
     m_badge->setZValue(10);
     m_badge->hide();
-    connect(m_chart, &QChart::plotAreaChanged, this, [this](const QRectF&) { updateBadge(); });
+    connect(m_chart, &QChart::plotAreaChanged, this, [this](const QRectF& plot) {
+        updateBadge();
+        // Fuera del cálculo de la disposición, que es quien emite esta señal.
+        if (plot.size() != m_fittedPlot && !m_fitQueued) {
+            m_fitQueued = true;
+            QMetaObject::invokeMethod(this, [this] { m_fitQueued = false; fitAxisTitles(m_chart->plotArea().size()); }, Qt::QueuedConnection);
+        }
+    });
 }
 
 void ChartPanel::applyTheme(Theme::Mode mode)
@@ -150,8 +158,40 @@ void ChartPanel::keyPressEvent(QKeyEvent* event)
     HoverChartView::keyPressEvent(event);
 }
 
+QString ChartPanel::axisTitle(Qt::Orientation orientation) const
+{
+    return orientation == Qt::Horizontal ? tr("Tiempo (s)") : DashboardViewModel::axisTitle(m_spec);
+}
+
+// Qt Charts recorta un título que no cabe letra por letra, con un documento de texto
+// en cada intento, y lo repite en cada cambio de eje: 47 ms por refresco en vez de 3
+// (medido), con diez gráficas. Se le da uno que quepa (el completo, la unidad o
+// ninguno), una vez por cambio de tamaño.
+void ChartPanel::fitAxisTitles(const QSizeF& plot)
+{
+    m_fittedPlot = plot;
+    constexpr double margin = 12;   // el de QTextDocument, a los dos lados
+    const auto fit = [&](QValueAxis* axis, Qt::Orientation orientation, const QString& unit, double room) {
+        const QFontMetricsF metrics(axis->titleFont());
+        const auto fits = [&](const QString& t) { return !t.isEmpty() && metrics.horizontalAdvance(t) + margin <= room; };
+        QString text = axisTitle(orientation);
+        if (!fits(text))
+            text = unit;
+        const bool visible = fits(text);
+        if (axis->isTitleVisible() != visible)
+            axis->setTitleVisible(visible);
+        if (visible && axis->titleText() != text)
+            axis->setTitleText(text);
+    };
+    fit(m_axisX, Qt::Horizontal, QStringLiteral("s"), plot.width());
+    fit(m_axisY, Qt::Vertical, m_spec.unit, plot.height());
+}
+
 void ChartPanel::resizeEvent(QResizeEvent* event)
 {
+    // Antes de que Qt Charts se recoloque: lo que cambia la ventana, cambia la gráfica.
+    if (event->oldSize().isValid())
+        fitAxisTitles(m_chart->plotArea().size() + QSizeF(event->size() - event->oldSize()));
     HoverChartView::resizeEvent(event);
     updateBadge();
 }

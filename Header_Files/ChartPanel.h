@@ -55,6 +55,8 @@ public:
 
     QLineSeries* series() const { return m_series; }
     const ChartSpec& spec() const { return m_spec; }
+    // Título completo de un eje, aunque en pantalla se vea solo la unidad o nada.
+    QString axisTitle(Qt::Orientation orientation) const;
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
@@ -63,6 +65,7 @@ protected:
 private:
     void buildChart();
     void updateBadge();
+    void fitAxisTitles(const QSizeF& plot);
     void onHover(QPointF chartPos, bool inside);
     void drawOverlay();
     void clearOverlay();
@@ -86,6 +89,8 @@ private:
     int m_lastWindowSeconds = 0;
     SeriesBuffer m_buffer;
     bool m_dirty = false;
+    QSizeF m_fittedPlot;           // área para la que se ajustaron los títulos
+    bool m_fitQueued = false;
     bool m_settingRange = false;   // el cambio de ejes lo hace refresh(), no el usuario
     bool m_refreshQueued = false;  // arrastre o zoom: un refresco encolado basta
     int m_pendingAlert = 0;

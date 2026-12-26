@@ -22,6 +22,7 @@
 #include "WindowManager.h"
 #include "widget.h"
 #include "AlertBanner.h"
+#include "ChartPanel.h"
 #include "core/quality/SamplePipeline.h"
 
 #include <QFile>
@@ -68,13 +69,16 @@ QString dumpCharts(const QWidget& root)
         QStringList points;
         for (const QPointF& p : s->points())
             points << "(" + number(p.x()) + "," + number(p.y()) + ")";
+        auto* panel = qobject_cast<ChartPanel*>(v);
         QStringList axes;
         for (Qt::Orientation o : {Qt::Horizontal, Qt::Vertical}) {
             const auto list = v->chart()->axes(o);
             auto* ax = list.isEmpty() ? nullptr : qobject_cast<QValueAxis*>(list.first());
-            axes << (ax ? "[" + number(ax->min()) + "," + number(ax->max()) + "] \"" + ax->titleText() + "\"" : "-");
+            // El título completo: el que se ve depende de la fuente y del tamaño.
+            axes << (ax ? "[" + number(ax->min()) + "," + number(ax->max()) + "] \"" +
+                              (panel ? panel->axisTitle(o) : ax->titleText()) + "\""
+                        : "-");
         }
-        auto* panel = qobject_cast<ChartPanel*>(v);
         out << QString("grafica %1: nombre=\"%2\" color=%3 puntos=%4 ejeX=%5 ejeY=%6 alerta=%7 insignia=\"%8\" sigue=%9")
                    .arg(s->objectName(), s->name(), s->color().name(), points.join(""), axes[0], axes[1])
                    .arg(v->alertLevel())
@@ -294,8 +298,13 @@ private slots:
         QVERIFY2(in.open(QIODevice::ReadOnly), "falta la referencia: grabar con BUHO_RECORD_SNAPSHOT=1");
         QString expected = QString::fromUtf8(in.readAll());
         expected.replace("\r\n", "\n");
-        if (actual != expected) {
-            const QStringList a = actual.split('\n');
+        // La tasa la calcula un reloj de 1 s: con el equipo cargado puede haber saltado o no.
+        QString compared = actual;
+        for (QString* text : {&compared, &expected})
+            text->replace(QStringLiteral("tarjeta \"Frecuencia\" = \"—\""),
+                          QStringLiteral("tarjeta \"Frecuencia\" = \"<tasa>\""));
+        if (compared != expected) {
+            const QStringList a = compared.split('\n');
             const QStringList e = expected.split('\n');
             for (int i = 0; i < std::max(a.size(), e.size()); ++i) {
                 if (a.value(i) != e.value(i)) {
@@ -305,7 +314,7 @@ private slots:
                 }
             }
         }
-        QCOMPARE(actual, expected);
+        QCOMPARE(compared, expected);
     }
 };
 

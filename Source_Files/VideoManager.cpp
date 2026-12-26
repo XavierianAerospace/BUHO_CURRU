@@ -230,14 +230,43 @@ QStringList VideoManager::ffmpegArguments(const Playback& playback) {
     return args;
 }
 
-// Reloj del emisor (PCR de MPEG-TS, en segundos) si el datagrama lo trae; si no, -1.
-double VideoManager::streamClockS(const QByteArray& packet) {
-    for (qsizetype i = 0; i + 188 <= packet.size() && packet[i] == '\x47'; i += 188) {
-        const auto byte = [&](qsizetype n) { return quint64(quint8(packet[i + n])); };
-        if ((byte(3) & 0x20) && byte(4) >= 7 && (byte(5) & 0x10))
-            return double(byte(6) << 25 | byte(7) << 17 | byte(8) << 9 | byte(9) << 1 | byte(10) >> 7) / 90000.0;
+void TsClock::reset() {
+    *this = TsClock();
+}
+
+// ffmpeg envía datagramas de 1472 bytes si no se le dice otra cosa (pkt_size): los
+// paquetes de 188 quedan partidos entre dos, y un byte 0x47 al principio puede ser
+// video. Se trata como un flujo: cuenta un paquete solo si detrás empieza otro.
+double TsClock::feed(const QByteArray& datagram) {
+    constexpr qsizetype size = 188;
+    m_tail += datagram;
+    double clock = -1.0;
+    qsizetype i = 0;
+    while (i + size < m_tail.size()) {
+        const bool aligned = m_tail[i] == '\x47' && m_tail[i + size] == '\x47'
+                             && (m_synced || i + 2 * size >= m_tail.size() || m_tail[i + 2 * size] == '\x47');
+        if (!aligned) {
+            m_synced = false;
+            ++i;
+            continue;
+        }
+        m_synced = m_seen = true;
+        const auto byte = [&](qsizetype n) { return quint64(quint8(m_tail[i + n])); };
+        // Campo de adaptación con PCR.
+        if ((byte(3) & 0x20) && byte(4) >= 7 && byte(4) <= 183 && (byte(5) & 0x10)) {
+            const int pid = int((byte(1) & 0x1F) << 8 | byte(2));
+            if (pid != m_pid && ++m_otherPid > 20)
+                m_pid = -1;   // el que se seguía ya no llega
+            if (m_pid < 0 || pid == m_pid) {
+                m_pid = pid;
+                m_otherPid = 0;
+                clock = double(byte(6) << 25 | byte(7) << 17 | byte(8) << 9 | byte(9) << 1 | byte(10) >> 7) / 90000.0;
+            }
+        }
+        i += size;
     }
-    return -1.0;
+    m_tail.remove(0, i);
+    return clock;
 }
 
 // Escribe lo recibido en el archivo de grabación pedido, desde el primer paquete:
@@ -246,12 +275,15 @@ void VideoManager::record(const QByteArray& packet, const QString& base) {
     if (base != m_recordingBase) {
         m_recording.close();
         m_recordingBase = base;
+        m_tsClock.reset();
+        m_streamClockS = -1;
+        m_recordedDatagrams = 0;
     }
     if (base.isEmpty())
         return;
     // La cámara se reinició: su reloj volvió atrás o saltó. En un mismo archivo no se
     // podría buscar después el instante de cada dato.
-    const double clock = streamClockS(packet);
+    const double clock = m_tsClock.feed(packet);
     if (clock >= 0) {
         if (m_recording.isOpen() && m_streamClockS >= 0) {
             const double advance = clock - m_streamClockS;
@@ -273,11 +305,11 @@ void VideoManager::record(const QByteArray& packet, const QString& base) {
         }
         if (clock < 0)
             m_streamClockS = -1;   // el reloj del archivo anterior no sirve de referencia
-        if (!packet.startsWith('\x47'))
-            qWarning().noquote() << QStringLiteral("Video: la cámara del puerto %1 no envía MPEG-TS; la grabación no se podrá "
-                                                   "reproducir sincronizada").arg(m_port);
         emit recordingStarted(file, QDateTime::currentMSecsSinceEpoch());
     }
+    if (++m_recordedDatagrams == 50 && !m_tsClock.isTransportStream())
+        qWarning().noquote() << QStringLiteral("Video: la cámara del puerto %1 no envía MPEG-TS; la grabación no se podrá "
+                                               "reproducir sincronizada").arg(m_port);
     if (m_recording.write(packet) != packet.size() && !m_recordFailed) {
         m_recordFailed = true;
         qWarning().noquote() << "Video: fallo al grabar" << m_recording.fileName() << m_recording.errorString();

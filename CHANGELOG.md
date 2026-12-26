@@ -42,6 +42,7 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
 - Trama ampliada opcional (batería, señal, recuperación, contador) con CRC-16, y órdenes PING y de calibración,
   desactivadas hasta que aviónica las confirme.
 - Mapa raster sin TileServer-GL, servidor del mapa autónomo en el paquete y dibujo de actitud sin GPU.
+- Corregido: la interfaz se paraba varios segundos al aparecer la franja de avisos con las gráficas 2D abiertas.
 - Corregido: las gráficas 2D salían enormes y con desplazamiento en ventanas normales.
 - Simulador: `--mission sounding` (vuelo de cohete sonda con paracaídas), `--fields 21`, `--crc` y `--answer-commands`.
 

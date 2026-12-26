@@ -98,6 +98,63 @@ class TestGuiFrameTime : public QObject
     Q_OBJECT
 
 private slots:
+    // Un título que no cabe lo recorta Qt Charts letra por letra, con un documento de
+    // texto en cada intento y en cada cambio de eje: con la franja de avisos a la
+    // vista, las 10 gráficas paraban la interfaz varios segundos (medido el 2026-12-26).
+    void axisTitlesAlwaysFit_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::addColumn<int>("height");
+        for (int height : {120, 135, 150, 170, 200, 260, 400})
+            for (int width : {150, 260, 420})
+                QTest::newRow(qPrintable(QString("%1x%2").arg(width).arg(height))) << width << height;
+    }
+    void axisTitlesAlwaysFit()
+    {
+        QFETCH(int, width);
+        QFETCH(int, height);
+        const bool measure = qEnvironmentVariable("BUHO_GUI_BENCH") == "1";
+        double worst = 0;
+        for (const ChartSpec& spec : DashboardViewModel::charts()) {
+            ChartPanel panel(spec, Theme::Mode::Dark);
+            panel.setAttribute(Qt::WA_DontShowOnScreen);
+            panel.resize(500, 420);
+            panel.show();
+            DashboardViewModel::ChartUpdate u;
+            u.text = QStringLiteral("Dato");
+            const auto feed = [&](int i) {
+                u.t = i * 0.2;
+                u.value = 1000 * std::sin(i / 9.0) * i;
+                panel.addPoint(u, 60);
+                panel.refresh();
+                QCoreApplication::processEvents();
+            };
+            for (int i = 0; i < 10; ++i)
+                feed(i);
+            panel.resize(width, height);   // aparece la franja: menos sitio
+            QCoreApplication::processEvents();
+            QCoreApplication::processEvents();
+            const QRectF plot = panel.chart()->plotArea();
+            for (QAbstractAxis* axis : panel.chart()->axes()) {
+                const double room = axis->orientation() == Qt::Vertical ? plot.height() : plot.width();
+                const double title = axis->isTitleVisible() ? QFontMetricsF(axis->titleFont()).horizontalAdvance(axis->titleText()) : 0;
+                QVERIFY2(title <= room || measure, qPrintable(QString("%1: «%2» mide %3 y hay %4").arg(spec.name, axis->titleText()).arg(title).arg(room)));
+                // Nunca a medias: el título completo, la unidad o nada.
+                const QString unit = axis->orientation() == Qt::Vertical ? spec.unit : QStringLiteral("s");
+                QVERIFY2(!axis->isTitleVisible() || axis->titleText() == panel.axisTitle(axis->orientation())
+                             || axis->titleText() == unit,
+                         qPrintable(QString("%1: título a medias «%2»").arg(spec.name, axis->titleText())));
+            }
+            QElapsedTimer clock;
+            clock.start();
+            for (int i = 10; i < (measure ? 60 : 12); ++i)
+                feed(i);
+            worst = std::max(worst, clock.nsecsElapsed() / 1e6 / 50);
+        }
+        if (measure)
+            qInfo("%d x %d: %.2f ms por refresco en la gráfica más lenta", width, height, worst);
+    }
+
     void dashboardFrameTimeAt50Hz()
     {
         if (qEnvironmentVariable("BUHO_GUI_BENCH") != "1")

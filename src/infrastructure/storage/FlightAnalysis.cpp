@@ -205,8 +205,19 @@ bool writeKml(const FlightAnalysis& f, const QString& outFile, QString* error)
             continue;
         const QString name = e.type == FlightEvent::Type::Liftoff ? text("Despegue")
                              : e.type == FlightEvent::Type::Apogee ? text("Apogeo") : text("Aterrizaje");
-        const QString height = QStringLiteral("%1 m").arg(e.height, 0, 'f', 1);
-        pin(name, std::isfinite(e.tPlusS) ? QStringLiteral("T+ %1 s · ").arg(e.tPlusS, 0, 'f', 1) + height : height, e.position, e.height);
+        QStringList detail;
+        if (std::isfinite(e.tPlusS))
+            detail << QStringLiteral("T+ %1 s").arg(e.tPlusS, 0, 'f', 1);
+        double height = e.height;
+        if (std::isfinite(height)) {
+            detail << QStringLiteral("%1 m").arg(height, 0, 'f', 1);
+        } else {   // sin rampa no hay altura sobre ella: el punto va donde lo dibuja la trayectoria
+            const auto drawn = std::min_element(f.points.cbegin(), f.points.cend(), [&](const auto& a, const auto& b) {
+                return std::fabs(a.t + f.zeroS - e.atS) < std::fabs(b.t + f.zeroS - e.atS);
+            });
+            height = drawn == f.points.cend() ? 0.0 : drawn->height;
+        }
+        pin(name, detail.join(QStringLiteral(" · ")), e.position, height);
     }
     if (f.state.phase != FlightPhase::Landed)
         pin(text("Última posición"), QStringLiteral("%1, %2").arg(track.last()->position.latitude, 0, 'f', 7)

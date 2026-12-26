@@ -118,7 +118,8 @@ bool SessionWriter::openFiles(const QString& directory, const QDateTime& startUt
     startUtc_ = startUtc.toUTC();
     sessionId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
     rawStatus_.clear();
-    rawLines_ = sampleCount_ = eventCount_ = 0;
+    rawLines_ = linkRetryAt_ = 0;
+    sampleCount_ = eventCount_ = 0;
 
     rawPath_ = manifest.withRawLog ? dir_ + "/raw.log" : QString();
     samplesPath_ = dir_ + "/samples.csv";

@@ -507,6 +507,86 @@ private slots:
         QVERIFY(std::fabs(tracker.events()[2].height) < 1);
     }
 
+    // Tercera revisión (2026-12-26)
+
+    // El enlace va más deprisa en vuelo que en la rampa, o en la rampa se perdía casi
+    // todo: eso no son tramas retenidas, y la velocidad es la del vuelo.
+    void fasterLinkInFlight_data()
+    {
+        QTest::addColumn<double>("padHz");
+        QTest::addColumn<double>("hz");
+        for (const auto& [a, b] : {std::pair{1.0, 5.0}, {1.0, 10.0}, {2.0, 10.0}, {2.0, 50.0}, {5.0, 50.0}, {5.0, 200.0}})
+            QTest::newRow(qPrintable(QString("de %1 a %2 Hz").arg(a).arg(b))) << a << b;
+    }
+    void fasterLinkInFlight()
+    {
+        QFETCH(double, padHz);
+        QFETCH(double, hz);
+        for (double from : {4.0, 9.7, 10.4}) {
+            FlightTracker tracker;
+            for (double t = 0; t < Profile::landS() + 12; t += 1 / (t < from ? padHz : hz))
+                tracker.update(at(t, Profile::height(t)));
+            const double top = tracker.state().maxVerticalSpeed;
+            QVERIFY2(top > 85 && top < 103, qPrintable(QString::number(top)));
+            QCOMPARE(tracker.events().size(), std::size_t(3));
+        }
+    }
+
+    // Una trama cada 1,3 u 8 s en la rampa (ahorro de batería) y 5 por segundo en vuelo:
+    // la referencia no se va detrás del cohete.
+    void slowBeaconOnThePad()
+    {
+        for (double every : {1.3, 8.0}) {
+            for (double phase : {0.0, 0.4, 0.9}) {
+                FlightTracker tracker;
+                for (double t = -60 - phase; t < Profile::landS() + 12; t += t < Profile::padS ? every : 0.2)
+                    tracker.update(at(t + 100, Profile::height(t)));
+                QCOMPARE(tracker.events().size(), std::size_t(3));
+                QVERIFY2(std::fabs(tracker.state().maxHeight - Profile::apogee()) < 3, qPrintable(QString::number(tracker.state().maxHeight)));
+            }
+        }
+    }
+
+    // El altímetro muere en vuelo y siguen llegando tramas: nada de «actual».
+    void deadAltimeterIsNotTheCurrentHeight()
+    {
+        FlightTracker tracker;
+        for (int i = 0; i / 5.0 < 30; ++i)
+            tracker.update(at(i / 5.0, i / 5.0 < 14 ? Profile::height(i / 5.0) : SensorData::kNaN));
+        QCOMPARE(tracker.state().phase, FlightPhase::Ascent);
+        QVERIFY(std::isnan(tracker.state().height) && std::isnan(tracker.state().verticalSpeed));
+        QVERIFY(tracker.state().maxHeight > 250);
+        QVERIFY(!LandingPredictor::predict(tracker.state(), {}).valid());
+    }
+
+    // El perigeo de una órbita casi circular también está «quieto».
+    void perigeeIsNotALanding()
+    {
+        FlightTracker tracker;
+        for (int i = 0; i < 9000; ++i) {
+            const double t = i;
+            const double h = t < 10 ? 0 : t < 510 ? 400000 * (t - 10) / 500 : 400000 + 10000 * std::sin((t - 510) * 2 * M_PI / 5500);
+            tracker.update(at(t, h));
+        }
+        QCOMPARE(tracker.state().phase, FlightPhase::Descent);
+    }
+
+    // Subir la rampa en un vehículo con un corte de radio no es un despegue.
+    void carriedUphillIsNotALiftoff()
+    {
+        for (double gap : {0.0, 1.2, 4.0}) {
+            FlightTracker tracker;
+            for (int i = 0; i / 5.0 < 60; ++i) {
+                const double t = i / 5.0;
+                if (t > 14 && t < 14 + gap)
+                    continue;
+                tracker.update(at(t, std::clamp(2 * (t - 10), 0.0, 40.0)));
+            }
+            QCOMPARE(tracker.state().phase, FlightPhase::Pad);
+            QVERIFY(std::fabs(tracker.state().height) < 1);   // la rampa, donde se quedó
+        }
+    }
+
     void truncatedCounterIsNotARestart()
     {
         PacketCounter c;

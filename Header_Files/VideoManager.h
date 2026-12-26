@@ -15,6 +15,21 @@
 // CLI), o lee con libav si se compiló con HAS_FFMPEG.
 class QUdpSocket;
 
+// Reloj del emisor (PCR de MPEG-TS), con los datagramas cortados de cualquier forma.
+class TsClock {
+public:
+    double feed(const QByteArray& datagram);   // último PCR que trae (s), o -1
+    bool isTransportStream() const { return m_seen; }
+    void reset();
+
+private:
+    QByteArray m_tail;      // principio de un paquete que sigue en el próximo datagrama
+    bool m_synced = false;
+    bool m_seen = false;
+    int m_pid = -1;         // un solo programa: cada uno lleva su reloj
+    int m_otherPid = 0;
+};
+
 class VideoManager : public QObject {
     Q_OBJECT
 public:
@@ -42,7 +57,6 @@ public:
     // true si la línea (con el nivel delante, «[warning] …») es un aviso o un
     // error de ffmpeg, lo único que va al registro.
     static bool isProblemLine(const QString& ffmpegLine);
-    static double streamClockS(const QByteArray& datagram);
 
     // Grabación (video.record): guarda lo que llega de la cámara, tal cual y sin
     // recodificar, en <base>.ts (<base>_2.ts... si la señal se corta). Vacío: deja de
@@ -93,6 +107,8 @@ private:
     QFile m_recording;          // hilo de video
     QString m_recordingBase;
     bool m_recordFailed = false;
+    TsClock m_tsClock;
+    int m_recordedDatagrams = 0;
     double m_streamClockS = -1.0;   // último reloj del emisor y cuándo llegó
     QElapsedTimer m_sinceStreamClock;
     quint16 m_port;

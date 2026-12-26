@@ -132,9 +132,8 @@ function frameFlight() {
     if (fits && isOnScreen(Cesium.Cartesian3.fromDegrees(rocketAt.lon, rocketAt.lat, rocketAt.alt))) {
         return true;
     }
-    if (!fits) {
-        frameRange = 1.6 * needed;
-    }
+    // Cabe por distancia, pero no se ve: la ventana es muy ancha y baja.
+    frameRange = fits ? Math.min(1.3 * frameRange, 6 * needed) : 1.6 * needed;
     let turn = rocketAt.lon - pad.lon;   // el camino corto, también a los dos lados de 180°
     turn -= 360 * Math.round(turn / 360);
     const center = Cesium.Cartesian3.fromDegrees(pad.lon + turn / 2, (pad.lat + rocketAt.lat) / 2, rocketAt.alt / 2);

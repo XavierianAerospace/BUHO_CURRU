@@ -806,8 +806,31 @@ private slots:
                                   uchar(pcr << 7), 0};
             return QByteArray(reinterpret_cast<const char*>(head), int(sizeof head)) + p.mid(int(sizeof head));
         };
-        QVERIFY(std::fabs(VideoManager::streamClockS(packet(50.25)) - 50.25) < 1e-4);
-        QCOMPARE(VideoManager::streamClockS(QByteArray(1316, 'x')), -1.0);
+        // El reloj se lee igual con los paquetes cortados de cualquier forma, y con un
+        // 0x47 donde no empieza ninguno (ffmpeg sin pkt_size: 1472 bytes).
+        QByteArray stream;
+        for (int i = 0; i < 400; ++i) {
+            QByteArray filler(188, '\x47');
+            filler.replace(0, 4, QByteArray::fromHex("47010110"));   // PID con datos y sin PCR
+            stream += i % 10 ? filler : packet(i / 100.0);
+        }
+        for (int cut : {188, 1316, 1472, 1000, 77}) {
+            TsClock ts;
+            double last = -1;
+            int seen = 0;
+            for (qsizetype i = 0; i < stream.size(); i += cut) {
+                const double c = ts.feed(stream.mid(i, cut));
+                if (c < 0)
+                    continue;
+                QVERIFY2(c > last && c < 4, qPrintable(QString("%1: %2 tras %3").arg(cut).arg(c).arg(last)));
+                last = c;
+                ++seen;
+            }
+            QVERIFY(ts.isTransportStream() && seen == 40);
+        }
+        TsClock other;
+        QCOMPARE(other.feed(QByteArray(3000, 'x')), -1.0);
+        QVERIFY(!other.isTransportStream());
         const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
         if (ffmpeg.isEmpty())
             QSKIP("ffmpeg no está instalado");
@@ -824,7 +847,11 @@ private slots:
         QUdpSocket camera;
         const auto count = [&] { return QDir(ws.path("rec")).entryList({"rec_B_cam1*.ts"}).size(); };
         double clock = 50;
-        const auto send = [&] { camera.writeDatagram(packet(clock += 0.02), QHostAddress::LocalHost, port); QTest::qWait(20); };
+        const auto send = [&] {
+            clock += 0.02;
+            camera.writeDatagram(packet(clock) + packet(clock) + packet(clock), QHostAddress::LocalHost, port);
+            QTest::qWait(20);
+        };
         for (int i = 0; i < 300 && count() == 0; ++i) send();
         for (int i = 0; i < 25; ++i) send();
         QCOMPARE(count(), 1);
@@ -835,6 +862,35 @@ private slots:
         QCOMPARE(count(), 2);
         video.stopRecording();
         video.stopAll();
+    }
+
+    // La orden de cámara documentada, sin pkt_size: un solo archivo.
+    void unalignedCameraIsRecordedInOneFile()
+    {
+        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        if (ffmpeg.isEmpty())
+            QSKIP("Necesita ffmpeg en el PATH");
+        Workspace ws;
+        QVERIFY(QDir().mkpath(ws.path("rec")));
+        const quint16 port = freeUdpPort();
+        VideoSubsystem video;
+        video.setFfmpegPath(ffmpeg);
+        video.start(1, port);
+        QProcess camera;
+        camera.start(ffmpeg, {"-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30,noise=alls=60:allf=t",
+                              "-c:v", "mpeg2video", "-g", "30", "-b:v", "4M", "-f", "mpegts", QString("udp://127.0.0.1:%1").arg(port)});
+        if (!camera.waitForStarted(5000))
+            QSKIP("ffmpeg no arranca");
+        video.startRecording(ws.path("rec/rec_U.csv"));
+        const auto files = [&] { return QDir(ws.path("rec")).entryList({"rec_U_cam1*.ts"}); };
+        QTRY_COMPARE_WITH_TIMEOUT(files().size(), 1, 15000);
+        QTest::qWait(8000);
+        QCOMPARE(files().size(), 1);
+        video.stopRecording();
+        video.stopAll();
+        camera.kill();
+        camera.waitForFinished();
+        QVERIFY(QFileInfo(ws.path("rec/rec_U_cam1.ts")).size() > 2000000);
     }
 
     // Con ffmpeg de verdad (si está instalado): se graba lo que llega por UDP y se

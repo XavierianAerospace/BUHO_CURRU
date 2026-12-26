@@ -108,7 +108,7 @@ public:
     double tiltDeg(const SensorData& sample) const;
 
 private:
-    struct Height { double t; double altitude; int64_t utcMs; double gap; std::size_t source; };   // gap: desde la llegada anterior;
+    struct Height { double t; double altitude; int64_t utcMs; double gap; std::size_t source; double arrival; };   // gap: desde la llegada anterior;
                                              // source: cuántas muestras atrás se midió esa altura
     struct Fix { double t; GeoMath::Point point; };
 

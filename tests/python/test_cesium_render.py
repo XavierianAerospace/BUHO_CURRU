@@ -187,11 +187,19 @@ step(pad.lat, pad.lon + 90, 400000);  // en órbita: el seguimiento de siempre, 
 created.screen = { x: 500, y: 50 };
 step(pad.lat, pad.lon + 91, 400000);
 created.screen = { x: 50, y: 50 };
+window.resetTelemetryFromPython();
+created.screen = { x: 500, y: 50 };   // ventana muy ancha: cabe por distancia y no se ve
+created.recentered.length = 0;
+const wide = [];
+for (let i = 0; i < 4; i++) { step(pad.lat, pad.lon, 900); wide.push(...frame.pop()); }
+created.screen = { x: 50, y: 50 };
+window.resetTelemetryFromPython();
+created.recentered.length = 0;
 step(pad.lat, pad.lon, 10);           // de vuelta: otra vez de cerca
 created.events.wheel({});
 step(pad.lat, pad.lon, 9000);         // la persona movió el mapa: manda ella
 console.log(JSON.stringify({
-  frame,
+  frame, wide,
   requestRenderMode: created.options.requestRenderMode === true,
   infiniteRenderTimeChange: created.options.maximumRenderTimeChange === Infinity,
   rendersPerSample,
@@ -271,8 +279,13 @@ def test_map_frames_the_flight_until_someone_moves_it(node, tmp_path):
     assert len(frame[3]) == 1 and 36000 < frame[3][0] < 38000
     assert frame[4] == []
     assert frame[5] == [1800000]
-    assert len(frame[6]) == 1 and 36000 < frame[6][0] < 38000   # la caída estimada sigue contando
+    assert frame[6] == [3200]
     assert frame[7] == []
+
+
+def test_map_zooms_out_when_the_rocket_does_not_fit_in_a_wide_window(node, tmp_path):
+    wide = run_harness(node, tmp_path)["wide"]
+    assert wide == sorted(wide) and wide[0] < wide[-1] <= 12000
 
 
 def test_rocket_card_is_in_spanish(node, tmp_path):

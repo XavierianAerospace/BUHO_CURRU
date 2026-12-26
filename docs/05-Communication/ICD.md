@@ -169,7 +169,7 @@ Ejemplo de la Etapa 1 con presión ausente (trama de 15 campos) y latitud fuera 
 | Parámetro | Valor |
 |---|---|
 | Puertos | cam1 5600, cam2 5601, cam3 5602, cam4 5603 (`Graph3DWindow.cpp:82-85`) — la documentación indica 5616 para la cuarta (COM-06) |
-| Contenedor/códec esperados | MPEG-TS con H.264 (comando de referencia: `ffmpeg -f dshow … -vcodec libx264 -preset ultrafast -tune zerolatency -g 30 -b:v 2M -f mpegts udp://127.0.0.1:5600`). Un fotograma clave por segundo (`-g 30`) hace que la imagen aparezca antes al conectar. Otro contenedor puede verse en vivo, pero su grabación no se puede reproducir sincronizada |
+| Contenedor/códec esperados | MPEG-TS con H.264 (comando de referencia: `ffmpeg -f dshow … -vcodec libx264 -preset ultrafast -tune zerolatency -g 30 -b:v 2M -f mpegts "udp://127.0.0.1:5600?pkt_size=1316"`, que envía paquetes enteros). Un fotograma clave por segundo (`-g 30`) hace que la imagen aparezca antes al conectar. Otro contenedor puede verse en vivo, pero su grabación no se puede reproducir sincronizada |
 | Bind | Modo lib: `udp://0.0.0.0:p`; modo CLI: `udp://127.0.0.1:0?localport=p` (escucha en todas las interfaces) |
 | Salida a la UI | Modo CLI: RGB24 640×360 a 30 fps con *letterbox*; modo lib: resolución nativa |
 | Timeout | CLI 3 s; lib: ninguno efectivo (COM-08, hipótesis) |

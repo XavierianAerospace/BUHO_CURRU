@@ -208,6 +208,7 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 | `Palette` | — | [Theme.h](../../Header_Files/Theme.h) | Tokens de color de un tema (docs/07-UX-UI/Design_System.md). |
 | `TopToolbar` | QWidget | [TopToolbar.h](../../Header_Files/TopToolbar.h) | Barra superior de las ventanas clásicas (2D y 3D). Etapa 4: estilos del tema (variantes primario/peligro/fantasma), textos en español (UI-11), la pantalla actual marcada en el menú en lugar de deshabilitada y pintada de verde (UI-07), calibraciones ocultas has… |
 | `VideoDecoder` | QObject | [VideoDecoder.h](../../Header_Files/VideoDecoder.h) | Decodificador libav de una cámara (modo biblioteca, solo con HAS_FFMPEG): convierte paquetes en QImage dentro del hilo receptor. |
+| `TsClock` | — | [VideoManager.h](../../Header_Files/VideoManager.h) | Reloj del emisor (PCR de MPEG-TS), con los datagramas cortados de cualquier forma. |
 | `VideoManager` | QObject | [VideoManager.h](../../Header_Files/VideoManager.h) | *(sin descripción en el código)* |
 | `VideoSubsystem` | QObject | [VideoSubsystem.h](../../Header_Files/VideoSubsystem.h) | Recepción de las 4 cámaras (un hilo por canal). Etapa 2 (ARQ-07): ya no es un singleton que nunca se destruía. |
 | `ViewersPanel` | QWidget | [ViewersPanel.h](../../Header_Files/ViewersPanel.h) | Módulo Visores (Etapa 4; Documento 8 §5.4): el visor XAE_003_Visor (mapa 3D Cesium y ángulo de ataque con su modelo .stl) y el servidor del mapa 3D, sin ventana, procesos externos supervisados (ADR-0007). |
@@ -215,6 +216,6 @@ al registro; la lista completa, con qué hacer en cada caso, está en
 | `WindowManager` | QObject | [WindowManager.h](../../Header_Files/WindowManager.h) | Coordinación de la aplicación: estado de sesión (grabación, cronómetro, modo archivo, recepción) y registro de ventanas. Etapa 2 (ARQ-02, ARQ-07): ya no es un singleton. |
 | `Widget` | QWidget | [widget.h](../../Header_Files/widget.h) | Ventana de gráficas 2D («Operación»): 10 gráficas, servos, indicadores y paquete recibido. Etapa 2 (COD-01): la lógica de presentación está en DashboardViewModel (probada sin interfaz) y cada gráfica es un ChartPanel. |
 
-87 clases y estructuras de primer nivel; 8 sin comentario: `VideoManager` (Header_Files/VideoManager.h), `FlightState` (src/core/flight/FlightTracker.h), `FlightEvent` (src/core/flight/FlightTracker.h), `FlightTracker` (src/core/flight/FlightTracker.h), `Point` (src/core/flight/GeoMath.h), `LandingEstimate` (src/core/flight/LandingPredictor.h), `Context` (src/core/flight/PhaseAlerts.h), `Reply` (src/core/telemetry/CommandLink.h) (estructuras de resultado cuyos campos sí están comentados).
+88 clases y estructuras de primer nivel; 8 sin comentario: `VideoManager` (Header_Files/VideoManager.h), `FlightState` (src/core/flight/FlightTracker.h), `FlightEvent` (src/core/flight/FlightTracker.h), `FlightTracker` (src/core/flight/FlightTracker.h), `Point` (src/core/flight/GeoMath.h), `LandingEstimate` (src/core/flight/LandingPredictor.h), `Context` (src/core/flight/PhaseAlerts.h), `Reply` (src/core/telemetry/CommandLink.h) (estructuras de resultado cuyos campos sí están comentados).
 
 <!-- clases:fin -->
