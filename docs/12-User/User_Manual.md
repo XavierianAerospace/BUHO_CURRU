@@ -166,6 +166,8 @@ Para el día del lanzamiento. Se abre desde la ventana de inicio, el menú ☰ o
   estimada**. Es una cuenta sencilla (caída constante arrastrada por el viento): escriba el viento, la velocidad con
   paracaídas y, para tenerla antes de despegar, el apogeo esperado. Si el GPS deja de llegar más de 10 segundos, la
   estimación se retira.
+- **Mapa 3D**: encuadra solo la rampa, el cohete y la caída estimada. Si usted mueve el mapa, deja de hacerlo hasta
+  **Reiniciar**.
 - **Avisos hablados**: despegue, apogeo, aterrizaje, señal perdida, descenso muy rápido, inclinación, batería y fallo
   de recuperación. Se apagan con la casilla de abajo.
 - **Fijar la rampa aquí**: si el cohete se movió después de encenderlo.

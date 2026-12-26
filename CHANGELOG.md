@@ -34,6 +34,7 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
 - **Modo vuelo**: fases automáticas, T+, máximos, velocidades, lista previa al lanzamiento, alarmas habladas y eventos.
   Las alertas de las gráficas siguen la fase (un cohete vertical en la rampa ya no es «Crítico»).
 - **Recuperación**: última posición con código QR, estimación de caída y ambas en el mapa 3D.
+- El mapa 3D encuadra solo la rampa, el cohete y la caída estimada; al mover el mapa manda la persona hasta «Reiniciar».
 - **Después del vuelo**: informe PDF, exportación a Google Earth (KML) y comparación con otro vuelo o con OpenRocket.
 - **Cámaras grabadas** con REC, sin recodificar y sin cortar la imagen, y reproducidas a la vez que los datos.
 - **Pantalla para el público** en el segundo monitor y **vista de solo lectura en el celular**.

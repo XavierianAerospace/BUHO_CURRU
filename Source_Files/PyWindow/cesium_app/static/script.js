@@ -43,9 +43,21 @@ let followRange = INITIAL_RANGE_M;   // distancia de cámara que eligió la pers
 let lastAltitude = 0;                // para situar el punto si falta la altura
 let activeTimer = null;
 
+// Encuadre automático del vuelo: la rampa, el cohete y la caída estimada, a la
+// distancia justa. Con la vista inicial (media Colombia) un vuelo de un kilómetro
+// eran tres rótulos uno encima de otro. Lejos (órbita) se vuelve al seguimiento de
+// siempre, y en cuanto la persona mueve el mapa, manda ella hasta «Reiniciar».
+const MIN_FRAME_M = 2000.0;
+const MAX_FRAME_EXTENT_M = 600000.0;
+let userTookControl = false;
+let frameRange = 0;                  // 0: sin encuadre automático
+let flightPoints = { pad: null, landing: null };
+let rocketAt = null;                 // última posición recibida (grados y metros)
+
 function keepActive() {
     lastInteraction = performance.now();
     viewMovedByUser = true;
+    userTookControl = true;
     if (!viewer) {
         return;
     }
@@ -92,6 +104,43 @@ function followIfLost(position) {
     }
     viewer.camera.lookAt(position, new Cesium.HeadingPitchRange(0.0, Cesium.Math.toRadians(-60.0), followRange));
     viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);   // sin atar la cámara al punto
+}
+
+function groundDistance(a, b) {
+    const rad = Math.PI / 180;
+    const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2
+        + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// true si el encuadre automático se ocupa de la cámara.
+function frameFlight() {
+    const { pad, landing } = flightPoints;
+    if (userTookControl || viewer.trackedEntity || !pad || !rocketAt) {
+        return false;
+    }
+    const extent = Math.max(groundDistance(pad, rocketAt), Math.abs(rocketAt.alt),
+        landing ? groundDistance(pad, landing) + numericValue(landing.radius_m) : 0);
+    if (extent > MAX_FRAME_EXTENT_M) {
+        frameRange = 0;
+        followRange = INITIAL_RANGE_M;
+        return false;
+    }
+    const needed = Math.max(MIN_FRAME_M, 2 * extent);
+    // Con holgura: la cámara salta de vez en cuando, no con cada muestra.
+    const fits = frameRange >= needed && frameRange <= 6 * needed;
+    if (fits && isOnScreen(Cesium.Cartesian3.fromDegrees(rocketAt.lon, rocketAt.lat, rocketAt.alt))) {
+        return true;
+    }
+    if (!fits) {
+        frameRange = 1.6 * needed;
+    }
+    let turn = rocketAt.lon - pad.lon;   // el camino corto, también a los dos lados de 180°
+    turn -= 360 * Math.round(turn / 360);
+    const center = Cesium.Cartesian3.fromDegrees(pad.lon + turn / 2, (pad.lat + rocketAt.lat) / 2, rocketAt.alt / 2);
+    viewer.camera.lookAt(center, new Cesium.HeadingPitchRange(0.0, Cesium.Math.toRadians(-35.0), frameRange));
+    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+    return true;
 }
 
 // COM-11 (Etapa 7): sin TileServer-GL el mapa era un globo azul y el error solo
@@ -236,6 +285,10 @@ function resetTracking() {
     lastAltitude = 0;
     followRange = INITIAL_RANGE_M;
     viewMovedByUser = false;
+    userTookControl = false;
+    frameRange = 0;
+    flightPoints = { pad: null, landing: null };
+    rocketAt = null;
     ensureRocketEntity();
 
     viewer.camera.setView({
@@ -269,13 +322,18 @@ function applyTelemetry(payload) {
     rocketEntity.label.text = buildLabel(payload);
     rocketEntity.description = buildDescription(payload);
     viewer.clock.currentTime = now;
-    if (hasInitialFix) {
+    rocketAt = { lat: latitude, lon: longitude, alt: altitude };
+    const framed = frameFlight();
+    if (hasInitialFix && !framed) {
         followIfLost(position);
     }
     requestRender();
 
     if (!hasInitialFix) {
         hasInitialFix = true;
+        if (framed) {
+            return;
+        }
         viewer.flyTo(rocketEntity, {
             duration: 0.0,
             offset: new Cesium.HeadingPitchRange(0.0, Cesium.Math.toRadians(-35.0), INITIAL_RANGE_M)
@@ -291,7 +349,8 @@ window.updateTelemetryFromPython = function updateTelemetryFromPython(payload) {
 // terreno. Se crean al recibir su primer dato y se ocultan cuando dejan de valer.
 const flightEntities = {};
 
-function markerAt(id, point, label, color) {
+// `side`: hacia dónde se escribe el rótulo; los de la rampa y la caída no se pisan.
+function markerAt(id, point, label, color, side = "CENTER") {
     if (!point) {
         if (flightEntities[id]) {
             flightEntities[id].show = false;
@@ -310,7 +369,8 @@ function markerAt(id, point, label, color) {
                 showBackground: true,
                 backgroundColor: Cesium.Color.BLACK.withAlpha(0.55),
                 verticalOrigin: Cesium.VerticalOrigin.TOP,
-                pixelOffset: new Cesium.Cartesian2(0, 10)
+                horizontalOrigin: Cesium.HorizontalOrigin[side],
+                pixelOffset: new Cesium.Cartesian2({ LEFT: 10, RIGHT: -10 }[side] || 0, 10)
             }
         });
     }
@@ -323,9 +383,9 @@ function applyFlight(flight) {
     if (!viewer || !flight) {
         return;
     }
-    markerAt("pad", flight.pad, tr("Rampa", "Pad"), Cesium.Color.WHITE);
-    markerAt("last", flight.phase === "landed" ? flight.last_position : null, tr("En tierra", "Landed"), Cesium.Color.LIME);
-    const landing = markerAt("landing", flight.landing, tr("Caída estimada", "Estimated landing"), Cesium.Color.ORANGE);
+    markerAt("pad", flight.pad, tr("Rampa", "Pad"), Cesium.Color.WHITE, "RIGHT");
+    markerAt("last", flight.phase === "landed" ? flight.last_position : null, tr("En tierra", "Landed"), Cesium.Color.LIME, "LEFT");
+    const landing = markerAt("landing", flight.landing, tr("Caída estimada", "Estimated landing"), Cesium.Color.ORANGE, "LEFT");
     if (landing) {
         landing.ellipse = {
             semiMajorAxis: flight.landing.radius_m,
@@ -334,6 +394,9 @@ function applyFlight(flight) {
         };
         landing.label.text = `${tr("Caída estimada", "Estimated landing")} (± ${formatFixed(flight.landing.radius_m, 0, " m")})`;
     }
+    // La estimación se retira si el GPS se corta: el encuadre no salta por eso.
+    flightPoints = { pad: flight.pad, landing: flight.landing || (flight.phase === "landed" ? null : flightPoints.landing) };
+    frameFlight();
     requestRender();
 }
 

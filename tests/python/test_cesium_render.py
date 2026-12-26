@@ -46,7 +46,7 @@ const Cesium = {
   EllipsoidalOccluder: class { isPointVisible(p) { return p[1] > 0; } },
   SceneTransforms: { worldToWindowCoordinates: () => created.screen },
   Color: { CYAN: { withAlpha: () => ({}) }, WHITE: {}, LIME: {}, ORANGE: { withAlpha: () => ({}) }, BLACK: { withAlpha: () => ({}) } },
-  VerticalOrigin: {}, Math: { toRadians: x => x },
+  VerticalOrigin: {}, HorizontalOrigin: { LEFT: 1, RIGHT: -1, CENTER: 0 }, Math: { toRadians: x => x },
   UrlTemplateImageryProvider: class {
     constructor(o) {
       this.url = o.url;
@@ -168,10 +168,33 @@ for (let i = 0; i < n; i++) {
   window.updateTelemetryFromPython({ latitude: 4.6, longitude: -74.0, altitude: i });
 }
 const samples = context.__path().samples;
+const rendersPerSample = (renders.count - before) / n;
+// Encuadre automático: del despegue al aterrizaje, en órbita y con el mapa tocado.
+window.resetTelemetryFromPython();
+created.recentered.length = 0;
+const frame = [];
+const step = (lat, lon, alt, landing) => {
+  window.updateFlightFromPython({ phase: "ascent", pad, last_position: null, landing: landing || null });
+  window.updateTelemetryFromPython({ latitude: lat, longitude: lon, altitude: alt });
+  frame.push(created.recentered.slice());
+  created.recentered.length = 0;
+};
+step(pad.lat, pad.lon, 0);            // en la rampa: de cerca
+step(pad.lat, pad.lon, 1000);         // cabe: la cámara no se mueve
+step(pad.lat, pad.lon, 3000);         // no cabe: se aleja
+step(pad.lat, pad.lon, 100, { lat: pad.lat + 0.1, lon: pad.lon, radius_m: 500 });   // la caída, a 11 km
+step(pad.lat, pad.lon + 90, 400000);  // en órbita: el seguimiento de siempre, si se pierde de vista
+created.screen = { x: 500, y: 50 };
+step(pad.lat, pad.lon + 91, 400000);
+created.screen = { x: 50, y: 50 };
+step(pad.lat, pad.lon, 10);           // de vuelta: otra vez de cerca
+created.events.wheel({});
+step(pad.lat, pad.lon, 9000);         // la persona movió el mapa: manda ella
 console.log(JSON.stringify({
+  frame,
   requestRenderMode: created.options.requestRenderMode === true,
   infiniteRenderTimeChange: created.options.maximumRenderTimeChange === Infinity,
-  rendersPerSample: (renders.count - before) / n,
+  rendersPerSample,
   samples: samples.length,
   oldest: Math.min(...samples),
   loop, follow, description, missing, flight,
@@ -237,6 +260,19 @@ def test_flight_markers_follow_the_phase(node, tmp_path):
     assert flight["descent"] == {"pad": [-74.0646, 4.6286, None], "landing": [-74.05, 4.64, 80]}
     assert flight["landed"] == {"pad": [-74.0646, 4.6286, None], "last": [-74.04, 4.65, None]}
     assert flight["reset"] == {}
+
+
+def test_map_frames_the_flight_until_someone_moves_it(node, tmp_path):
+    """Un vuelo de 1 km se veía desde 1800 km: rampa, cohete y caída, en un punto."""
+    frame = run_harness(node, tmp_path)["frame"]
+    assert frame[0] == [3200]
+    assert frame[1] == []
+    assert frame[2] == [9600]
+    assert len(frame[3]) == 1 and 36000 < frame[3][0] < 38000
+    assert frame[4] == []
+    assert frame[5] == [1800000]
+    assert len(frame[6]) == 1 and 36000 < frame[6][0] < 38000   # la caída estimada sigue contando
+    assert frame[7] == []
 
 
 def test_rocket_card_is_in_spanish(node, tmp_path):

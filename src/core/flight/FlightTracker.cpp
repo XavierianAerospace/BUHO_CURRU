@@ -358,7 +358,9 @@ void FlightTracker::updateHeight(const SensorData& s, double t)
             m_apogeePosition = m_state.position;
             m_apogeePositionKnown = m_state.positionKnown;
         }
-        m_state.maxHeight = padHeight ? m_peak : FlightState::kNaN;
+        // El máximo filtrado va medio segundo por detrás: subiendo, al menos la altura actual.
+        const double highest = m_state.phase == FlightPhase::Ascent ? std::max(m_peak, height) : m_peak;
+        m_state.maxHeight = padHeight ? highest : FlightState::kNaN;
     }
 
     if (m_state.phase == FlightPhase::Ascent) {
@@ -381,7 +383,7 @@ void FlightTracker::updateHeight(const SensorData& s, double t)
         m_descentS = t;
         m_confirmedPeak = m_peak;
         m_state.maxDescentSpeed = std::max(0.0, -v);
-        FlightEvent e = makeEvent(FlightEvent::Type::Apogee, m_apogeeS, m_state.maxHeight, m_apogeeUtcMs);
+        FlightEvent e = makeEvent(FlightEvent::Type::Apogee, m_apogeeS, m_state.maxHeight = padHeight ? m_peak : FlightState::kNaN, m_apogeeUtcMs);
         e.positionKnown = m_apogeePositionKnown;
         e.position = m_apogeePosition;
         // Sin señal justo después (o justo antes) del máximo: el real pudo ser mayor.

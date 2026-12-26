@@ -340,6 +340,17 @@ private slots:
         QVERIFY(radiusFresh > 0 && radiusStale > radiusFresh);
     }
 
+    // En pantalla, la altura máxima nunca es menor que la altura.
+    void maximumIsNeverBelowTheHeight()
+    {
+        FlightTracker tracker;
+        fly(tracker, Profile::landS(), 5.0, 0.5, 0.0, [&](double) {
+            if (tracker.state().inFlight())
+                QVERIFY(tracker.state().maxHeight >= tracker.state().height);
+        });
+        QCOMPARE(tracker.state().maxHeight, tracker.events()[1].height);
+    }
+
     // Segunda revisión (2026-12-26)
 
     // Dos etapas: la segunda enciende después de confirmarse el apogeo de la primera.
