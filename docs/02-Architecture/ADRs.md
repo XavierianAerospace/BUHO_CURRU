@@ -131,6 +131,15 @@ Estados: **Propuesto** (pendiente de aprobación) · Aceptado · Reemplazado · 
 **Decisión propuesta:** Interfaz `IVideoSource` con libav como principal (FFmpeg LGPL compilado sin GPL) y CLI como respaldo; buzón de último frame; render con `QOpenGLWidget` moderno o `QVideoWidget`. Evaluar Qt Multimedia en la PoC (latencia con `udp://`).
 **Consecuencias:** + memoria acotada, cierre limpio; − compilar/obtener FFmpeg LGPL para la distribución.
 
+## ADR-0013
+
+**Título:** Modo vuelo deducido en la estación, no en el firmware
+**Estado:** Aceptado (2026-12-26), a petición del equipo
+**Contexto:** El firmware envía mediciones, no fases. Durante un lanzamiento hacen falta fase, apogeo, alarmas y última posición.
+**Alternativas:** esperar a que la aviónica envíe la fase; un programa aparte; calcularla en cada vista.
+**Decisión:** `FlightTracker` (núcleo, sin interfaz) deduce las fases de `AltDiff`, GPS y hora de recepción; `FlightMonitor` lo une a avisos, voz, eventos y contrato v1. El informe, el KML y la comparación pasan el archivo por el mismo código, así que coinciden con lo visto en vivo. La voz usa SAPI y el código QR es propio: sin dependencias nuevas. La estimación de caída no lleva modelo aerodinámico y lo dice.
+**Consecuencias:** + funciona con el firmware actual; − depende de que `AltDiff` sea altura en metros (referencia por confirmar) y no sirve para decisiones de seguridad.
+
 ## ADR-0012
 
 **Título:** Vista de actitud y modelo 3D nativos

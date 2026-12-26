@@ -1,6 +1,6 @@
 # Manual de usuario — XAE_003_Telemetry
 
-> Versión 2.0.0 (rama `feature/modernizacion`, 2026-12-03). Describe lo que la aplicación hace hoy.
+> Versión 2.0.0 (rama `feature/modernizacion`, 2026-12-26). Describe lo que la aplicación hace hoy.
 > **Pendiente de validación con los operadores** (Documento 16): ninguna persona del equipo ha seguido todavía
 > este manual con la aplicación instalada. Si algo no coincide, anótelo: el manual se corrige, no la memoria.
 
@@ -34,6 +34,7 @@ Más detalle (desinstalar, comprobar la instalación) en el [manual de instalaci
 | Gráficas principales 2D (Operación) | Las 10 gráficas, los servos y los indicadores |
 | Trayectoria 3D y cámaras | La trayectoria en 3D y las 4 cámaras |
 | Mapa 3D y ángulo de ataque | Una ventana con el mapa 3D sin conexión en 2/3 y el ángulo de ataque (modelo 3D del cohete con su actitud) en el tercio restante |
+| Modo vuelo (lanzamiento y recuperación) | Fase del vuelo, datos clave, lista previa, última posición y caída estimada (§5, Modo vuelo) |
 
 Marque lo que necesite y pulse **Iniciar adquisición**. La aplicación empieza a escuchar el puerto serie
 configurado (por defecto COM3). **Salir** cierra sin adquirir.
@@ -69,7 +70,7 @@ Atajos: `Ctrl+R` grabar, `Ctrl+O` reproducir, `F5` recepción, `Ctrl+Q` salir.
 
 | Atajo | Acción |
 |---|---|
-| `Ctrl+1` … `Ctrl+7` | Operación, Trayectoria, Actitud, Visores, Sesiones, Configuración, Diagnóstico |
+| `Ctrl+1` … `Ctrl+8` | Operación, Trayectoria, Actitud, Visores, Sesiones, Configuración, Diagnóstico, Modo vuelo |
 | `Ctrl+R` | Grabar / detener |
 | `Ctrl+O` | Reproducir una sesión |
 | `F5` | Recibir datos / pausar |
@@ -137,7 +138,7 @@ Lista las sesiones y grabaciones guardadas, con fecha, tipo, estado, duración, 
 
 ### Configuración
 
-Puerto y velocidad (con **Aplicar puerto**, sin reiniciar), operador, tema, ventana principal, umbrales de presión,
+Puerto y velocidad (con **Aplicar puerto**, sin reiniciar), operador, tema, idioma (español o inglés) *, ventana principal, umbrales de presión,
 carpeta de datos y red. **Guardar** comprueba los valores antes de guardarlos; los marcados con * se aplican al
 reiniciar.
 
@@ -146,18 +147,53 @@ reiniciar.
 Contadores de la adquisición (líneas aceptadas y descartadas), frecuencia, edad de la última muestra, clientes
 conectados, procesos externos y la lista de avisos con **Reconocer todo**.
 
+### Modo vuelo
+
+Para el día del lanzamiento. Se abre desde la ventana de inicio, el menú ☰ o el menú lateral.
+
+- **Fase y T+**: *En la rampa → Ascenso → Descenso → En tierra*, deducidas de la altura recibida. El apogeo se
+  confirma cuando el cohete lleva 1 segundo cayendo; el aterrizaje, tras 8 segundos quieto.
+- **Datos clave**: altura sobre la rampa, máxima, velocidades, distancia y rumbo desde la rampa, satélites. Si el
+  firmware envía la trama ampliada, también batería, señal de radio, recuperación y tramas perdidas. «—» es que no
+  se conoce: no se inventa ningún valor.
+- **Antes de lanzar**: lo que la aplicación comprueba sola (puerto, telemetría, GPS, altura, disco, grabación,
+  cámaras). Añada las comprobaciones de su equipo en la clave `flight.checklist`, separadas por `|`
+  (por ejemplo, `Radio probada|Zona despejada`). «✔ Listo» es una ayuda: **la decisión de lanzar es del responsable
+  del lanzamiento.**
+- **Recuperación**: la última posición con un código QR que la abre en Google Maps en el celular, y la **caída
+  estimada**. Es una cuenta sencilla (caída constante arrastrada por el viento): escriba el viento, la velocidad con
+  paracaídas y, para tenerla antes de despegar, el apogeo esperado. Si el GPS deja de llegar más de 10 segundos, la
+  estimación se retira.
+- **Avisos hablados**: despegue, apogeo, aterrizaje, señal perdida, descenso muy rápido, inclinación, batería y fallo
+  de recuperación. Se apagan con la casilla de abajo.
+- **Fijar la rampa aquí**: si el cohete se movió después de encenderlo.
+- **Pantalla para el público**: fase, T+, altura y velocidad en grande, en el segundo monitor si lo hay. `Esc` la cierra.
+- **Vista en el celular**: una página de solo lectura en la red Wi-Fi. Escanee el código QR. La primera vez Windows pide
+  permiso en el Firewall: acéptelo solo para redes privadas. Cualquiera con ese código puede verla; se apaga con el
+  mismo botón y al cerrar la aplicación.
+- **Al terminar**: **Informe PDF**, **Google Earth (KML)** y **Comparar vuelos** (dos sesiones, o una y una simulación
+  exportada de OpenRocket con *Exportar datos*, con las columnas Time y Altitude).
+
+En las gráficas 2D, con el modo vuelo en marcha, las alertas siguen la fase: un cohete vertical en la rampa ya no sale
+en «Crítico».
+
 ## 6. Grabar
 
 La sesión se guarda siempre. **Grabar** crea además un archivo aparte (`recordings\rec_<fecha>.csv`) con lo
 recibido entre «Grabar» y «Detener», útil para entregar un tramo concreto. Mientras se graba, el botón muestra el
 tiempo (● Grabando hh:mm:ss) y salir pide confirmación.
 
+Las **cámaras conectadas se graban a la vez**, tal como llegan, en `rec_<fecha>_cam1.ts`… (se quita con
+`video.record: false`). Se abren con VLC o cualquier reproductor. Si pulsa **Reiniciar** mientras graba, la grabación
+sigue en un archivo nuevo.
+
 ## 7. Reproducir una sesión
 
 **Ver antiguos** (o `Ctrl+O`, o Sesiones → Reproducir) admite `samples.csv` de una sesión, una grabación
 `rec_*.csv` y los CSV de los formatos anteriores. Mientras se reproduce, las gráficas solo muestran el archivo
 (lo que llega en vivo no se mezcla) y aparecen la **velocidad** («Máx» o 0,5× a 10×), la **pausa** y el progreso.
-Para volver a los datos en vivo, pulse **Reiniciar** (o **Nueva sesión…**): termina la reproducción y la recepción vuelve al estado que tenía antes de reproducir.
+Si había cámaras grabadas a esa hora, su video se ve sincronizado en «Trayectoria 3D y cámaras» (con «Máx» no hay
+video). Para volver a los datos en vivo, pulse **Reiniciar** (o **Nueva sesión…**): termina la reproducción y la recepción vuelve al estado que tenía antes de reproducir.
 
 ## 8. Avisos
 
@@ -167,7 +203,9 @@ lo quita. La lista completa está en Diagnóstico. Qué significa cada aviso y q
 
 ## 9. Lo que todavía no hace
 
-- Calibrar el acelerómetro o el giroscopio (las opciones existen pero no hacen nada; están ocultas).
+- Calibrar el acelerómetro o el giroscopio, salvo que el firmware entienda las órdenes de la aplicación
+  (`commands.enabled`, desactivado; [ICD §2.4](../05-Communication/ICD.md)). Nunca hay órdenes de ignición ni de
+  paracaídas.
 - Mostrar el mapa o el modelo 3D dentro de la propia aplicación: van en la ventana del visor de mapa 3D y ángulo de ataque.
 - El mapa 3D requiere un archivo `.mbtiles`. Déjelo en el **Escritorio** o indique su ruta en `map.mbtiles`.
   El paquete con visor incluye el servidor para archivos raster. Instale TileServer-GL para archivos

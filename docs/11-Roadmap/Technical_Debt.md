@@ -5,7 +5,7 @@
 > la fuente y se regenera. Estado en la rama `feature/modernizacion`; en `develop` y `main` siguen abiertos
 > todos los hallazgos mientras la rama no se fusione.
 
-De 105 hallazgos, 93 están resueltos en la rama con prueba o verificación; 12 siguen abiertos, parciales o resueltos sin prueba que los cubra.
+De 105 hallazgos, 94 están resueltos en la rama con prueba o verificación; 11 siguen abiertos, parciales o resueltos sin prueba que los cubra.
 
 ## 1. Hallazgos abiertos o parciales
 
@@ -29,11 +29,10 @@ De 105 hallazgos, 93 están resueltos en la rama con prueba o verificación; 12 
 | UI-07 | Interfaz | Navegación multiventana; funciones en menú hamburguesa; ítem deshabilitado pintado de verde como "pantalla actual"; calibraciones sin… | Parcial | ventana principal con navegación por módulos, cabecera y barra de estado; todo a ≤ 2 clics; «pantalla actual» marcada; calibraciones ocultas tras `ui.showCalibration`. Opcional (`ui.shell`) hasta la prueba con operadores |
 | UI-08 | Interfaz | Tamaños fijos en píxeles y fuentes en px. | Parcial | las gráficas clásicas y los módulos en la ventana principal disponen de desplazamiento cuando su contenido supera el área disponible. Falta la validación con operadores y pantalla a escala 200 % |
 
-### Bajo (2)
+### Bajo (1)
 
 | ID | Área | Hallazgo | Estado | Avance y pendiente |
 |---|---|---|---|---|
-| COD-11 | Código | Mezcla español/inglés en identificadores, UI y logs. | Parcial | interfaz, avisos y mapa en español. Siguen en inglés parte del registro técnico y los identificadores mezclados; sin `tr()` |
 | SEG-09 | Seguridad | Se confía en cualquier proceso que escuche en 127.0.0.1:8080/5000. | Parcial | el supervisor pasa los puertos v1 y CSV de la propia instancia. El mapa vectorial exige que su proceso TileServer-GL confirme la apertura del puerto antes de consultar su salud por HTTP. Queda validar la identidad del servidor de la página en el visor |
 
 ## 2. Pendiente de validación, por etapa
@@ -137,3 +136,10 @@ De 105 hallazgos, 93 están resueltos en la rama con prueba o verificación; 12 
 - **Presión prolongada de telemetría en vivo:** medir y acotar las señales pendientes del hilo gráfico cuando la interfaz queda ocupada durante más tiempo que el bloqueo sintético. Verificar que la captura y los consumidores mantienen el orden y el volumen requeridos.
 - **Rendimiento operativo:** completar TC-PERF-02 con 50 Hz y cuatro cámaras a 30 fps durante 2 h en la misma aplicación, p95 < 16 ms y estabilidad de memoria ±5 % tras la primera hora. Medir el consumo de Cesium en un navegador real y el comportamiento del modo «Máx» con pantalla activa.
 - **Cobertura de entorno:** validar la experiencia completa con operadores, hardware de vuelo, cámaras reales e instalador firmado. La compilación y las ejecuciones de esta auditoría se hicieron en Windows; las ejecuciones Linux de otras secciones corresponden a revisiones anteriores.
+
+### 23. Modo vuelo, recuperación, video grabado e inglés (2026-12-26)
+
+- Todo el modo vuelo con un vuelo real: los umbrales vienen de vuelos calculados, no de sesiones de vuelo.
+- La trama ampliada y las órdenes (ICD §2.3 y §2.4) con el equipo de aviónica: hoy solo las habla el simulador.
+- La vista del celular con teléfonos reales en la red del lanzamiento, y la voz con el ruido del campo.
+- La exportación de OpenRocket con archivos del equipo: probada con su formato documentado, no con un proyecto real.

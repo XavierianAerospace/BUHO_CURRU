@@ -30,6 +30,20 @@ por hallazgo en el [registro](docs/01-Audit/Findings_Register.md#seguimiento-de-
 - Corregido: el ángulo de ataque del visor congelado no dibujaba ni con GPU; el visor se reabría solo al cerrarlo.
 - El servidor del mapa usa waitress (SEG-10). Modelo de amenazas, matriz de permisos y política de versiones.
 
+### Modo vuelo y recuperación (2026-12-26)
+- **Modo vuelo**: fases automáticas, T+, máximos, velocidades, lista previa al lanzamiento, alarmas habladas y eventos.
+  Las alertas de las gráficas siguen la fase (un cohete vertical en la rampa ya no es «Crítico»).
+- **Recuperación**: última posición con código QR, estimación de caída y ambas en el mapa 3D.
+- **Después del vuelo**: informe PDF, exportación a Google Earth (KML) y comparación con otro vuelo o con OpenRocket.
+- **Cámaras grabadas** con REC, sin recodificar y sin cortar la imagen, y reproducidas a la vez que los datos.
+- **Pantalla para el público** en el segundo monitor y **vista de solo lectura en el celular**.
+- **Interfaz en inglés** (`ui.language`).
+- Trama ampliada opcional (batería, señal, recuperación, contador) con CRC-16, y órdenes PING y de calibración,
+  desactivadas hasta que aviónica las confirme.
+- Mapa raster sin TileServer-GL, servidor del mapa autónomo en el paquete y dibujo de actitud sin GPU.
+- Corregido: las gráficas 2D salían enormes y con desplazamiento en ventanas normales.
+- Simulador: `--mission sounding` (vuelo de cohete sonda con paracaídas), `--fields 21`, `--crc` y `--answer-commands`.
+
 ### Revisión completa (2026-12-12)
 - Aviso «Calidad de datos» cuando un campo llega fuera de su rango de forma sostenida: se guardaba pero no se
   dibujaba, sin decir por qué (pasaba con la misión orbital abierta sin su perfil).

@@ -133,11 +133,14 @@ Raíz de datos `<datos>` = variable `BUHO_DATA_DIR` o `%LOCALAPPDATA%\BUHO_CURRU
 |---|---|---|---|
 | `<datos>/sessions/<inicio UTC>/raw.log` | `SessionWriter` | TSV `seq, t_rx_utc, t_rx_mono_ns, status, line`: **cada** línea recibida, válida o no, con sus bytes exactos (escape reversible `\\ \t \r \n \xHH`). `status`: `ok`, `empty`, `incomplete`, `parse_error`, `ignored` (recepción desactivada) y, desde la Etapa 2, `overlong` (línea de más de 1.024 bytes: solo sus primeros 1.024 bytes) | Una carpeta por sesión: se abre con la primera línea y se cierra con "Reiniciar" o al salir. Se vacía cada segundo |
 | `<datos>/sessions/<inicio UTC>/samples.csv` | `SessionWriter` | Esquema v1: `seq,t_rx_utc,t_rx_mono_ns,gps_date,gps_time,t_rel_s,lat,lon,sats,hdop,roll,pitch,yaw,servo1,servo2,servo3,servo4,alt_rel_m,press_hpa,temp_c,invalid,suspect`. Números con la representación más corta que conserva el valor exacto; vacío = sin dato; `invalid`/`suspect` = nombres de campo separados por `\|` | Ídem |
+| `<datos>/recordings/rec_<inicio UTC>_camN.ts` y `rec_<…>_video.json` | `VideoManager`, `VideoSubsystem` | Lo recibido de cada cámara durante la grabación, sin recodificar, y la hora UTC del primer paquete de cada archivo (`camera`, `file`, `start_utc_ms`), con la que se sincroniza al reproducir | Desde Grabar hasta Detener; si la señal se corta, otro archivo (`_2`, `_3`…) |
 | `<datos>/recordings/rec_<inicio UTC>.csv` | `SessionWriter` (botón Grabar) | Mismo esquema que `samples.csv`, sin línea previa | Desde Grabar hasta Detener o la salida de la app; no depende de la ventana 2D |
 | `<datos>/errores_sensores.csv` | `SessionWriter` | Mismo encabezado de 7 columnas, valores con precisión completa | Acumulativo |
 | `<datos>/visor/visor_lineas_tcp.csv` y `visor_posicion_actitud.csv` | Visor heredado | Líneas recibidas por TCP / lat, lon, roll, pitch, yaw (vacío = sin dato) | Acumulativos (antes `raw_telemetry_py.csv` y `processed_telemetry_py.csv` junto al `.py`, o en `_MEI*` dentro del `.exe`) |
 
 Sustituyen a `raw_telemetry.csv`, `processed_telemetry.csv` y `clean_session_*.csv`, que dejan de escribirse; en el repositorio no había ningún lector de esos archivos. "Ver antiguos" (`TelemetryCsv::readFile`) reproduce `samples.csv` y las grabaciones v1, y también los formatos anteriores: `clean_session_*.csv` (lat/lon con 3 decimales), `rec_*.csv` (con o sin la línea "Tiempo de grabación"), `raw_telemetry.csv` y `processed_telemetry.csv` (sin encabezado).
+
+Con la trama ampliada (ICD §2.3) `samples.csv` y las grabaciones añaden al final `batt_v, rssi_dbm, deploy, packet`. Sin ella el archivo es idéntico al de siempre.
 
 ### 3.2 Sesión v1 desde la Etapa 3 (DAT-14, DAT-15, DAT-18)
 

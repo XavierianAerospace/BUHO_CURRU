@@ -683,3 +683,27 @@ El mapa vectorial se probó con un MBTiles planetario real en loopback. El prime
 - **Presión prolongada de telemetría en vivo:** medir y acotar las señales pendientes del hilo gráfico cuando la interfaz queda ocupada durante más tiempo que el bloqueo sintético. Verificar que la captura y los consumidores mantienen el orden y el volumen requeridos.
 - **Rendimiento operativo:** completar TC-PERF-02 con 50 Hz y cuatro cámaras a 30 fps durante 2 h en la misma aplicación, p95 < 16 ms y estabilidad de memoria ±5 % tras la primera hora. Medir el consumo de Cesium en un navegador real y el comportamiento del modo «Máx» con pantalla activa.
 - **Cobertura de entorno:** validar la experiencia completa con operadores, hardware de vuelo, cámaras reales e instalador firmado. La compilación y las ejecuciones de esta auditoría se hicieron en Windows; las ejecuciones Linux de otras secciones corresponden a revisiones anteriores.
+
+## 23. Modo vuelo, recuperación, video grabado e inglés (2026-12-26)
+
+Pedido del equipo: revisar los cambios sin confirmar del 2026-12-12 y añadir las funciones propuestas. Equipo de desarrollo
+(Windows 11, Qt 6.7.3 MinGW, ffmpeg 8.1.1), com0com COM4 → COM5.
+
+| ID | Prueba | Resultado | Estado |
+|---|---|---|---|
+| R-216 | Revisión de los cambios sin confirmar (§20 a §22) | Leído el código línea a línea: sin datos aleatorios, de demostración ni valores de relleno en lo que se muestra; lo ausente es «—». Un efecto no deseado: las gráficas 2D reservaban su tamaño preferido y solo se veían 4 de 10 en 1280×720. Corregido (`FitScrollArea`), con prueba | ✅ `c7bf324`, `ec19d5f` |
+| R-217 | Fases del vuelo (`tst_flight`) | Vuelos calculados con las ecuaciones del movimiento, de 1 a 50 Hz, con y sin ruido, y con periodos que no dividen la ventana (1,02 s; 0,92 s; 2,1 s). Apogeo a menos de 2,5 m más el ruido. Sin fases inventadas con ±5 m de ruido, picos, cortes de señal, órbita, golpe transónico de 0,4 s, primera lectura mala, puesta a cero del barómetro, ráfagas o la aplicación abierta en pleno vuelo | ✅ |
+| R-218 | Vuelo de cohete sonda por puerto serie, en pantalla | `--mission sounding --crc`: apogeo real 914 m, medido 913 m; velocidad máxima 117 m/s (real 120); aterrizaje detectado; sesión válida con `validate_session.py`. Ventanas de modo vuelo, gráficas y público revisadas en español y en inglés | ✅ |
+| R-219 | Código QR | 5 códigos (versiones 1 a 10) leídos con un decodificador independiente (OpenCV). El dibujo exacto queda fijado en la prueba | ✅ |
+| R-220 | Cámaras grabadas (`tst_flight_app`, con ffmpeg real) | Empezar y parar de grabar deja menos de 0,7 s entre imágenes (la primera versión reiniciaba ffmpeg: más de 5 s sin imagen y el video 5 s desfasado, medido por la revisión). El archivo dura lo grabado (±1 s) y su hora de inicio es la del primer paquete | ✅ |
+| R-221 | Informe PDF, KML y comparación | PDF de 2 páginas revisado a la vista; KML bien formado con sus 4 marcas; OpenRocket en pies convertido a metros y alineado por el despegue | ✅ |
+| R-222 | Vista del celular | Sin clave, 403; otra ruta, 404; POST, 405; petición de 9 KB, 400; clave nueva en cada arranque | ✅ en este equipo; ⚠️ falta con un teléfono real y el Firewall |
+| R-223 | Revisión independiente del código nuevo (3 revisores y un verificador que intentó refutar cada hallazgo) | 25 defectos confirmados y corregidos. Los de cálculo, protocolo, archivos y órdenes tienen prueba de regresión; los de presentación se comprobaron leyendo el código. Los más serios: referencia de la rampa que no se recuperaba, estimación de caída con un GPS antiguo y el video desfasado | ✅ `7f7651b` |
+| R-224 | Interfaz en inglés | 582 textos; `update_translations.py --check` sin pendientes; recorrido en pantalla | ✅ |
+
+**Pendiente de validación:**
+
+- Todo el modo vuelo con un vuelo real: los umbrales vienen de vuelos calculados, no de sesiones de vuelo.
+- La trama ampliada y las órdenes (ICD §2.3 y §2.4) con el equipo de aviónica: hoy solo las habla el simulador.
+- La vista del celular con teléfonos reales en la red del lanzamiento, y la voz con el ruido del campo.
+- La exportación de OpenRocket con archivos del equipo: probada con su formato documentado, no con un proyecto real.

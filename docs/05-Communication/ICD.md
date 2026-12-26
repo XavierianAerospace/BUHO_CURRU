@@ -84,6 +84,39 @@ El puerto por defecto (`COM3`), la velocidad y el formato 8N1 no cambian en la E
 
 El puerto por defecto sigue siendo `COM3` (`/dev/pts/3` fuera de Windows): la configuración persistente del puerto (COM-06/COM-09) está pendiente. La reconexión está probada con un doble del puerto y con el adaptador real sobre un puerto inexistente. **[PENDIENTE: validar con el hardware la desconexión física del USB]**.
 
+### 2.3 Trama ampliada (propuesta, 2026-12-25)
+
+Compatible con el firmware actual: las tramas de 15 y 17 campos no cambian. **Falta que aviónica la confirme**; hoy
+solo la envía `tools/serial_simulator.py --fields 21`. Con exactamente 21 campos, los cuatro últimos son:
+
+| Posición | Campo | Tipo | Unidad | Notas |
+|---|---|---|---|---|
+| 17 | Batería | float | V | 0 a 100; fuera, sin dato |
+| 18 | Señal | float | dBm | −200 a 50 |
+| 19 | Recuperación | entero | — | 0 seguro, 1 armado, 2 piloto fuera, 3 principal fuera, 4 fallo |
+| 20 | Contador | entero | — | Aumenta 1 por trama enviada; un salto son tramas perdidas |
+
+Un campo vacío o ilegible de estos cuatro queda sin dato y no descarta la trama. Cualquier trama (también las de 15 y 17)
+puede terminar en `*HHHH`: el CRC-16/CCITT-FALSE (polinomio 0x1021, inicio 0xFFFF; `123456789` → `29B1`), en
+hexadecimal, de todo lo anterior al asterisco. Si no coincide, la línea queda en `raw.log` como `crc_error`. Desde la
+primera trama con un CRC válido, las que no lo traen se rechazan igual: son tramas cortadas.
+
+Lo primero que llega tras abrir el puerto, hasta el primer fin de línea, puede ser una trama empezada: queda en
+`raw.log` como `partial` y no se interpreta.
+
+### 2.4 Órdenes a la aviónica (propuesta, desactivada)
+
+Solo con `commands.enabled: true` (el puerto se abre entonces también para escribir) y con un firmware que las entienda.
+
+| | Formato | Ejemplo |
+|---|---|---|
+| Orden | `$XAE,<id>,<orden>*<CRC>\r\n` | `$XAE,7,PING*A1B2` |
+| Respuesta | `#ACK,<id>,<orden>,OK` o `ERR`, y `*<CRC>` | `#ACK,7,PING,OK*C3D4` |
+
+Órdenes: `PING`, `CAL_ACC`, `CAL_GYRO`. La lista es cerrada y **no incluye ignición ni recuperación**: eso necesita un canal
+con enclavamientos físicos. Una orden a la vez, 3 s de espera; calibrar pide confirmación y no se envía con el cohete en
+vuelo. Quedan en `events.jsonl` (`command`) y las respuestas en `raw.log` (`reply`).
+
 ## 3. IF-TCP — Difusión de telemetría (puerto 5000)
 
 | Parámetro | Valor |
@@ -190,6 +223,10 @@ Las órdenes de la interfaz (`setSerial`, «Reiniciar», recepción, «Ver antig
 <a id="5-propuesta-de-contrato-v1-to-be"></a>
 
 ## 5. Contrato v1
+
+> **2026-12-25:** mensaje `flight` (modo vuelo: fase, máximos, rampa, última posición y caída estimada), como mucho cada
+> 500 ms y al cambiar de fase, y objeto `link` en `telemetry` cuando la trama es la ampliada. Son añadidos compatibles: un
+> cliente debe ignorar los tipos que no conozca.
 
 > JSON por línea sobre TCP en `topic.v1Port` (5010 por defecto), en la dirección `topic.bind` (127.0.0.1). La aplicación entrega al visor el puerto v1 real de su instancia. Si el puerto configurado está ocupado, abre uno libre. Los ejecutables antiguos y los clientes manuales conservan el puerto CSV. El visor guarda v1 en `visor_tcp_v1.jsonl` y reinicia la trayectoria del mapa con `session_started`. [Esquema del contrato v1](schemas/telemetry-v1.schema.json).
 >

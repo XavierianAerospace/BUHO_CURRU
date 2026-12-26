@@ -29,6 +29,7 @@
 |---|---|---|---|
 | Puerto serie | Enlace de radio: cualquier emisor en la frecuencia | **No confiable** | `TelemetryParser` (un solo parser) y las reglas de calidad, que marcan sin corregir (COD-04, Etapa 3) |
 | Telemetría TCP 5000 / 5010 | Sale de la aplicación; la leen procesos locales | Solo salida | Escucha en `topic.bind` (127.0.0.1 por defecto) con un máximo de 8 clientes (`DataTopic.h`, SEG-01) |
+| Vista en el celular (HTTP) | Teléfonos de la red local | **No confiable** | Apagada hasta que el operador la abre; clave aleatoria de 128 bits por arranque; solo GET de dos rutas; 16 clientes, 8 KB y 10 s por petición (`MobileServer.cpp`) |
 | Video UDP | Cámaras | **No confiable** (lo decodifica ffmpeg) | Escucha en `video.bind` (127.0.0.1 por defecto, SEG-03); ffmpeg configurado o junto a la aplicación antes que el del `PATH` (SEG-06) |
 | Servidor del mapa | Lo arranca la aplicación | Proceso propio | Solo 127.0.0.1 y puertos elegidos por el sistema (ADR-0007); waitress en lugar del servidor de desarrollo (SEG-10) |
 | Página del mapa en el visor | Servidor del mapa local | Contenido propio | WebEngine sin acceso de contenido local a remoto, sin contenido inseguro, ventanas ni portapapeles desde JS (SEG-04). Desde el 2026-12-05 el visor no carga nada de Internet (sin mapa 2D) |
@@ -50,6 +51,8 @@
 | T8 | Instalador alterado en tránsito | Manipulación | SHA-256 publicados con el paquete; SBOM por archivo | **Medio**: sin firma no hay forma de verificar el origen en el propio Windows. Smart App Control bloquea el instalador sin firmar (R-171) |
 | T9 | Dependencia con vulnerabilidad conocida | Varias | Bloqueos con hashes, `pip-audit` en `release-windows`; trivy para las imágenes | La imagen de TileServer-GL trae vulnerabilidades de su base (R-165), solo para la modalidad Docker, en 127.0.0.1 |
 | T10 | Pérdida de datos por cierre inesperado | Disponibilidad, integridad | Escritura incremental y vaciado cada segundo; sesiones «abiertas» detectadas y recuperables (TC-DIST-08) | Como mucho 1 s de datos |
+| T11 | Alguien de la red ve la vista del celular | Divulgación | Clave en el código QR, distinta en cada arranque; la página no puede cambiar nada | Medio: va sin cifrar, quien escuche la Wi-Fi puede leer la clave y la posición. Usar una red propia |
+| T12 | Una orden falsa o indebida llega a la aviónica | Manipulación | Desactivadas por defecto; lista cerrada sin ignición ni recuperación; CRC e identificador; confirmación; bloqueo en vuelo | El CRC detecta errores, no autentica: un emisor en la frecuencia puede imitar una orden. Depende del firmware |
 
 ## 4. Riesgos residuales que necesitan una decisión
 
